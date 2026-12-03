@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-11-26 18:48:40 北京时间",
-  "total_items": 426,
-  "module_count": 34,
+  "generated_at": "2026-12-03 11:37:52 北京时间",
+  "total_items": 432,
+  "module_count": 35,
   "modules": [
     {
       "id": "yaha",
@@ -727,7 +727,7 @@
     {
       "id": "房间",
       "label": "房间",
-      "item_count": 47,
+      "item_count": 48,
       "categories": [
         {
           "name": "全服榜单（room/external/room-admin-handle）",
@@ -1296,6 +1296,19 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "room_owner_absence_downgrade_keep_level"
+            },
+            {
+              "name": "房间-查询在房用户",
+              "prompts": [
+                "查看房间<roomId|roomId>在房用户有哪些",
+                "查看房间<roomId|roomId>有多少个在房用户",
+                "查询房间 <roomId> 在房用户列表"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "room_query_in_room_users"
             },
             {
               "name": "房间-查询等级页衰减弹窗",
@@ -1949,7 +1962,7 @@
     {
       "id": "礼物",
       "label": "礼物",
-      "item_count": 25,
+      "item_count": 27,
       "categories": [
         {
           "name": "Admin礼物配置（mdp-nova / giftAdmin）",
@@ -2024,8 +2037,38 @@
           ]
         },
         {
+          "name": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
+          "items": [
+            {
+              "name": "装扮-上传定制头像框",
+              "prompts": [
+                "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+                "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "custom_avatar_frame_upload"
+            }
+          ]
+        },
+        {
           "name": "Stage HTTP私聊送礼（/v2/gift/send · Stage HTTP）",
           "items": [
+            {
+              "name": "礼物-房内连击送礼",
+              "prompts": [
+                "用户 <senderUserId> 在房间 <roomId> 给 <receiverUserId> 连击送 <giftId> 共 <comboTotal> 次",
+                "房内礼物连击 combo 送礼",
+                "复现抓包 comboId comboIndex 连送"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "room_gift_combo_send"
+            },
             {
               "name": "礼物-私聊送礼",
               "prompts": [
@@ -2279,7 +2322,7 @@
     {
       "id": "定制",
       "label": "定制",
-      "item_count": 9,
+      "item_count": 10,
       "categories": [
         {
           "name": "Admin定制礼物详情（yaahlan-admin）",
@@ -2403,6 +2446,18 @@
           "name": "定制道具（yaahlan-admin）",
           "items": [
             {
+              "name": "定制头像框-清除当前定制",
+              "prompts": [
+                "清除 <userId|用户 ID> 当前定制头像框",
+                "删除用户 <userId> HEADER_FRAME 定制装扮"
+              ],
+              "source": "yaahlan后台",
+              "source_id": "admin",
+              "source_tag_id": "admin",
+              "env": "test",
+              "registry_id": "delete_custom_prop"
+            },
+            {
               "name": "定制头像框-重置上传冷却",
               "prompts": [
                 "清除 <userId|用户 ID> 定制头像框上传冷却"
@@ -2513,7 +2568,7 @@
     {
       "id": "活动",
       "label": "活动",
-      "item_count": 26,
+      "item_count": 27,
       "categories": [
         {
           "name": "3周年活动",
@@ -2668,6 +2723,23 @@
               "source_tag_id": "risk",
               "env": "test",
               "registry_id": "release_activity_risk"
+            }
+          ]
+        },
+        {
+          "name": "活动（2026年末盛典）",
+          "items": [
+            {
+              "name": "年末盛典-查事件进度",
+              "prompts": [
+                "年末盛典查事件进度 用户<userId> 房间<roomId>",
+                "查年末盛典用户房间平台次数 userId=<userId> roomId=<roomId>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "year_end_gala_event_progress"
             }
           ]
         },
@@ -5728,6 +5800,30 @@
       ]
     },
     {
+      "id": "弹珠礼物-工作流",
+      "label": "弹珠礼物-工作流",
+      "item_count": 1,
+      "categories": [
+        {
+          "name": "弹珠礼物-工作流（Gift+Log+MOA）",
+          "items": [
+            {
+              "name": "弹珠礼物-多人多次多档验收",
+              "prompts": [
+                "弹珠礼物<sender|送礼人>多人送礼收礼<receivers|逗号分隔>房间<roomId|房ID>每次<num|数量>每档<repeatPerTier|次数>验钻",
+                "执行工作流 弹珠礼物-多人多次多档验收"
+              ],
+              "source": "工作流",
+              "source_id": "workflow",
+              "source_tag_id": "workflow",
+              "env": "tool",
+              "registry_id": "pinball_multi_gift_verify"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "钉钉用例表",
       "label": "钉钉用例表",
       "item_count": 1,
@@ -6642,6 +6738,114 @@
         "勿与家族 PK 表混用；默认独立表 jb9Y4gmKWr7wodldC4ow9vLPVGXn6lpz",
         "新测试可用 --create-workbook 新建表格",
         "批量场景优先 anniversary_egg_multi_account_verify.py"
+      ]
+    },
+    {
+      "id": "pinball_multi_gift_verify",
+      "title": "弹珠礼物-房内1对多多次多档验钻（E2E）",
+      "category": "弹珠礼物-工作流（Gift+Log+MOA）",
+      "summary": "房内 1 送礼人对多收礼人：2000/5000/20000 钻三档礼物各重复 N 轮；每轮 Gift 送礼（num×人数）→ Log 拉 pinball draw 轨迹与返奖 → MOA 四方余额差与预期对账。产物 .tmp/pinball_multi_verify_result.json。",
+      "summaryReadable": "测试环境房内多人送礼：三档弹珠各送多轮，每轮先查钻再送礼，等服务端 draw 日志凑齐「人数×数量」条轨迹，再查钻核对送礼人与各收礼人余额变化；报告含每轮轨迹串、总返奖与各 uid Δ。",
+      "defaults": {
+        "sender": "100465989",
+        "receivers": "100079102,100465989,100006869",
+        "roomId": "83652563",
+        "num": "3",
+        "repeatPerTier": "3"
+      },
+      "sheets": [],
+      "steps": [
+        {
+          "order": 0,
+          "name": "前置：账号钻与房间",
+          "workflowId": "",
+          "workflowName": "",
+          "sheet": "",
+          "note": "送礼人余额须 ≥ 单轮最大消耗（默认 20000×num×收礼人数）；收礼人可在列表中含送礼人（自赠）；房间 sender 须在房内。",
+          "command": "",
+          "operations": [
+            "MOA 钻石-查询余额：送礼人与各收礼人",
+            "确认 roomId 为 chatroom scene-id（默认 83652563）",
+            "可选：MOA 钻石-发放补足送礼人"
+          ],
+          "prompts": []
+        },
+        {
+          "order": 1,
+          "name": "一键：三档×N 轮验钻",
+          "workflowId": "pinball-multi-gift-verify",
+          "workflowName": "弹珠礼物-多人多次多档验收",
+          "sheet": "",
+          "note": "脚本 workflow/scripts/pinball_multi_receivers_verify.py 内循环；每轮 cost=单价×num×len(receivers)，需 draw 条数=num×收礼人数。",
+          "command": "",
+          "operations": [
+            "python3 workflow/workflow_execute.py run pinball-multi-gift-verify --sender <sender> --receivers <receivers> --room-id <roomId> --num <num> --repeat-per-tier <repeatPerTier>",
+            "Gift：chatroom 1对多 --gift-id 2005063239(2000)/2005063238(5000)/2005063212(20000)",
+            "Log：phrase「pinball draw success」+ sendUid，解析 orderId/drawIndex/diamond/trajectoryId",
+            "MOA：送礼前/后与各收礼人前后余额；送礼人 Δ=-cost+总返奖+自赠份，收礼人 Δ=本人轨迹返奖之和",
+            "stdout 每轮 PASS/FAIL；汇总 pass/fail 写入 .tmp/pinball_multi_verify_result.json"
+          ],
+          "prompts": [
+            "弹珠礼物<sender|送礼人>多人送礼收礼<receivers|逗号分隔>房间<roomId|房ID>每次<num|数量>每档<repeatPerTier|次数>验钻",
+            "执行工作流 弹珠礼物-多人多次多档验收"
+          ]
+        },
+        {
+          "order": 2,
+          "name": "结果表（JSON results[]）",
+          "workflowId": "",
+          "workflowName": "",
+          "sheet": "",
+          "note": "每 case 一行：档#次、pass、trajectories（uid:轨迹(钻)串）、reward_total、delta/expected 四方。",
+          "command": "",
+          "operations": [
+            "读取 .tmp/pinball_multi_verify_result.json",
+            "总用例数 = 3档 × repeatPerTier；exit 0 当 fail=0"
+          ],
+          "prompts": []
+        }
+      ],
+      "prompts": [
+        "弹珠礼物房内多人送礼验钻 送礼<sender> 收礼<receivers> 房<roomId>",
+        "执行工作流 弹珠礼物-多人多次多档验收",
+        "2000/5000/20000 三档各<repeatPerTier>次 每次<num>个×多收礼人"
+      ],
+      "notes": [
+        "环境：Stage Gift HTTP + 测试 Log 集群 + MOA queryDiamonds；非真机 UI",
+        "1对多：同一 order 下每人独立 draw；送礼人若同时在 receivers 内按自赠规则计入 expected",
+        "轨迹 MSE PinballLuckyGift.MENA trajectoryDataVersion 变更时需对照概率表，本脚本以 Log 实发为准验钻",
+        "单轮约 1–2min（等 draw 日志）；默认 9 轮约 15min",
+        "工作流 id：pinball-multi-gift-verify；registry：pinball_multi_gift_verify"
+      ]
+    },
+    {
+      "id": "bd_big_r_bd_reward_dispatch",
+      "title": "大R挖猎-BD下发钻石与美金奖励",
+      "category": "BD系统结算",
+      "summary": "测试环境：从挖猎大R到 BD 钻石/美金返利下发的完整操作说明（图文 Playbook，与 documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md 同步）。",
+      "summaryReadable": "按你在对话里逐步提供的流程撰写：每步含操作说明、验收点与截图；左侧本 Playbook 与 Markdown 指南同步更新。",
+      "defaults": {},
+      "sheets": [],
+      "steps": [
+        {
+          "order": 1,
+          "name": "（待补充）",
+          "workflowId": "",
+          "workflowName": "",
+          "sheet": "",
+          "note": "等待口述：本步从哪里进入、要点什么、看到什么状态",
+          "command": "",
+          "operations": [],
+          "prompts": []
+        }
+      ],
+      "prompts": [
+        "BD大R挖猎 BD下发钻石美金奖励 测试流程"
+      ],
+      "notes": [
+        "图文指南：documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md",
+        "截图目录：platform/web_agent/keynote/bd_big_r_bd_reward/assets/",
+        "规则索引：documents/Agency/BD系统.md §3.3、§5.1、§5.3"
       ]
     }
   ],
