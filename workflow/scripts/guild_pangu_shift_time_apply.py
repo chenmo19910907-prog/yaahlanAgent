@@ -166,10 +166,12 @@ def main() -> int:
     if shift is not None and "shiftTime" in writable:
         set_pairs.append(f"shiftTime={shift}")
     wl_mse_key = str(scenario.get("white_list_field") or "whiteUsers")
-    if white_users is not None and wl_mse_key in writable:
-        set_pairs.append(f"{wl_mse_key}={json.dumps(white_users, ensure_ascii=False)}")
-    elif white_users is not None and "whiteUsers" in writable:
-        set_pairs.append(f"whiteUsers={json.dumps(white_users, ensure_ascii=False)}")
+    field_set = set(str(f) for f in fields)
+    if white_users is not None and len(white_users) > 0:
+        if wl_mse_key in writable or wl_mse_key in field_set:
+            set_pairs.append(f"{wl_mse_key}={json.dumps(white_users, ensure_ascii=False)}")
+        elif "whiteUsers" in writable or "whiteUsers" in field_set:
+            set_pairs.append(f"whiteUsers={json.dumps(white_users, ensure_ascii=False)}")
     open_areas = _parse_white_users(args.open_areas or None)
     if open_areas is not None and "openAreas" in writable:
         set_pairs.append(f"openAreas={json.dumps(open_areas, ensure_ascii=False)}")

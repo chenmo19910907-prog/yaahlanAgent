@@ -45,6 +45,11 @@
         "name_space": "Application"
       },
       {
+        "pattern": "shiftTime.tradeUnion",
+        "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+        "name_space": "voga-common"
+      },
+      {
         "pattern": "giftSpokesperson",
         "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
         "name_space": "Application"

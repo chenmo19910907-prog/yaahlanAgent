@@ -173,6 +173,27 @@
       "navLabel": "用户",
       "children": [
         {
+          "kind": "folder",
+          "id": "nav-mx6zyoif86ak",
+          "label": "BD系统结算",
+          "children": [
+            {
+              "kind": "folder",
+              "id": "nav-mx6zzxui834x",
+              "label": "如何给挖猎大R用户的BD下发钻石和美金奖励",
+              "children": [
+                {
+                  "kind": "playbookItem",
+                  "playbookId": "bd_big_r_bd_reward_dispatch",
+                  "expandStepsInParent": true
+                }
+              ],
+              "subfolder": true
+            }
+          ],
+          "subfolder": true
+        },
+        {
           "kind": "cap",
           "moduleId": "用户",
           "catIndex": 0,
@@ -478,6 +499,11 @@
           "kind": "cap",
           "moduleId": "礼物",
           "catIndex": 8
+        },
+        {
+          "kind": "cap",
+          "moduleId": "礼物",
+          "catIndex": 9
         }
       ]
     },
@@ -560,7 +586,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 12,
+              "catIndex": 13,
               "label": "活动-活动中心消息聚合IM",
               "sourceId": "moa",
               "registryId": "activity_center_reward_im_send"
@@ -576,7 +602,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 8,
+              "catIndex": 9,
               "label": "充值返利-模拟充值",
               "sourceId": "moa",
               "registryId": "recharge_rebate_simulate_recharge"
@@ -584,7 +610,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 8,
+              "catIndex": 9,
               "label": "充值返利-增加流水",
               "sourceId": "moa",
               "registryId": "recharge_rebate_incr_flow"
@@ -592,7 +618,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 8,
+              "catIndex": 9,
               "label": "充值返利-添加黑名单",
               "sourceId": "moa",
               "registryId": "recharge_rebate_add_blacklist"
@@ -600,7 +626,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 8,
+              "catIndex": 9,
               "label": "充值返利-删除黑名单",
               "sourceId": "moa",
               "registryId": "recharge_rebate_delete_blacklist"
@@ -608,7 +634,7 @@
             {
               "kind": "cap",
               "moduleId": "礼物",
-              "catIndex": 6,
+              "catIndex": 7,
               "label": "财富-增加",
               "sourceId": "moa",
               "registryId": "wealth_incr"
@@ -632,7 +658,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 9,
+              "catIndex": 10,
               "label": "星光大使-模拟拉新",
               "sourceId": "moa",
               "registryId": "new_user_invite_test_add_user"
@@ -640,7 +666,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 10,
+              "catIndex": 11,
               "label": "活动-客服下发道具",
               "sourceId": "moa",
               "registryId": "activity_customer_send_prop"
@@ -648,7 +674,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 12,
+              "catIndex": 13,
               "label": "活动-活动中心消息聚合IM",
               "sourceId": "moa",
               "registryId": "activity_center_reward_im_send"
@@ -698,6 +724,26 @@
         },
         {
           "kind": "folder",
+          "id": "nav-activity-pinball-lucky-gift",
+          "label": "弹珠幸运礼物",
+          "children": [
+            {
+              "kind": "playbookItem",
+              "playbookId": "pinball_multi_gift_verify"
+            },
+            {
+              "kind": "cap",
+              "moduleId": "弹珠礼物-工作流",
+              "catIndex": 0,
+              "label": "弹珠礼物-多人多次多档验收",
+              "sourceId": "workflow",
+              "registryId": "pinball_multi_gift_verify"
+            }
+          ],
+          "subfolder": true
+        },
+        {
+          "kind": "folder",
           "id": "nav-activity-lucky-rich-man-dual",
           "label": "双人幸运大富翁",
           "children": [
@@ -720,7 +766,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 11,
+              "catIndex": 12,
               "label": "活动-模拟送礼",
               "sourceId": "moa",
               "registryId": "activity_mock_gift"
@@ -728,7 +774,7 @@
             {
               "kind": "cap",
               "moduleId": "礼物",
-              "catIndex": 3,
+              "catIndex": 4,
               "label": "礼物-私聊送礼",
               "sourceId": "moa",
               "registryId": "p2p_gift_send"
@@ -744,7 +790,7 @@
             {
               "kind": "cap",
               "moduleId": "礼物",
-              "catIndex": 6,
+              "catIndex": 7,
               "label": "财富-增加",
               "sourceId": "moa",
               "registryId": "wealth_incr"
@@ -752,7 +798,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 12,
+              "catIndex": 13,
               "label": "活动-活动中心消息聚合IM",
               "sourceId": "moa",
               "registryId": "activity_center_reward_im_send"
@@ -760,7 +806,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 10,
+              "catIndex": 11,
               "label": "活动-客服下发道具",
               "sourceId": "moa",
               "registryId": "activity_customer_send_prop"
@@ -864,7 +910,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 11,
+              "catIndex": 12,
               "label": "活动-模拟送礼",
               "sourceId": "moa",
               "registryId": "activity_mock_gift"
@@ -880,7 +926,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 12,
+              "catIndex": 13,
               "label": "活动-活动中心消息聚合IM",
               "sourceId": "moa",
               "registryId": "activity_center_reward_im_send"
@@ -888,7 +934,7 @@
             {
               "kind": "cap",
               "moduleId": "活动",
-              "catIndex": 10,
+              "catIndex": 11,
               "label": "活动-客服下发道具",
               "sourceId": "moa",
               "registryId": "activity_customer_send_prop"
@@ -936,7 +982,7 @@
             {
               "kind": "cap",
               "moduleId": "礼物",
-              "catIndex": 7,
+              "catIndex": 8,
               "label": "礼物面板-查看背包礼物",
               "sourceId": "moa",
               "registryId": "gift_panel_backpack_gifts"
@@ -960,7 +1006,7 @@
             {
               "kind": "cap",
               "moduleId": "礼物",
-              "catIndex": 6,
+              "catIndex": 7,
               "label": "财富-增加",
               "sourceId": "moa",
               "registryId": "wealth_incr"
@@ -968,7 +1014,7 @@
             {
               "kind": "cap",
               "moduleId": "礼物",
-              "catIndex": 6,
+              "catIndex": 7,
               "label": "魅力-增加",
               "sourceId": "moa",
               "registryId": "charm_incr"

@@ -110,6 +110,7 @@
       return [
         '请执行币商助理额度盘古配置（预上线 stage 保存并全量发布）。',
         '配置：Application.shiftTime.dealerAssistant',
+        '【铁律】须用下方全部参数调用工作流；whiteUsers / fixedTimeSec 有值就必须写入并发布。',
         `whiteUsers=${white}`,
         `fixedTimeSec=${fixed}（中东区算薪结算时刻）`,
         '',

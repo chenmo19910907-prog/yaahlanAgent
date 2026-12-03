@@ -36,9 +36,11 @@ from web_agent_urls import (  # noqa: E402
 from web_session_context import (  # noqa: E402
     agent_integration_prompt_hint,
     family_monster_workbook_hint,
+    pangu_config_prompt_hint,
     pk_atm_prompt_hint,
     prop_backpack_issue_prompt_hint,
     reward_verify_prompt_hint,
+    yaahlan_award_dingtalk_doc_hint,
 )
 
 _GIFT_RULE = gateway_gift_rule_line()
@@ -423,6 +425,9 @@ def build_web_prompt(
     batch_note = batch_progress_instruction(batch_progress_key, compact=True)
     if batch_note:
         extras.append(batch_note)
+    pangu_hint = pangu_config_prompt_hint(body, session_id=session_id)
+    if pangu_hint:
+        extras.append(pangu_hint)
     pk_hint = pk_atm_prompt_hint(body, session_id=session_id)
     if pk_hint:
         extras.append(pk_hint)
@@ -435,6 +440,9 @@ def build_web_prompt(
     reward_verify_hint = reward_verify_prompt_hint(body, session_id=session_id)
     if reward_verify_hint:
         extras.append(reward_verify_hint)
+    award_doc_hint = yaahlan_award_dingtalk_doc_hint(body, session_id=session_id)
+    if award_doc_hint:
+        extras.append(award_doc_hint)
     family_join_hint = family_join_prompt_hint(body)
     if family_join_hint:
         extras.append(family_join_hint)

@@ -46,6 +46,7 @@ from .family_kick import needs_family_kick, run_family_kick_member
 from .family_pk_receive_rank import needs_family_pk_query_receive_rank, run_family_pk_query_receive_rank
 from .family_pk_member_list import needs_family_pk_member_list, run_family_pk_member_list
 from .room_member_add import needs_room_member_add, run_room_member_add
+from .gift_room_combo import run_gift_room_combo
 from .package_gift import run_package_gift_batch_add, run_package_gift_send
 from .time_utils import resolve_family_fund_week_key
 from .user_area import USER_AREA_CODES
@@ -727,6 +728,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="多种背包礼物 baseProductId，逗号分隔；须逐个 addPackageGift（每种单独一次 MOA 调用）",
     )
     parser.add_argument(
+        "--gift-room-combo",
+        action="store_true",
+        help="房内礼物连击：按抓包 POST /v2/gift/send（comboId + comboIndex 1..N）",
+    )
+    parser.add_argument("--gift-combo-sender", help="连击送礼人 userId")
+    parser.add_argument("--gift-combo-receiver", help="连击收礼人 userId")
+    parser.add_argument("--gift-combo-room-id", help="房间 roomId")
+    parser.add_argument("--gift-combo-gift-id", help="礼物 productId")
+    parser.add_argument(
+        "--gift-combo-total",
+        type=int,
+        help="连击总次数（含首送，默认读模板 _meta.comboTotalExample 或 3）",
+    )
+    parser.add_argument("--gift-combo-id", default="", help="可选固定 comboId（默认 UUID）")
+    parser.add_argument(
+        "--gift-combo-dry-run",
+        action="store_true",
+        help="仅组装连击 payload 不 POST（Stage 实例不可达时验收结构）",
+    )
+    parser.add_argument(
         "--package-gift-skip-add",
         action="store_true",
         help="背包送礼时跳过 addPackageGift（送礼方背包已有该礼物时使用）",
@@ -810,6 +831,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pk-rank-value", type=int, help="PK榜-增加PK值：增加的 PK 值")
     parser.add_argument("--user-reg-time-user-id", help="用户-查询注册时间：用户 ID（userVipTaskDao.getUserRegTime）")
     parser.add_argument("--user-set-reg-time-user-id", help="用户-设置注册时间：用户 ID（userVipTaskDao.saveUserRegTime）")
+    parser.add_argument(
+        "--year-end-gala-event-user-id",
+        help="年末盛典-查事件进度：userId（yearEndGalaService.getEventProgress）",
+    )
+    parser.add_argument(
+        "--year-end-gala-event-room-id",
+        help="年末盛典-查事件进度：roomId",
+    )
+    parser.add_argument(
+        "--year-end-gala-event-area",
+        default="MENA",
+        help="年末盛典-查事件进度：AreaEnum（默认 MENA）",
+    )
     parser.add_argument(
         "--recharge-rebate-user-id",
         help="Ultra Recharge 模拟充值：用户 ID（rechargeRebateService.handleRecharge）",
@@ -1453,6 +1487,13 @@ def main() -> int:
 
         if args.package_gift_send:
             return _exit_with_auto_sync(run_package_gift_send(args, client), args)
+
+        if args.gift_room_combo:
+            if not args.payload_file:
+                args.payload_file = str(
+                    Path(__file__).resolve().parents[1] / "templates" / "礼物-房内连击送礼.json"
+                )
+            return _exit_with_auto_sync(run_gift_room_combo(args), args)
 
         if args.follow_mutual:
             return _exit_with_auto_sync(run_mutual_follow(args, client), args)

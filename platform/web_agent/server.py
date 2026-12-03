@@ -158,7 +158,12 @@ from web_new_member_notify import spawn_maybe_notify_new_member  # noqa: E402
 from web_admin_audit_log import append_admin_audit_entry, list_admin_audit_entries  # noqa: E402
 from web_service_restart import execute_service_restart, format_service_restart_summary  # noqa: E402
 from web_moa_call_log import list_moa_call_entries, list_moa_call_log_operators  # noqa: E402
-from web_call_log_replay import execute_replay, replay_spec  # noqa: E402
+from web_call_log_replay import (  # noqa: E402
+    execute_replay_resolve,
+    list_replayable_capabilities,
+    replay_spec_resolve,
+    warm_replayable_capabilities_cache,
+)
 from web_code_testcase_review import code_testcase_review_scenarios_payload  # noqa: E402
 from web_code_multilang_review import code_multilang_review_scenarios_payload  # noqa: E402
 from web_guild_pangu import (  # noqa: E402
@@ -227,6 +232,15 @@ from bookmarks_store import (  # noqa: E402
     merge_legacy_bookmarks,
     normalize_bookmarks_payload as _normalize_bookmarks_payload,
     save_bookmarks as _save_bookmarks,
+)
+from direct_caps_favorites_store import (  # noqa: E402
+    clear_direct_caps_favorites_sync_pending as _clear_direct_caps_favorites_sync_pending,
+    favorite_keys_for_response as _direct_caps_favorite_keys_for_response,
+    load_direct_caps_favorites as _load_direct_caps_favorites,
+    load_direct_caps_favorites_sync_pending as _load_direct_caps_favorites_sync_pending,
+    normalize_direct_caps_favorites_payload as _normalize_direct_caps_favorites_payload,
+    request_direct_caps_favorites_sync as _request_direct_caps_favorites_sync,
+    save_direct_caps_favorites as _save_direct_caps_favorites,
 )
 from catalog_nav_store import (  # noqa: E402
     catalog_nav_for_response as _catalog_nav_for_response,
@@ -302,6 +316,73 @@ def _inject_analytics_script(html: str) -> str:
     return html + ANALYTICS_SCRIPT_TAG
 
 
+_DIRECT_CAPS_FAVORITES_SYNC_SCRIPT = """
+<script>
+(function waDirectCapsFavoritesSyncPoll() {
+  var LEGACY_KEY = 'web_agent_direct_caps_favorites_v1';
+  var tries = 0;
+  var MAX = 180;
+  function readKeys() {
+    var keys = [];
+    try {
+      if (typeof window.__callLogDirectCapsFavoriteKeysForSync === 'function') {
+        keys = window.__callLogDirectCapsFavoriteKeysForSync() || [];
+      }
+    } catch (_e) { /* ignore */ }
+    if (keys.length) return keys;
+    try {
+      var raw = localStorage.getItem(LEGACY_KEY);
+      if (raw) keys = JSON.parse(raw);
+    } catch (_e2) { /* ignore */ }
+    return Array.isArray(keys) ? keys : [];
+  }
+  function tick() {
+    if (++tries > MAX) return;
+    fetch('/api/moa/call-log/direct-caps-favorites/sync-pending', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.pending) {
+          setTimeout(tick, 800);
+          return;
+        }
+        var keys = readKeys();
+        if (!keys.length) {
+          setTimeout(tick, 1000);
+          return;
+        }
+        return fetch('/api/moa/call-log/direct-caps-favorites', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keys: keys }),
+        }).then(function (res) {
+          if (!res.ok) throw new Error('save failed');
+          return res.json();
+        }).then(function () {
+          return fetch('/api/moa/call-log/direct-caps-favorites/sync-complete', {
+            method: 'POST',
+            credentials: 'same-origin',
+          });
+        }).then(function () {
+          try { localStorage.removeItem(LEGACY_KEY); } catch (_e3) { /* ignore */ }
+        }).catch(function () { setTimeout(tick, 1200); });
+      })
+      .catch(function () { setTimeout(tick, 1200); });
+  }
+  setTimeout(tick, 400);
+})();
+</script>
+""".strip()
+
+
+def _inject_direct_caps_favorites_sync_script(html: str) -> str:
+    if "waDirectCapsFavoritesSyncPoll" in html:
+        return html
+    if "</body>" in html:
+        return html.replace("</body>", f"{_DIRECT_CAPS_FAVORITES_SYNC_SCRIPT}\n</body>", 1)
+    return html + _DIRECT_CAPS_FAVORITES_SYNC_SCRIPT
+
+
 _MOBILE_OVERLAY_START = "<!-- @wa-mobile-overlay-defer-start@ -->"
 _MOBILE_OVERLAY_END = "<!-- @wa-mobile-overlay-defer-end@ -->"
 
@@ -333,6 +414,7 @@ def _serve_chat_html(handler: SimpleHTTPRequestHandler, query: str) -> None:
     if mobile:
         html = _strip_mobile_chat_overlays(html)
     html = _inject_analytics_script(html)
+    html = _inject_direct_caps_favorites_sync_script(html)
     data = html.encode("utf-8")
     handler.send_response(HTTPStatus.OK)
     handler.send_header("Content-Type", "text/html; charset=utf-8")
@@ -536,6 +618,69 @@ def _handle_bookmarks_save(handler: SimpleHTTPRequestHandler, body: Any) -> None
         logger.exception("保存 bookmarks.json 失败")
         return _json_response(handler, {"error": f"保存失败：{exc}"}, 500)
     return _json_response(handler, {"ok": True, "bookmarks": normalized})
+
+
+def _handle_direct_caps_favorites_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _catalog_nav_auth_ok(handler, require_super_admin=True)
+    if not ok:
+        status = 403 if otp_auth_enabled() and current_web_user(handler) is not None else 401
+        return _json_response(handler, {"error": err or "仅超级管理员可修改常用"}, status)
+    normalized = _normalize_direct_caps_favorites_payload(body)
+    if normalized is None:
+        return _json_response(handler, {"error": "invalid direct caps favorites payload"}, 400)
+    from direct_caps_favorites_store import (  # noqa: PLC0415
+        resolve_direct_caps_favorite_keys,
+    )
+
+    resolved_keys = resolve_direct_caps_favorite_keys(normalized.get("keys") or [])
+    normalized = {"version": 1, "keys": resolved_keys}
+    try:
+        _save_direct_caps_favorites(normalized)
+    except OSError as exc:
+        logger.exception("保存 direct_caps_favorites.json 失败")
+        return _json_response(handler, {"error": f"保存失败：{exc}"}, 500)
+    if normalized.get("keys"):
+        _clear_direct_caps_favorites_sync_pending()
+    return _json_response(handler, {"ok": True, "favoriteKeys": resolved_keys})
+
+
+def _handle_direct_caps_favorites_sync_pending_get(handler: SimpleHTTPRequestHandler) -> None:
+    pending = _load_direct_caps_favorites_sync_pending()
+    server_keys = _direct_caps_favorite_keys_for_response()
+    return _json_response(
+        handler,
+        {
+            "pending": bool(pending.get("pending")),
+            "requested_at": pending.get("requested_at") or "",
+            "serverKeysCount": len(server_keys),
+        },
+    )
+
+
+def _handle_direct_caps_favorites_sync_request(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _catalog_nav_auth_ok(handler, require_super_admin=True)
+    if not ok:
+        status = 403 if otp_auth_enabled() and current_web_user(handler) is not None else 401
+        return _json_response(handler, {"error": err or "仅超级管理员可触发同步"}, status)
+    user = current_web_user(handler)
+    staff_id = user.staff_id if user is not None else ""
+    if isinstance(body, dict) and str(body.get("staff_id") or "").strip():
+        staff_id = str(body.get("staff_id") or "").strip()
+    try:
+        _request_direct_caps_favorites_sync(staff_id=staff_id)
+    except OSError as exc:
+        logger.exception("写入 direct_caps_favorites_sync_pending 失败")
+        return _json_response(handler, {"error": f"写入失败：{exc}"}, 500)
+    return _json_response(handler, {"ok": True, "pending": True})
+
+
+def _handle_direct_caps_favorites_sync_complete(handler: SimpleHTTPRequestHandler) -> None:
+    ok, err = _catalog_nav_auth_ok(handler, require_super_admin=True)
+    if not ok:
+        status = 403 if otp_auth_enabled() and current_web_user(handler) is not None else 401
+        return _json_response(handler, {"error": err or "仅超级管理员可确认同步"}, status)
+    _clear_direct_caps_favorites_sync_pending()
+    return _json_response(handler, {"ok": True, "pending": False})
 
 
 def _handle_bookmarks_import_legacy(handler: SimpleHTTPRequestHandler, body: Any) -> None:
@@ -2807,15 +2952,56 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 return _json_response(self, {"error": "未登录"}, 401)
             qs = parse_qs(parsed.query)
             entry_id = str((qs.get("id") or qs.get("entryId") or [""])[0]).strip()
-            if not entry_id:
-                return _json_response(self, {"error": "缺少 id"}, 400)
+            module_id = str((qs.get("moduleId") or qs.get("registryModuleId") or [""])[0]).strip()
+            capability_id = str((qs.get("capabilityId") or [""])[0]).strip()
+            if not entry_id and not (module_id and capability_id):
+                return _json_response(self, {"error": "缺少 id 或 moduleId+capabilityId"}, 400)
             try:
-                return _json_response(self, replay_spec(entry_id))
+                return _json_response(
+                    self,
+                    replay_spec_resolve(
+                        entry_id=entry_id,
+                        module_id=module_id,
+                        capability_id=capability_id,
+                    ),
+                )
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except Exception as exc:  # noqa: BLE001
-                logger.exception("replay-spec failed entry=%s", entry_id)
+                logger.exception(
+                    "replay-spec failed entry=%s module=%s cap=%s",
+                    entry_id,
+                    module_id,
+                    capability_id,
+                )
                 return _json_response(self, {"error": f"加载重跑参数失败：{exc}"}, 500)
+
+        if path == "/api/moa/call-log/replayable-capabilities":
+            user = current_web_user(self)
+            if user is None:
+                return _json_response(self, {"error": "未登录"}, 401)
+            qs = parse_qs(parsed.query)
+            try:
+                cap_limit = int(str((qs.get("limit") or ["200"])[0]).strip() or "200")
+            except ValueError:
+                cap_limit = 200
+            keyword = str((qs.get("q") or qs.get("keyword") or [""])[0]).strip()
+            fast_raw = str((qs.get("fast") or ["0"])[0]).strip().lower()
+            fast = fast_raw in ("1", "true", "yes")
+            try:
+                payload = list_replayable_capabilities(limit=cap_limit, keyword=keyword, fast=fast)
+                payload = dict(payload)
+                payload["favoriteKeys"] = _direct_caps_favorite_keys_for_response()
+                return _json_response(self, payload)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("replayable-capabilities failed")
+                return _json_response(self, {"error": f"加载直达能力失败：{exc}"}, 500)
+
+        if path == "/api/moa/call-log/direct-caps-favorites/sync-pending":
+            user = current_web_user(self)
+            if user is None:
+                return _json_response(self, {"error": "未登录"}, 401)
+            return _handle_direct_caps_favorites_sync_pending_get(self)
 
         if path == "/api/moa/call-log":
             user = current_web_user(self)
@@ -3622,9 +3808,13 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
             entry_id = str(body.get("entryId") or body.get("id") or "").strip()
+            module_id = str(body.get("registryModuleId") or body.get("moduleId") or "").strip()
+            capability_id = str(body.get("capabilityId") or "").strip()
             rows = body.get("paramsRows") or body.get("params") or []
             if not isinstance(rows, list):
                 return _json_response(self, {"error": "paramsRows 须为数组"}, 400)
+            if not entry_id and not (module_id and capability_id):
+                return _json_response(self, {"error": "缺少 entryId 或 moduleId+capabilityId"}, 400)
             session_id = str(body.get("sessionId") or "").strip()
             try:
                 timeout_sec = int(body.get("timeoutSec") or 180)
@@ -3633,8 +3823,10 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             staff_id = str(user.staff_id or "").strip()
             staff_name = str(user.display_name or staff_id).strip()
             try:
-                payload = execute_replay(
+                payload = execute_replay_resolve(
                     entry_id=entry_id,
+                    module_id=module_id,
+                    capability_id=capability_id,
                     params_rows=rows,
                     operator_staff_id=staff_id,
                     operator_name=staff_name,
@@ -3644,7 +3836,12 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except Exception as exc:  # noqa: BLE001
-                logger.exception("call-log replay failed entry=%s", entry_id)
+                logger.exception(
+                    "call-log replay failed entry=%s module=%s cap=%s",
+                    entry_id,
+                    module_id,
+                    capability_id,
+                )
                 return _json_response(self, {"error": f"重跑执行失败：{exc}"}, 500)
             return _json_response(self, payload)
 
@@ -4202,6 +4399,23 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 return _json_response(self, {"error": "invalid json"}, 400)
             return _handle_catalog_nav_save(self, body)
 
+        if path == "/api/moa/call-log/direct-caps-favorites":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_direct_caps_favorites_save(self, body)
+
+        if path == "/api/moa/call-log/direct-caps-favorites/sync-request":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_direct_caps_favorites_sync_request(self, body)
+
+        if path == "/api/moa/call-log/direct-caps-favorites/sync-complete":
+            return _handle_direct_caps_favorites_sync_complete(self)
+
         if path == "/api/catalog-prompt":
             try:
                 body = _read_json_body(self)
@@ -4558,6 +4772,15 @@ def serve(host: str, port: int) -> None:
             logger.warning("超管资料卡发送记录回溯: %s", exc)
 
     threading.Thread(target=_backfill_super_admin_message_log, name="super-admin-msg-backfill", daemon=True).start()
+
+    def _warm_direct_caps_cache() -> None:
+        try:
+            warm_replayable_capabilities_cache()
+            logger.info("直达能力列表缓存已预热")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("直达能力列表缓存预热失败: %s", exc)
+
+    threading.Thread(target=_warm_direct_caps_cache, name="direct-caps-cache-warm", daemon=True).start()
     server = ThreadingHTTPServer((host, port), WebAgentHandler)
     print(f"Web Agent: http://{host}:{port}/")
 

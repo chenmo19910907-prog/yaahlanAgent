@@ -38,6 +38,10 @@
     "path": "/backend/custom/resetCoolDownProp",
     "defaultPropType": "HEADER_FRAME"
   },
+  "delete_custom_prop": {
+    "path": "/backend/custom/deleteCustomProp",
+    "defaultPropType": "HEADER_FRAME"
+  },
   "vip5_custom_gift_list": {
     "baseUrl": "https://melon-gateway-alpha-stage.immomo.com",
     "path": "/yaahlan/backend/vip5UserConfig/getListConfig",

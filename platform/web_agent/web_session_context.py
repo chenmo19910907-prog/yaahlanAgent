@@ -46,6 +46,18 @@ _REWARD_VERIFY_RE = re.compile(
     re.I,
 )
 
+_AWARD_DINGTALK_DOC_RE = re.compile(
+    r"N7dx2rn0JbZQqA9ACbl07qgYJMGjLRb3|评优整理稿|Yaahlan.*评优",
+    re.I,
+)
+
+_PANGU_CONFIG_RE = re.compile(
+    r"公会盘古|guild_pangu_shift_config|币商助理额度|dealer-pangu|dealer_pangu|"
+    r"Yaha.*盘古|yaha-pangu|whiteUsers=|whitelistUserIds=|"
+    r"【铁律】须用下方|业务主改字段",
+    re.I,
+)
+
 _AGENT_INTEGRATE_RE = re.compile(
     r"接入.{0,12}(agent|Agent|智能体)|把你接入|如何接入|对接.{0,8}(agent|Agent|API)|"
     r"open\s*api|Open\s*API|HTTP\s*API|对外开放.{0,8}API|外部.{0,6}接入|"
@@ -298,6 +310,42 @@ def prop_backpack_issue_prompt_hint(text: str, *, session_id: str = "") -> str |
         "→ `POST /v3/approve` body `{id,category,type:confirm,content}`。"
         "验收：center → MOA `装扮-查询用户拥有道具`（queryOwnPropList）；"
         "backpack → MOA `礼物面板-查看背包道具`（propPackageList）。"
+    )
+
+
+def pangu_config_prompt_hint(text: str, *, session_id: str = "") -> str | None:
+    blob = text or ""
+    if not _PANGU_CONFIG_RE.search(blob):
+        return None
+    return (
+        "**盘古配置（Web 面板 / workflow）**：预上线 **cluster=stage**（corp=alpha, env=stage）。"
+        "提问中「业务主改字段」「仅修改字段」「其他字段保持不变」是**操作人备忘**（MSE 合并关注项），"
+        "**不是**让 Agent 省略参数。"
+        "须用提问里给出的 **全部** 参数（含 whiteUsers / whitelistUserIds、时间戳）"
+        "及文末 `workflow_execute.py run …` 命令**原样执行**并全量发布；"
+        "禁止因「只改时间」而丢弃面板填写的白名单。"
+        "公会场景清单：`workflow/config/guild_pangu_shift_scenarios.json`；"
+        "币商：`workflow/config/dealer_pangu_shift_scenarios.json`。"
+    )
+
+
+def yaahlan_award_dingtalk_doc_hint(text: str, *, session_id: str = "") -> str | None:
+    blob = text or ""
+    if not _AWARD_DINGTALK_DOC_RE.search(blob):
+        sid = (session_id or "").strip()
+        if not sid:
+            return None
+        messages, _ = get_session_store().get_messages(sid, tail=12)
+        if not any(_AWARD_DINGTALK_DOC_RE.search(m.content or "") for m in messages[-12:]):
+            return None
+    return (
+        "**评优稿 DingTalk（铁律）**：文档 "
+        "https://alidocs.dingtalk.com/i/nodes/N7dx2rn0JbZQqA9ACbl07qgYJMGjLRb3 "
+        "**以用户在线手动删改后的正文为准**。"
+        "改稿前必须 `python3 platform/web_agent/scripts/yaahlan_award_dingtalk_sync.py pull`；"
+        "禁止用旧 `/tmp` 或仓库历史整篇 `alidocs_doc_overwrite`。"
+        "勿恢复 `platform/web_agent/config/dingtalk_doc_N7dx2rn0.json` 的 do_not_restore 清单项"
+        "及用户已删段落。push 仅在同脚本 pull 成功之后。"
     )
 
 

@@ -575,6 +575,89 @@
         "新测试可用 --create-workbook 新建表格",
         "批量场景优先 anniversary_egg_multi_account_verify.py"
       ]
+    },
+    {
+      "id": "pinball_multi_gift_verify",
+      "title": "弹珠礼物-房内1对多多次多档验钻（E2E）",
+      "category": "弹珠礼物-工作流（Gift+Log+MOA）",
+      "summary": "房内 1 送礼人对多收礼人：2000/5000/20000 钻三档礼物各重复 N 轮；每轮 Gift 送礼（num×人数）→ Log 拉 pinball draw 轨迹与返奖 → MOA 四方余额差与预期对账。产物 .tmp/pinball_multi_verify_result.json。",
+      "summaryReadable": "测试环境房内多人送礼：三档弹珠各送多轮，每轮先查钻再送礼，等服务端 draw 日志凑齐「人数×数量」条轨迹，再查钻核对送礼人与各收礼人余额变化；报告含每轮轨迹串、总返奖与各 uid Δ。",
+      "defaults": {
+        "sender": "100465989",
+        "receivers": "100079102,100465989,100006869",
+        "roomId": "83652563",
+        "num": "3",
+        "repeatPerTier": "3"
+      },
+      "steps": [
+        {
+          "order": 0,
+          "name": "前置：账号钻与房间",
+          "note": "送礼人余额须 ≥ 单轮最大消耗（默认 20000×num×收礼人数）；收礼人可在列表中含送礼人（自赠）；房间 sender 须在房内。",
+          "operations": [
+            "MOA 钻石-查询余额：送礼人与各收礼人",
+            "确认 roomId 为 chatroom scene-id（默认 83652563）",
+            "可选：MOA 钻石-发放补足送礼人"
+          ]
+        },
+        {
+          "order": 1,
+          "workflowId": "pinball-multi-gift-verify",
+          "name": "一键：三档×N 轮验钻",
+          "note": "脚本 workflow/scripts/pinball_multi_receivers_verify.py 内循环；每轮 cost=单价×num×len(receivers)，需 draw 条数=num×收礼人数。",
+          "operations": [
+            "python3 workflow/workflow_execute.py run pinball-multi-gift-verify --sender <sender> --receivers <receivers> --room-id <roomId> --num <num> --repeat-per-tier <repeatPerTier>",
+            "Gift：chatroom 1对多 --gift-id 2005063239(2000)/2005063238(5000)/2005063212(20000)",
+            "Log：phrase「pinball draw success」+ sendUid，解析 orderId/drawIndex/diamond/trajectoryId",
+            "MOA：送礼前/后与各收礼人前后余额；送礼人 Δ=-cost+总返奖+自赠份，收礼人 Δ=本人轨迹返奖之和",
+            "stdout 每轮 PASS/FAIL；汇总 pass/fail 写入 .tmp/pinball_multi_verify_result.json"
+          ]
+        },
+        {
+          "order": 2,
+          "name": "结果表（JSON results[]）",
+          "note": "每 case 一行：档#次、pass、trajectories（uid:轨迹(钻)串）、reward_total、delta/expected 四方。",
+          "operations": [
+            "读取 .tmp/pinball_multi_verify_result.json",
+            "总用例数 = 3档 × repeatPerTier；exit 0 当 fail=0"
+          ]
+        }
+      ],
+      "prompts": [
+        "弹珠礼物房内多人送礼验钻 送礼<sender> 收礼<receivers> 房<roomId>",
+        "执行工作流 弹珠礼物-多人多次多档验收",
+        "2000/5000/20000 三档各<repeatPerTier>次 每次<num>个×多收礼人"
+      ],
+      "notes": [
+        "环境：Stage Gift HTTP + 测试 Log 集群 + MOA queryDiamonds；非真机 UI",
+        "1对多：同一 order 下每人独立 draw；送礼人若同时在 receivers 内按自赠规则计入 expected",
+        "轨迹 MSE PinballLuckyGift.MENA trajectoryDataVersion 变更时需对照概率表，本脚本以 Log 实发为准验钻",
+        "单轮约 1–2min（等 draw 日志）；默认 9 轮约 15min",
+        "工作流 id：pinball-multi-gift-verify；registry：pinball_multi_gift_verify"
+      ]
+    },
+    {
+      "id": "bd_big_r_bd_reward_dispatch",
+      "title": "大R挖猎-BD下发钻石与美金奖励",
+      "category": "BD系统结算",
+      "summary": "测试环境：从挖猎大R到 BD 钻石/美金返利下发的完整操作说明（图文 Playbook，与 documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md 同步）。",
+      "summaryReadable": "按你在对话里逐步提供的流程撰写：每步含操作说明、验收点与截图；左侧本 Playbook 与 Markdown 指南同步更新。",
+      "steps": [
+        {
+          "order": 1,
+          "name": "（待补充）",
+          "note": "等待口述：本步从哪里进入、要点什么、看到什么状态",
+          "operations": []
+        }
+      ],
+      "prompts": [
+        "BD大R挖猎 BD下发钻石美金奖励 测试流程"
+      ],
+      "notes": [
+        "图文指南：documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md",
+        "截图目录：platform/web_agent/keynote/bd_big_r_bd_reward/assets/",
+        "规则索引：documents/Agency/BD系统.md §3.3、§5.1、§5.3"
+      ]
     }
   ],
   "items": [
@@ -990,7 +1073,7 @@
       "id": "guild_pangu_shift_config",
       "name": "公会盘古时间偏移配置",
       "category": "公会常用盘古配置工具（workflow）",
-      "description": "预上线 stage：按业务场景改 MSE shiftTime 配置（白名单 + fixedTimeSec / expireTimeSec / shiftTime），保存并全量发布。",
+      "description": "预上线 stage：按业务场景改 MSE shiftTime 配置（白名单 + fixedTimeSec / expireTimeSec / shiftTime），保存并全量发布。面板「业务主改字段」为操作人备忘；执行时须用提问中的全部参数（含 whiteUsers）。",
       "prompts": [
         "公会盘古 场景=<scenario> whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> expireTimeSec=<expireTimeSec> shiftTime=<shiftTime> 保存发布"
       ],
@@ -1000,7 +1083,7 @@
       "id": "dealer_pangu_assistant_quota_time",
       "name": "币商助理额度刷新时间",
       "category": "币商盘古配置（workflow）",
-      "description": "预上线 stage：改 Application.shiftTime.dealerAssistant（白名单币商 id + fixedTimeSec 对齐中东区算薪结算/tradeUnion），保存并全量发布。",
+      "description": "预上线 stage：改 Application.shiftTime.dealerAssistant（白名单币商 id + fixedTimeSec 对齐中东区算薪结算/tradeUnion），保存并全量发布。须同时写入面板给出的 whiteUsers 与 fixedTimeSec。",
       "prompts": [
         "币商助理额度盘古 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 保存发布"
       ],
@@ -1035,6 +1118,17 @@
         "Yaha大区公会入口 enabled=<enabled> openAreas=<openAreas> whiteUserIds=<whiteUserIds> 保存发布"
       ],
       "command": "python3 workflow/workflow_execute.py run yaha-pangu-trade-union-entrance --enabled <enabled> --open-areas <openAreas> --white-users <whiteUserIds>"
+    },
+    {
+      "id": "pinball_multi_gift_verify",
+      "name": "弹珠礼物-多人多次多档验收",
+      "category": "弹珠礼物-工作流（Gift+Log+MOA）",
+      "description": "房内 1 对多 E2E：三档礼物 2005063239/3238/3212（2000/5000/20000钻）各 repeatPerTier 轮；每轮 num×收礼人数 送礼→Log draw 轨迹→MOA 四方余额Δ对账。Playbook 见同 id；报告 .tmp/pinball_multi_verify_result.json。",
+      "prompts": [
+        "弹珠礼物<sender|送礼人>多人送礼收礼<receivers|逗号分隔>房间<roomId|房ID>每次<num|数量>每档<repeatPerTier|次数>验钻",
+        "执行工作流 弹珠礼物-多人多次多档验收"
+      ],
+      "command": "python3 workflow/workflow_execute.py run pinball-multi-gift-verify --sender <sender> --receivers <receivers> --room-id <roomId> --num <num> --repeat-per-tier <repeatPerTier>"
     }
   ]
 }

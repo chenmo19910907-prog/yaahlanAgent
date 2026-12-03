@@ -33,6 +33,18 @@
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间经验值-backdoor.json \\\n  --service-url /service/voga-mts-room-backdoor \\\n  --moa-method execute \\\n  --room-id <roomId> \\\n  --query-current\n"
     },
     {
+      "id": "room_query_in_room_users",
+      "name": "房间-查询在房用户",
+      "category": "房间经验值（voga-mts-room-backdoor）",
+      "description": "测试环境查询语音房当前在房 userId 与人数（roomUserDao.getInRoomUserList / queryInRoomUserCount；voga-mts-room-backdoor execute）。默认附带 Admin queryUserDetail 昵称与手机号。roomId=83652563 已验收。",
+      "prompts": [
+        "查看房间<roomId|roomId>在房用户有哪些",
+        "查看房间<roomId|roomId>有多少个在房用户",
+        "查询房间 <roomId> 在房用户列表"
+      ],
+      "command": "python3 MOA/scripts/room_in_users_query.py \\\n  --room-id <roomId> \\\n  [--no-profile]"
+    },
+    {
       "id": "room_set_level",
       "name": "房间-设置等级",
       "category": "房间测试（room/internal/room-test-stage）",
@@ -883,6 +895,17 @@
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/3周年-砸金蛋测试.json \\\n  --anniversary-egg-user-id <userId> \\\n  --anniversary-egg-lang en"
     },
     {
+      "id": "year_end_gala_event_progress",
+      "name": "年末盛典-查事件进度",
+      "category": "活动（2026年末盛典）",
+      "description": "voga-mts-vas-backdoor execute；yearEndGalaService.getEventProgress(userId, roomId, area) 查神秘卡牌个人/房间/平台进度与炸弹/幸运星/圣诞房间计数（remain/nextTrigger）。MSE 分享：https://src.cn/N0EHiD",
+      "prompts": [
+        "年末盛典查事件进度 用户<userId> 房间<roomId>",
+        "查年末盛典用户房间平台次数 userId=<userId> roomId=<roomId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/年末盛典-查事件进度.json \\\n  --year-end-gala-event-user-id <userId> \\\n  --year-end-gala-event-room-id <roomId> \\\n  [--year-end-gala-event-area MENA]"
+    },
+    {
       "id": "recharge_rebate_simulate_recharge",
       "name": "充值返利-模拟充值",
       "category": "活动（Ultra Recharge / 充值返利）",
@@ -952,6 +975,17 @@
         "查用户<userId|userId>资料页背景装扮 道具类型<propTypeCode|道具类型>"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-查询用户拥有道具.json \\\n  --user-prop-query-user-id <userId> \\\n  --user-prop-type-code <propTypeCode>\n"
+    },
+    {
+      "id": "custom_avatar_frame_upload",
+      "name": "装扮-上传定制头像框",
+      "category": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
+      "description": "测试环境上传定制头像框。必填：头像框名 name、样式 frameStyleId、铭牌 nameplateId、铭牌文案 frameText；frameUrl/preViewUrl 须 H5 合成。先 Admin 清除 HEADER_FRAME。",
+      "prompts": [
+        "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+        "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+      ],
+      "command": "python3 MOA/scripts/upload_custom_avatar_frame.py \\\n  --user-id <userId> \\\n  --name <name> \\\n  --frame-style-id <frameStyleId> \\\n  --nameplate-id <nameplateId> \\\n  --frame-text <frameText> \\\n  --frame-url <frameUrl> \\\n  --preview-url <preViewUrl> \\\n  [--effect-id <effectId>] [--upload-level <uploadLevel>]\n"
     },
     {
       "id": "activity_mock_gift",
@@ -2067,6 +2101,18 @@
         "Yaha每日任务 为用户 <userId> 设置买量归因身份（gcc / social）"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/Yaha买量归因-设置用户标签.json \\\n  --yaha-appsflyer-user-id \\\n  <userId>\n"
+    },
+    {
+      "id": "room_gift_combo_send",
+      "name": "礼物-房内连击送礼",
+      "category": "Stage HTTP私聊送礼（/v2/gift/send · Stage HTTP）",
+      "description": "测试环境语音房内礼物连击（HTTP /v2/gift/send；ext.comboId + comboIndex 递增）。抓包 100006869 房 83652563 → 100305533 giftId=2005000583 连击共 3 次 ec=200。执行 Gift --combo-total 或 moa_execute --gift-room-combo。",
+      "prompts": [
+        "用户 <senderUserId> 在房间 <roomId> 给 <receiverUserId> 连击送 <giftId> 共 <comboTotal> 次",
+        "房内礼物连击 combo 送礼",
+        "复现抓包 comboId comboIndex 连送"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/礼物-房内连击送礼.json\n"
     }
   ]
 }

@@ -168,6 +168,57 @@
       return sessionsCache.filter((s) => s.source === 'web' && !isSessionReadOnly(s));
     }
 
+    /** 会话时间戳对应北京时间自然日（与用量统计 bjYmd 一致） */
+    function sessionTimestampBjYmd(iso) {
+      const raw = String(iso || '').trim();
+      if (!raw) return null;
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return null;
+      return bjYmd(d);
+    }
+
+    function ymdSameDay(a, b) {
+      return !!(a && b && a.y === b.y && a.m === b.m && a.d === b.d);
+    }
+
+    /** 手机版首屏：当日（自然日）最近一条有消息的「我的」可写 Web 会话 */
+    function pickMobileTodayWritableSessionId() {
+      const today = bjYmd();
+      const candidates = myWritableWebSessions().filter((s) => {
+        if (!(Number(s.message_count) > 0)) return false;
+        return ymdSameDay(sessionTimestampBjYmd(s.updated_at), today);
+      });
+      if (!candidates.length) return '';
+      candidates.sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
+      return String(candidates[0].id || '').trim();
+    }
+
+    let mobileTodaySessionBootstrapDone = false;
+
+    async function maybeBootstrapMobileTodaySession() {
+      if (!isWebAgentMobile() || isGuestMode() || mobileTodaySessionBootstrapDone) return;
+      const forcedId = mobileBootstrapForcedSessionId();
+      if (forcedId) {
+        mobileTodaySessionBootstrapDone = true;
+        if (!currentSessionId) {
+          await tryRestorePersistedSession(forcedId, {
+            progressive: true,
+            allowMissingCache: true,
+          });
+        }
+        return;
+      }
+      if (currentSessionId) {
+        mobileTodaySessionBootstrapDone = true;
+        return;
+      }
+      const todayId = pickMobileTodayWritableSessionId();
+      mobileTodaySessionBootstrapDone = true;
+      if (!todayId) return;
+      stopFeatureDemoCarousel();
+      await activateSession(todayId, { progressive: true, force: true });
+    }
+
     async function activateSession(id, opts = {}) {
       const sessionId = String(id || '').trim();
       if (!sessionId) {
@@ -178,10 +229,16 @@
       if (!opts.force && sessionId === currentSessionId && !scrollToTimestamp) return true;
       const prevSessionId = currentSessionId;
       const switchedSession = !!(prevSessionId && prevSessionId !== sessionId);
-      if (switchedSession) {
+      const leavingNewConversation = !prevSessionId
+        && !!sessionId
+        && !!getMessagesEl()?.querySelector('.empty-state');
+      const needsSessionTransitionUi = switchedSession || leavingNewConversation;
+      if (needsSessionTransitionUi) {
         resetChatMessageSearch({ clearInput: true });
-        saveCurrentSessionScrollState();
-        saveSessionInputDraft(prevSessionId);
+        if (prevSessionId) {
+          saveCurrentSessionScrollState();
+          saveSessionInputDraft(prevSessionId);
+        }
         clearMessagesDomRendered();
         loadMessagesAbort?.abort();
         sessionMessagesEtags.delete(sessionId);
@@ -197,7 +254,7 @@
       pendingScrollToTimestamp = scrollToTimestamp;
       currentSessionId = sessionId;
       /* 同会话 force 刷新勿递增序号，避免进行中的 loadMessages 被误判 stale 后留白 */
-      if (switchedSession || scrollToTimestamp || !prevSessionId) {
+      if (needsSessionTransitionUi || scrollToTimestamp || !prevSessionId) {
         activeSessionLoadSeq += 1;
       }
       const loadSeq = activeSessionLoadSeq;
@@ -212,7 +269,7 @@
         force: !!(
           opts.force
           || scrollToTimestamp
-          || switchedSession
+          || needsSessionTransitionUi
           || sessionMessagesStaleAgainstIndex(sessionId)
         ),
         progressive: scrollToTimestamp ? false : (opts.progressive !== false),
@@ -245,6 +302,8 @@
       if (isWebAgentMobile()) {
         const forcedId = mobileBootstrapForcedSessionId();
         if (forcedId && await tryRestorePersistedSession(forcedId, opts)) return;
+        const todayId = pickMobileTodayWritableSessionId();
+        if (todayId && await activateSession(todayId, { force: true, ...opts })) return;
         currentSessionId = '';
         clearMessagesDomRendered();
         showEmptyState({ animate: false });
@@ -313,11 +372,10 @@
 
     function scheduleMobileBackgroundDataWarmup() {
       if (!isWebAgentMobile()) return;
-      runMobileIdleTask(() => {
-        beginInitialSessionsListLoad();
-        void ensureSessionsListLoaded(ensureSessionsListBootstrapPromise({ immediate: true }))
-          .catch((err) => console.error('ensureSessionsListLoaded mobile deferred', err));
-      }, 2800);
+      const promise = sessionsListBootstrapPromise || ensureSessionsListBootstrapPromise({ immediate: true });
+      if (!initialSessionsListPending) beginInitialSessionsListLoad();
+      void ensureSessionsListLoaded(promise)
+        .catch((err) => console.error('ensureSessionsListLoaded mobile', err));
     }
 
     function mobileInputInteracting() {
@@ -8277,30 +8335,28 @@
       const existingEmpty = container.querySelector('.empty-state');
       const animate = !!opts.animate && !prefersReducedMotion();
       if (existingEmpty && !animate) {
-        if (isWebAgentMobile()) {
-          existingEmpty.querySelector('.empty-feature-carousel')?.remove();
-          stopFeatureDemoCarousel();
-        }
         const featureEl = existingEmpty.querySelector('.empty-feature-carousel');
-        if (featureEl && demos.length && !featureDemoTimer && !isWebAgentMobile()) {
-          const startIdx = Number(featureEl.dataset.startIdx);
-          mountFeatureDemoCarousel(
-            featureEl,
-            demos,
-            rotateMs,
-            Number.isFinite(startIdx) ? startIdx : 0,
-          );
+        const needsFeatureCarousel = demos.length > 0;
+        const missingFeatureCarousel = needsFeatureCarousel && !featureEl;
+        if (!missingFeatureCarousel) {
+          if (featureEl && demos.length && !featureDemoTimer) {
+            const startIdx = Number(featureEl.dataset.startIdx);
+            mountFeatureDemoCarousel(
+              featureEl,
+              demos,
+              rotateMs,
+              Number.isFinite(startIdx) ? startIdx : 0,
+            );
+          }
+          updateScrollToBottomBtn();
+          syncLoadOlderAutoLoad(container);
+          markMessagesDomRendered(currentSessionId || '', [], sessionMessagesMeta(currentSessionId));
+          return;
         }
-        updateScrollToBottomBtn();
-        syncLoadOlderAutoLoad(container);
-        markMessagesDomRendered(currentSessionId || '', [], sessionMessagesMeta(currentSessionId));
-        return;
       }
       stopFeatureDemoCarousel();
       const startIdx = demos.length ? Math.floor(Math.random() * demos.length) : 0;
-      const featureHtml = isWebAgentMobile()
-        ? ''
-        : buildFeatureDemoCarouselHtml(demos, rotateMs, startIdx);
+      const featureHtml = buildFeatureDemoCarouselHtml(demos, rotateMs, startIdx);
       container.classList.remove('messages-exit');
       container.innerHTML = `
         <div class="empty-state${animate ? ' empty-state-enter' : ''}">
@@ -8311,7 +8367,7 @@
         </div>`;
       const emptyEl = container.querySelector('.empty-state');
       const featureEl = container.querySelector('.empty-feature-carousel');
-      if (featureEl && !isWebAgentMobile()) {
+      if (featureEl) {
         mountFeatureDemoCarousel(featureEl, demos, rotateMs, startIdx);
       }
       if (animate && emptyEl) {
@@ -10989,6 +11045,11 @@
       return userIsWebSuperAdmin(currentAuthUser);
     }
 
+    function callLogDirectCapsCanManageFavorites() {
+      if (!meta?.authRequired) return true;
+      return userIsWebSuperAdmin(currentAuthUser);
+    }
+
     async function saveCatalogPrompt(payload) {
       const res = await fetch('/api/catalog-prompt', {
         method: 'POST',
@@ -11191,6 +11252,12 @@
     document.getElementById('btn-bookmarks')?.addEventListener('click', async () => {
       const nextOpen = !bookmarksPanel?.open;
       await setBookmarksOpen(nextOpen);
+    });
+    document.getElementById('btn-direct-capabilities')?.addEventListener('click', async () => {
+      callLogDirectCapsSelectedKey = '';
+      callLogDirectCapsSelection = { entryId: '', moduleId: '', capabilityId: '' };
+      callLogDirectCapsExpandedGroups = callLogDirectCapsDefaultExpandedGroups();
+      await setCallLogDirectCapsModalOpen(true, { source: 'header_toolbar' });
     });
     document.getElementById('btn-bookmarks-close')?.addEventListener('click', () => {
       setBookmarksOpen(false);
@@ -11721,6 +11788,205 @@
     let callLogReplayCanRun = false;
     let callLogReplayRunning = false;
     let callLogReplayLoadSeq = 0;
+    let callLogDirectCaps = [];
+    let callLogDirectCapsTotal = 0;
+    let callLogDirectCapsLoading = false;
+    let callLogDirectCapsKeyword = '';
+    let callLogDirectCapsSearchTimer = null;
+    let callLogDirectCapsGroupOrder = [];
+    let callLogDirectCapsExpandedGroups = new Set();
+    const CALL_LOG_DIRECT_CAPS_SESSION_KEY = 'web_agent_direct_caps_list_v1';
+    const CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP = '常用';
+    const CALL_LOG_DIRECT_CAPS_FAVORITES_LEGACY_KEY = 'web_agent_direct_caps_favorites_v1';
+
+    function normalizeCallLogDirectCapsFavoriteKeys(arr) {
+      if (!Array.isArray(arr)) return [];
+      const out = [];
+      const seen = new Set();
+      for (const item of arr) {
+        const k = String(item || '').trim();
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        out.push(k);
+      }
+      return out;
+    }
+
+    function loadCallLogDirectCapsFavoriteKeysLegacy() {
+      try {
+        const raw = localStorage.getItem(CALL_LOG_DIRECT_CAPS_FAVORITES_LEGACY_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return normalizeCallLogDirectCapsFavoriteKeys(arr);
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    let callLogDirectCapsFavoriteKeys = [];
+    let callLogDirectCapsFavoritesSaveTimer = null;
+    let callLogDirectCapsFavoritesSaveInFlight = null;
+
+    function applyCallLogDirectCapsFavoriteKeys(keys, { skipLegacyMigrate = false } = {}) {
+      const next = normalizeCallLogDirectCapsFavoriteKeys(keys);
+      callLogDirectCapsFavoriteKeys = next;
+      if (!skipLegacyMigrate && !next.length && callLogDirectCapsCanManageFavorites()) {
+        const legacy = loadCallLogDirectCapsFavoriteKeysLegacy();
+        if (legacy.length) {
+          callLogDirectCapsFavoriteKeys = legacy.slice();
+          void persistCallLogDirectCapsFavoriteKeys();
+        }
+      }
+    }
+
+    async function persistCallLogDirectCapsFavoriteKeys() {
+      if (!callLogDirectCapsCanManageFavorites()) return;
+      const keys = normalizeCallLogDirectCapsFavoriteKeys(callLogDirectCapsFavoriteKeys);
+      const body = JSON.stringify({ keys });
+      const doSave = async () => {
+        const res = await fetch('/api/moa/call-log/direct-caps-favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+        });
+        if (!res.ok) {
+          let message = '保存常用失败';
+          try {
+            const data = await res.json();
+            if (data?.error) message = String(data.error);
+          } catch (_e) { /* ignore */ }
+          throw new Error(message);
+        }
+        const data = await res.json();
+        if (Array.isArray(data?.favoriteKeys)) {
+          applyCallLogDirectCapsFavoriteKeys(data.favoriteKeys, { skipLegacyMigrate: true });
+        }
+        try {
+          localStorage.removeItem(CALL_LOG_DIRECT_CAPS_FAVORITES_LEGACY_KEY);
+        } catch (_e) { /* ignore */ }
+      };
+      callLogDirectCapsFavoritesSaveInFlight = doSave().catch((err) => {
+        showWebToast(String(err?.message || err), { error: true, durationMs: 3600 });
+      }).finally(() => {
+        if (callLogDirectCapsFavoritesSaveInFlight === doSave) {
+          callLogDirectCapsFavoritesSaveInFlight = null;
+        }
+      });
+      return callLogDirectCapsFavoritesSaveInFlight;
+    }
+
+    function schedulePersistCallLogDirectCapsFavoriteKeys() {
+      if (!callLogDirectCapsCanManageFavorites()) return;
+      if (callLogDirectCapsFavoritesSaveTimer) clearTimeout(callLogDirectCapsFavoritesSaveTimer);
+      callLogDirectCapsFavoritesSaveTimer = setTimeout(() => {
+        callLogDirectCapsFavoritesSaveTimer = null;
+        void persistCallLogDirectCapsFavoriteKeys();
+      }, 280);
+    }
+
+    window.__callLogDirectCapsFavoriteKeysForSync = () => (
+      normalizeCallLogDirectCapsFavoriteKeys(callLogDirectCapsFavoriteKeys)
+    );
+    let callLogDirectCapsFavDragFromKey = '';
+    let callLogDirectCapsFavDragDidMove = false;
+    let callLogDirectCapsContextCapKey = '';
+    let callLogDirectCapsContextDismissHandler = null;
+
+    function callLogDirectCapsDefaultExpandedGroups() {
+      return new Set([CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP]);
+    }
+
+    function findCallLogDirectCapByKey(key) {
+      const k = String(key || '').trim();
+      if (!k) return null;
+      return (
+        callLogDirectCaps.find(
+          (row) => directCapItemKey(row) === k || directCapFavoriteKey(row) === k,
+        ) || null
+      );
+    }
+
+    function callLogDirectCapIsFavorite(key) {
+      const k = String(key || '').trim();
+      if (!k) return false;
+      const item = findCallLogDirectCapByKey(k);
+      const fk = item ? directCapFavoriteKey(item) : k;
+      return callLogDirectCapsFavoriteKeys.some((x) => {
+        if (x === fk || x === k) return true;
+        const row = findCallLogDirectCapByKey(x);
+        return !!(row && directCapFavoriteKey(row) === fk);
+      });
+    }
+
+    function addCallLogDirectCapFavorite(key) {
+      if (!callLogDirectCapsCanManageFavorites()) return false;
+      const k = String(key || '').trim();
+      const item = findCallLogDirectCapByKey(k);
+      const fk = item ? directCapFavoriteKey(item) : k;
+      if (!fk || callLogDirectCapIsFavorite(fk)) return false;
+      callLogDirectCapsFavoriteKeys.push(fk);
+      schedulePersistCallLogDirectCapsFavoriteKeys();
+      callLogDirectCapsExpandedGroups.add(CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP);
+      renderCallLogDirectCapsNav();
+      return true;
+    }
+
+    function removeCallLogDirectCapFavorite(key) {
+      if (!callLogDirectCapsCanManageFavorites()) return false;
+      const k = String(key || '').trim();
+      if (!k) return false;
+      const before = callLogDirectCapsFavoriteKeys.length;
+      callLogDirectCapsFavoriteKeys = callLogDirectCapsFavoriteKeys.filter((x) => x !== k);
+      if (callLogDirectCapsFavoriteKeys.length === before) return false;
+      schedulePersistCallLogDirectCapsFavoriteKeys();
+      renderCallLogDirectCapsNav();
+      return true;
+    }
+
+    function callLogDirectCapsFavoriteItems() {
+      const byItemKey = new Map();
+      const byRegistryKey = new Map();
+      for (const item of callLogDirectCaps) {
+        byItemKey.set(directCapItemKey(item), item);
+        const rk = directCapRegistryKey(item);
+        if (rk) byRegistryKey.set(rk, item);
+      }
+      const out = [];
+      const seenFavorite = new Set();
+      for (const key of callLogDirectCapsFavoriteKeys) {
+        const item = byItemKey.get(key) || byRegistryKey.get(key);
+        if (!item) continue;
+        const fk = directCapFavoriteKey(item);
+        if (seenFavorite.has(fk)) continue;
+        seenFavorite.add(fk);
+        out.push(item);
+      }
+      return out;
+    }
+
+    function reorderCallLogDirectCapFavorites(dragKey, targetKey, insertAfter) {
+      if (!callLogDirectCapsCanManageFavorites()) return false;
+      const from = String(dragKey || '').trim();
+      const to = String(targetKey || '').trim();
+      if (!from || !to || from === to) return false;
+      const keys = callLogDirectCapsFavoriteKeys.slice();
+      const fromIdx = keys.indexOf(from);
+      const toIdx = keys.indexOf(to);
+      if (fromIdx < 0 || toIdx < 0) return false;
+      keys.splice(fromIdx, 1);
+      let insertAt = keys.indexOf(to);
+      if (insertAt < 0) return false;
+      if (insertAfter) insertAt += 1;
+      keys.splice(insertAt, 0, from);
+      callLogDirectCapsFavoriteKeys = keys;
+      schedulePersistCallLogDirectCapsFavoriteKeys();
+      renderCallLogDirectCapsNav();
+      return true;
+    }
+    let callLogDirectCapsSelectedKey = '';
+    let callLogDirectCapsSelection = { entryId: '', moduleId: '', capabilityId: '' };
+    let callLogReplayRegistryModuleId = '';
+    let callLogReplayCapabilityId = '';
+    let callLogReplayHost = 'modal';
     const MOA_CALL_LOG_PAGE_SIZE = 100;
 
     function buildAdminPermissionsHtml(user) {
@@ -11809,7 +12075,7 @@
     /** 手机顶栏：快捷 + 能力 + 设置 + 头像；登录仍隐藏 */
     function syncMobileHeaderToolbar() {
       if (!document.documentElement.classList.contains('web-agent-mobile')) return;
-      ['btn-bookmarks', 'btn-catalog'].forEach((id) => {
+      ['btn-bookmarks', 'btn-direct-capabilities', 'btn-catalog'].forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
         el.hidden = false;
@@ -12523,8 +12789,32 @@
       modal.setAttribute('aria-hidden', 'false');
     }
 
-    function readCallLogReplayParamsFromTable() {
-      const root = document.getElementById('call-log-replay-fields');
+    function callLogReplayUi(host = callLogReplayHost) {
+      if (host === 'direct') {
+        return {
+          fields: 'call-log-direct-caps-replay-fields',
+          result: 'call-log-direct-caps-replay-result',
+          sub: 'call-log-direct-caps-pane-sub',
+          notice: 'call-log-direct-caps-replay-notice',
+          help: 'call-log-direct-caps-replay-help',
+          runBtn: 'btn-call-log-direct-caps-replay-run',
+          inputPrefix: 'call-log-direct-caps-replay',
+        };
+      }
+      return {
+        fields: 'call-log-replay-fields',
+        result: 'call-log-replay-result',
+        sub: 'call-log-replay-sub',
+        notice: 'call-log-replay-notice',
+        help: 'call-log-replay-help',
+        runBtn: 'btn-call-log-replay-run',
+        inputPrefix: 'call-log-replay',
+      };
+    }
+
+    function readCallLogReplayParamsFromTable(host = callLogReplayHost) {
+      const ui = callLogReplayUi(host);
+      const root = document.getElementById(ui.fields);
       if (!root) return [];
       return Array.from(root.querySelectorAll('.call-log-replay-field')).map((row) => {
         const key = String(row.dataset.paramKey || '').trim();
@@ -12535,8 +12825,9 @@
       }).filter((row) => row.key);
     }
 
-    function clearCallLogReplayResult() {
-      const el = document.getElementById('call-log-replay-result');
+    function clearCallLogReplayResult(host = callLogReplayHost) {
+      const ui = callLogReplayUi(host);
+      const el = document.getElementById(ui.result);
       if (!el) return;
       el.hidden = true;
       el.innerHTML = '';
@@ -12555,8 +12846,9 @@
       return pairs;
     }
 
-    function renderCallLogReplayResult(summary, tail, resultRows) {
-      const el = document.getElementById('call-log-replay-result');
+    function renderCallLogReplayResult(summary, tail, resultRows, host = callLogReplayHost) {
+      const ui = callLogReplayUi(host);
+      const el = document.getElementById(ui.result);
       if (!el) return;
       const sum = String(summary || '').trim();
       const tailText = String(tail || '').trim();
@@ -12588,8 +12880,9 @@
         ${rawBlock}`;
     }
 
-    function renderCallLogReplayTable(rows) {
-      const root = document.getElementById('call-log-replay-fields');
+    function renderCallLogReplayTable(rows, host = callLogReplayHost) {
+      const ui = callLogReplayUi(host);
+      const root = document.getElementById(ui.fields);
       if (!root) return;
       root.classList.remove('is-empty');
       if (!rows.length) {
@@ -12603,10 +12896,11 @@
         const val = escapeHtml(String(row.value || ''));
         const ph = escapeHtml(String(row.placeholder || ''));
         const phAttr = ph ? ` placeholder="${ph}"` : '';
+        const inputId = `${ui.inputPrefix}-${key}`;
         return `
           <div class="call-log-replay-field" data-param-key="${key}" data-placeholder="${ph}">
-            <label for="call-log-replay-${key}">${label}</label>
-            <input id="call-log-replay-${key}" type="text" value="${val}" aria-label="${label}"${phAttr} />
+            <label for="${inputId}">${label}</label>
+            <input id="${inputId}" type="text" value="${val}" aria-label="${label}"${phAttr} />
           </div>`;
       }).join('');
     }
@@ -12619,15 +12913,48 @@
       return raw || fallback;
     }
 
-    async function openCallLogReplayModal(entryId) {
+    function setCallLogDirectCapsPaneVisible(showReplay) {
+      const empty = document.getElementById('call-log-direct-caps-pane-empty');
+      const replay = document.getElementById('call-log-direct-caps-replay');
+      if (empty) empty.hidden = !!showReplay;
+      if (replay) replay.hidden = !showReplay;
+    }
+
+    function directCapItemKey(item) {
+      const eid = String(item?.sampleEntryId || '').trim();
+      if (eid) return `e:${eid}`;
+      const mid = String(item?.registryModuleId || '').trim();
+      const cid = String(item?.capabilityId || '').trim();
+      return `c:${mid}:${cid}`;
+    }
+
+    function directCapRegistryKey(item) {
+      const mid = String(item?.registryModuleId || '').trim();
+      const cid = String(item?.capabilityId || '').trim();
+      return mid && cid ? `c:${mid}:${cid}` : '';
+    }
+
+    /** 常用列表持久化键（registry 能力稳定，不随 sampleEntryId 漂移） */
+    function directCapFavoriteKey(item) {
+      return directCapRegistryKey(item) || directCapItemKey(item);
+    }
+
+    async function loadCallLogReplaySpec(entryId, host, registryModuleId = '', capabilityId = '') {
       const id = String(entryId || '').trim();
-      if (!id || callLogReplayRunning) return;
+      const mid = String(registryModuleId || '').trim();
+      const cid = String(capabilityId || '').trim();
+      if ((!id && !(mid && cid)) || callLogReplayRunning) return;
+      const ui = callLogReplayUi(host);
       const loadSeq = ++callLogReplayLoadSeq;
+      callLogReplayHost = host;
       callLogReplayEntryId = id;
-      const sub = document.getElementById('call-log-replay-sub');
-      const notice = document.getElementById('call-log-replay-notice');
-      const help = document.getElementById('call-log-replay-help');
-      const runBtn = document.getElementById('btn-call-log-replay-run');
+      callLogReplayRegistryModuleId = mid;
+      callLogReplayCapabilityId = cid;
+      const sub = document.getElementById(ui.sub);
+      const notice = document.getElementById(ui.notice);
+      const help = document.getElementById(ui.help);
+      const runBtn = document.getElementById(ui.runBtn);
+      if (host === 'direct') setCallLogDirectCapsPaneVisible(true);
       if (sub) sub.textContent = '加载中…';
       if (notice) {
         notice.hidden = true;
@@ -12635,19 +12962,21 @@
         notice.classList.remove('is-warn');
       }
       if (help) help.textContent = '';
-      clearCallLogReplayResult();
-      renderCallLogReplayTable([]);
+      clearCallLogReplayResult(host);
+      renderCallLogReplayTable([], host);
       if (runBtn) runBtn.disabled = true;
-      setCallLogReplayModalOpen(true);
       try {
-        const spec = await api(`/api/moa/call-log/replay-spec?id=${encodeURIComponent(id)}`);
-        if (loadSeq !== callLogReplayLoadSeq) return;
+        const specUrl = id
+          ? `/api/moa/call-log/replay-spec?id=${encodeURIComponent(id)}`
+          : `/api/moa/call-log/replay-spec?moduleId=${encodeURIComponent(mid)}&capabilityId=${encodeURIComponent(cid)}`;
+        const spec = await api(specUrl);
+        if (loadSeq !== callLogReplayLoadSeq || callLogReplayHost !== host) return;
         callLogReplayCanRun = spec.canReplay === true;
         if (sub) {
           const cap = spec.capabilityName ? ` · ${spec.capabilityName}` : '';
           sub.textContent = `${spec.operation || '操作'}${cap}`;
         }
-        renderCallLogReplayTable(Array.isArray(spec.paramsRows) ? spec.paramsRows : []);
+        renderCallLogReplayTable(Array.isArray(spec.paramsRows) ? spec.paramsRows : [], host);
         const extra = String(spec.replayHint || '').trim();
         if (notice && extra) {
           notice.hidden = false;
@@ -12665,7 +12994,7 @@
         }
         if (runBtn) runBtn.disabled = !spec.canReplay;
       } catch (err) {
-        if (loadSeq !== callLogReplayLoadSeq) return;
+        if (loadSeq !== callLogReplayLoadSeq || callLogReplayHost !== host) return;
         const msg = callLogReplayFetchErrorMessage(err);
         if (notice) {
           notice.hidden = false;
@@ -12678,23 +13007,68 @@
       }
     }
 
-    async function runCallLogReplayDirect() {
-      if (!callLogReplayEntryId || !callLogReplayCanRun || callLogReplayRunning) return;
-      const runBtn = document.getElementById('btn-call-log-replay-run');
-      const help = document.getElementById('call-log-replay-help');
+    async function openCallLogDirectCapability(item, navGroupId = '') {
+      const row = item && typeof item === 'object'
+        ? item
+        : callLogDirectCaps.find((x) => String(x.sampleEntryId || '') === String(item || '').trim());
+      if (!row) return;
+      callLogDirectCapsSelectedKey = directCapItemKey(row);
+      callLogDirectCapsSelection = {
+        entryId: String(row.sampleEntryId || '').trim(),
+        moduleId: String(row.registryModuleId || '').trim(),
+        capabilityId: String(row.capabilityId || '').trim(),
+      };
+      const fromFavorites = String(navGroupId || '') === CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP;
+      if (fromFavorites) {
+        callLogDirectCapsExpandedGroups.add(CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP);
+      } else {
+        const gid = String(row.functionalGroup || '');
+        if (gid) callLogDirectCapsExpandedGroups.add(gid);
+      }
+      renderCallLogDirectCapsNav();
+      await loadCallLogReplaySpec(
+        '',
+        'direct',
+        callLogDirectCapsSelection.moduleId,
+        callLogDirectCapsSelection.capabilityId,
+      );
+    }
+
+    async function openCallLogReplayModal(entryId) {
+      const id = String(entryId || '').trim();
+      if (!id) return;
+      setCallLogReplayModalOpen(true);
+      await loadCallLogReplaySpec(id, 'modal');
+    }
+
+    async function runCallLogReplayDirect(host = callLogReplayHost) {
+      const hasTarget = callLogReplayEntryId
+        || (callLogReplayRegistryModuleId && callLogReplayCapabilityId);
+      if (!hasTarget || !callLogReplayCanRun || callLogReplayRunning) return;
+      const ui = callLogReplayUi(host);
+      const runBtn = document.getElementById(ui.runBtn);
+      const help = document.getElementById(ui.help);
       callLogReplayRunning = true;
       if (runBtn) runBtn.disabled = true;
       if (help) help.textContent = '执行中…';
-      clearCallLogReplayResult();
+      clearCallLogReplayResult(host);
       try {
-        const paramsRows = readCallLogReplayParamsFromTable();
+        const paramsRows = readCallLogReplayParamsFromTable(host);
+        const replayBody = callLogReplayEntryId
+          ? {
+              entryId: callLogReplayEntryId,
+              paramsRows,
+              sessionId: currentSessionId || '',
+            }
+          : {
+              registryModuleId: callLogReplayRegistryModuleId,
+              capabilityId: callLogReplayCapabilityId,
+              paramsRows,
+              sessionId: currentSessionId || '',
+            };
         const result = await api('/api/moa/call-log/replay', {
           method: 'POST',
-          body: JSON.stringify({
-            entryId: callLogReplayEntryId,
-            paramsRows,
-            sessionId: currentSessionId || '',
-          }),
+          body: JSON.stringify(replayBody),
         });
         const ok = result.ok === true;
         const displaySummary = String(result.displaySummary || result.summary || '').trim();
@@ -12707,17 +13081,17 @@
           displaySummary || result.summary || '',
           tail,
           Array.isArray(result.resultRows) ? result.resultRows : [],
+          host,
         );
         if (help) {
           help.textContent = ok
             ? '执行完成，结果见下方。'
             : '执行失败，请查看下方输出或修改参数后重试。';
         }
-        // 重跑后不刷新操作记录列表；下次打开「操作记录」弹窗时再 load（见 setMoaCallLogModalOpen）
       } catch (err) {
         const msg = callLogReplayFetchErrorMessage(err, '执行失败');
         showWebToast(msg, { error: true, durationMs: 4200 });
-        renderCallLogReplayResult('失败', msg);
+        renderCallLogReplayResult('失败', msg, [], host);
         if (help) help.textContent = '';
         if (runBtn) runBtn.disabled = false;
       } finally {
@@ -12920,6 +13294,367 @@
         renderMoaCallLogBody();
         requestAnimationFrame(() => fillMoaCallLogViewportIfNeeded());
       }
+    }
+
+    function buildCallLogDirectCapsNavGroups() {
+      const map = new Map();
+      for (const item of callLogDirectCaps) {
+        const gid = String(item.functionalGroup || '其他');
+        const row = map.get(gid) || { groupId: gid, label: gid, count: 0, callCount: 0 };
+        row.count += 1;
+        row.callCount += Number(item.callCount) || 0;
+        map.set(gid, row);
+      }
+      const order = Array.isArray(callLogDirectCapsGroupOrder) ? callLogDirectCapsGroupOrder : [];
+      const rank = (label) => {
+        const i = order.indexOf(label);
+        return i >= 0 ? i : order.length + 1;
+      };
+      return Array.from(map.values()).sort(
+        (a, b) => rank(a.label) - rank(b.label)
+          || b.callCount - a.callCount
+          || a.label.localeCompare(b.label, 'zh'),
+      );
+    }
+
+    function callLogDirectCapsItemsByGroup() {
+      const map = new Map();
+      for (const item of callLogDirectCaps) {
+        const gid = String(item.functionalGroup || '其他');
+        if (!map.has(gid)) map.set(gid, []);
+        map.get(gid).push(item);
+      }
+      for (const rows of map.values()) {
+        rows.sort((a, b) => (Number(b.callCount) || 0) - (Number(a.callCount) || 0)
+          || String(a.capabilityName || '').localeCompare(String(b.capabilityName || ''), 'zh'));
+      }
+      return map;
+    }
+
+    function callLogDirectCapsNavAwaitingData() {
+      return callLogDirectCapsLoading;
+    }
+
+    function renderCallLogDirectCapBtnHtml(item, groupId) {
+      const capKey = directCapItemKey(item);
+      const eid = escapeHtml(String(item.sampleEntryId || ''));
+      const mid = escapeHtml(String(item.registryModuleId || ''));
+      const cid = escapeHtml(String(item.capabilityId || ''));
+      const name = escapeHtml(String(item.capabilityName || item.capabilityId || '未命名'));
+      const active = callLogDirectCapsSelectedKey === capKey;
+      const count = Number(item.callCount) || 0;
+      const countTag = count > 0 ? ` · ${count}次` : '';
+      const isFavGroup = String(groupId || '') === CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP;
+      const favDraggable = isFavGroup && callLogDirectCapsCanManageFavorites();
+      const dragClass = favDraggable ? ' is-fav-draggable' : '';
+      const dragAttr = favDraggable ? ' draggable="true"' : '';
+      return `<button type="button" class="call-log-direct-caps-cap-btn${active ? ' active' : ''}${dragClass}" data-cap-key="${escapeHtml(capKey)}" data-entry-id="${eid}" data-module-id="${mid}" data-capability-id="${cid}" data-group-id="${escapeHtml(String(groupId || ''))}"${dragAttr}>${name}${countTag}</button>`;
+    }
+
+    function renderCallLogDirectCapsModuleHtml(groupId, count, items, expanded, { favorites = false } = {}) {
+      const gid = String(groupId || '其他');
+      const capBtns = items.map((item) => renderCallLogDirectCapBtnHtml(item, gid)).join('');
+      const favClass = favorites ? ' is-favorites' : '';
+      const emptyHint = favorites && !items.length && callLogDirectCapsCanManageFavorites()
+        ? '<p class="call-log-direct-caps-fav-empty">右键其他分类中的能力可添加常用</p>'
+        : '';
+      return `
+        <div class="call-log-direct-caps-module${favClass}" data-group-id="${escapeHtml(gid)}">
+          <button type="button" class="call-log-direct-caps-module-head" data-group-id="${escapeHtml(gid)}" aria-expanded="${expanded ? 'true' : 'false'}">
+            <span class="chevron">${expanded ? '▾' : '▸'}</span>
+            <span class="nav-label">${escapeHtml(gid)}</span>
+            <span class="count">${Number(count) || items.length}</span>
+          </button>
+          <div class="call-log-direct-caps-module-items"${expanded ? '' : ' hidden'}>${capBtns}${emptyHint}</div>
+        </div>`;
+    }
+
+    function renderCallLogDirectCapsNav() {
+      const nav = document.getElementById('call-log-direct-caps-nav');
+      if (!nav) return;
+      if (callLogDirectCapsNavAwaitingData()) {
+        nav.innerHTML = '<div class="collaborators-empty">加载中…</div>';
+        return;
+      }
+      const modules = buildCallLogDirectCapsNavGroups();
+      if (!modules.length) {
+        nav.innerHTML = '<div class="collaborators-empty">暂无直达能力</div>';
+        return;
+      }
+      const byGroup = callLogDirectCapsItemsByGroup();
+      const searchActive = !!callLogDirectCapsKeyword;
+      const favItems = callLogDirectCapsFavoriteItems();
+      const favGid = CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP;
+      const favExpanded = searchActive || callLogDirectCapsExpandedGroups.has(favGid);
+      const favSection = renderCallLogDirectCapsModuleHtml(
+        favGid,
+        favItems.length,
+        favItems,
+        favExpanded,
+        { favorites: true },
+      );
+      const rest = modules.map((m) => {
+        const gid = String(m.groupId || m.label || '其他');
+        const expanded = searchActive || callLogDirectCapsExpandedGroups.has(gid);
+        const items = byGroup.get(gid) || [];
+        return renderCallLogDirectCapsModuleHtml(gid, Number(m.count) || items.length, items, expanded);
+      }).join('');
+      nav.innerHTML = favSection + rest;
+    }
+
+    function renderCallLogDirectCapsBody() {
+      const meta = document.getElementById('call-log-direct-caps-meta');
+      renderCallLogDirectCapsNav();
+      if (meta) {
+        if (callLogDirectCapsNavAwaitingData()) {
+          meta.textContent = '加载中…';
+        } else if (callLogDirectCapsLoading) {
+          const note = callLogDirectCapsKeyword ? '（已筛选）' : '';
+          meta.textContent = `共 ${callLogDirectCapsTotal || callLogDirectCaps.length} 项${note}，展示 ${callLogDirectCaps.length} 项（加载中…）`;
+        } else if (!callLogDirectCapsTotal) {
+          meta.textContent = callLogDirectCapsKeyword ? '无匹配能力' : '暂无可直达能力';
+        } else {
+          const note = callLogDirectCapsKeyword ? '（已筛选）' : '';
+          meta.textContent = `共 ${callLogDirectCapsTotal} 项${note}，展示 ${callLogDirectCaps.length} 项`;
+        }
+      }
+      if (!callLogDirectCapsSelectedKey) setCallLogDirectCapsPaneVisible(false);
+    }
+
+    function persistCallLogDirectCapsSession() {
+      if (!callLogDirectCaps.length) return;
+      try {
+        sessionStorage.setItem(
+          CALL_LOG_DIRECT_CAPS_SESSION_KEY,
+          JSON.stringify({
+            items: callLogDirectCaps,
+            total: callLogDirectCapsTotal,
+            groupOrder: callLogDirectCapsGroupOrder,
+          }),
+        );
+      } catch (_e) { /* quota / private mode */ }
+    }
+
+    function hydrateCallLogDirectCapsSession() {
+      if (callLogDirectCaps.length) return;
+      try {
+        const raw = sessionStorage.getItem(CALL_LOG_DIRECT_CAPS_SESSION_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        callLogDirectCaps = Array.isArray(data.items) ? data.items : [];
+        callLogDirectCapsTotal = Number(data.total) || callLogDirectCaps.length;
+        callLogDirectCapsGroupOrder = Array.isArray(data.groupOrder) ? data.groupOrder : [];
+      } catch (_e) { /* ignore */ }
+    }
+
+    function applyCallLogDirectCapsPayload(data, { clearOnEmpty = true } = {}) {
+      callLogDirectCaps = Array.isArray(data.items) ? data.items : [];
+      callLogDirectCapsTotal = Number(data.total) || callLogDirectCaps.length;
+      callLogDirectCapsGroupOrder = Array.isArray(data.functionalGroupOrder)
+        ? data.functionalGroupOrder
+        : [];
+      if (
+        Array.isArray(data.favoriteKeys)
+        && !callLogDirectCapsFavoritesSaveTimer
+        && !callLogDirectCapsFavoritesSaveInFlight
+      ) {
+        applyCallLogDirectCapsFavoriteKeys(data.favoriteKeys);
+      }
+      if (
+        callLogDirectCapsSelectedKey
+        && !callLogDirectCaps.some((row) => directCapItemKey(row) === callLogDirectCapsSelectedKey)
+      ) {
+        callLogDirectCapsSelectedKey = '';
+        callLogDirectCapsSelection = { entryId: '', moduleId: '', capabilityId: '' };
+        setCallLogDirectCapsPaneVisible(false);
+      }
+      if (callLogDirectCaps.length) persistCallLogDirectCapsSession();
+      else if (clearOnEmpty) {
+        callLogDirectCaps = [];
+        callLogDirectCapsTotal = 0;
+      }
+      renderCallLogDirectCapsBody();
+    }
+
+    async function loadCallLogDirectCapabilities() {
+      if (callLogDirectCapsLoading) return;
+      callLogDirectCapsLoading = true;
+      renderCallLogDirectCapsBody();
+      try {
+        const q = encodeURIComponent(callLogDirectCapsKeyword);
+        const qs = q ? `?q=${q}&limit=2000` : '?limit=2000';
+        const data = await api(`/api/moa/call-log/replayable-capabilities${qs}`);
+        applyCallLogDirectCapsPayload(data);
+      } catch (err) {
+        if (!callLogDirectCaps.length) {
+          callLogDirectCaps = [];
+          callLogDirectCapsTotal = 0;
+        }
+        showWebToast(callLogReplayFetchErrorMessage(err, '加载直达能力失败'), {
+          error: true,
+          durationMs: 4200,
+        });
+        renderCallLogDirectCapsBody();
+      } finally {
+        callLogDirectCapsLoading = false;
+        renderCallLogDirectCapsBody();
+      }
+    }
+
+    function initCallLogDirectCapsResize() {
+      const shell = document.getElementById('call-log-direct-caps-shell');
+      const resizer = document.getElementById('call-log-direct-caps-resizer');
+      if (!shell || !resizer || resizer.dataset.bound === '1') return;
+      resizer.dataset.bound = '1';
+      const KEY = 'web_agent_call_log_direct_caps_nav_pct';
+      const MIN_PCT = 25;
+      const MAX_PCT = 75;
+      const DEFAULT_PCT = 50;
+      const clampPct = (n) => Math.min(MAX_PCT, Math.max(MIN_PCT, n));
+      const applySplit = (pct, persist) => {
+        const p = clampPct(pct);
+        shell.style.setProperty('--call-log-direct-caps-nav-width', `${p}%`);
+        if (persist) localStorage.setItem(KEY, String(Math.round(p * 10) / 10));
+        return p;
+      };
+      const stored = Number(localStorage.getItem(KEY));
+      applySplit(Number.isFinite(stored) ? stored : DEFAULT_PCT, false);
+      resizer.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        resizer.setPointerCapture(e.pointerId);
+        document.body.classList.add('is-resizing');
+        const onMove = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
+          const rect = shell.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          applySplit(((ev.clientX - rect.left) / rect.width) * 100, false);
+        };
+        const onUp = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
+          document.body.classList.remove('is-resizing');
+          try { resizer.releasePointerCapture(e.pointerId); } catch (_) { /* released */ }
+          resizer.removeEventListener('pointermove', onMove);
+          resizer.removeEventListener('pointerup', onUp);
+          resizer.removeEventListener('pointercancel', onUp);
+          const rect = shell.getBoundingClientRect();
+          const nav = document.getElementById('call-log-direct-caps-nav');
+          const pct = nav && rect.width > 0 ? (nav.offsetWidth / rect.width) * 100 : DEFAULT_PCT;
+          applySplit(pct, true);
+        };
+        resizer.addEventListener('pointermove', onMove);
+        resizer.addEventListener('pointerup', onUp);
+        resizer.addEventListener('pointercancel', onUp);
+      });
+    }
+
+    function initCallLogDirectCapsFavDrag() {
+      const nav = document.getElementById('call-log-direct-caps-nav');
+      if (!nav || nav.dataset.favDragBound === '1') return;
+      nav.dataset.favDragBound = '1';
+      const favCapBtn = (el) => {
+        const btn = el?.closest?.('.call-log-direct-caps-cap-btn[data-cap-key]');
+        if (!btn) return null;
+        return btn.closest('.call-log-direct-caps-module.is-favorites') ? btn : null;
+      };
+      const clearFavDragMarkers = () => {
+        nav.querySelectorAll('.call-log-direct-caps-cap-btn.is-fav-dragging, .call-log-direct-caps-cap-btn.is-fav-drop-target').forEach((el) => {
+          el.classList.remove('is-fav-dragging', 'is-fav-drop-target');
+        });
+      };
+      nav.addEventListener('dragstart', (event) => {
+        if (!callLogDirectCapsCanManageFavorites()) {
+          event.preventDefault();
+          return;
+        }
+        const capBtn = favCapBtn(event.target);
+        if (!capBtn) return;
+        const key = String(capBtn.dataset.capKey || '').trim();
+        if (!key) return;
+        callLogDirectCapsFavDragFromKey = key;
+        callLogDirectCapsFavDragDidMove = false;
+        capBtn.classList.add('is-fav-dragging');
+        try {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', key);
+        } catch (_e) { /* Safari */ }
+      });
+      nav.addEventListener('dragover', (event) => {
+        const capBtn = favCapBtn(event.target);
+        if (!capBtn) return;
+        const fromKey = callLogDirectCapsFavDragFromKey
+          || String(event.dataTransfer?.getData('text/plain') || '').trim();
+        const toKey = String(capBtn.dataset.capKey || '').trim();
+        if (!fromKey || !toKey || fromKey === toKey) return;
+        event.preventDefault();
+        try { event.dataTransfer.dropEffect = 'move'; } catch (_e) { /* ignore */ }
+        nav.querySelectorAll('.call-log-direct-caps-cap-btn.is-fav-drop-target').forEach((el) => {
+          if (el !== capBtn) el.classList.remove('is-fav-drop-target');
+        });
+        capBtn.classList.add('is-fav-drop-target');
+      });
+      nav.addEventListener('dragleave', (event) => {
+        const capBtn = favCapBtn(event.target);
+        if (!capBtn) return;
+        const rel = event.relatedTarget;
+        if (rel && capBtn.contains(rel)) return;
+        capBtn.classList.remove('is-fav-drop-target');
+      });
+      nav.addEventListener('drop', (event) => {
+        const capBtn = favCapBtn(event.target);
+        if (!capBtn) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const fromKey = callLogDirectCapsFavDragFromKey
+          || String(event.dataTransfer?.getData('text/plain') || '').trim();
+        const toKey = String(capBtn.dataset.capKey || '').trim();
+        const rect = capBtn.getBoundingClientRect();
+        const insertAfter = event.clientY > rect.top + rect.height / 2;
+        if (fromKey && toKey) {
+          if (reorderCallLogDirectCapFavorites(fromKey, toKey, insertAfter)) {
+            callLogDirectCapsFavDragDidMove = true;
+          }
+        }
+        clearFavDragMarkers();
+        callLogDirectCapsFavDragFromKey = '';
+      });
+      nav.addEventListener('dragend', () => {
+        clearFavDragMarkers();
+        if (!callLogDirectCapsFavDragDidMove) callLogDirectCapsFavDragFromKey = '';
+      });
+    }
+
+    async function setCallLogDirectCapsModalOpen(open, opts = {}) {
+      const modal = document.getElementById('call-log-direct-caps-modal');
+      if (!modal) return;
+      if (!open) {
+        if (modal.classList.contains('open')) {
+          await animateOverlayClose(modal);
+          modal.classList.remove('open');
+        }
+        modal.setAttribute('aria-hidden', 'true');
+        callLogDirectCapsSelectedKey = '';
+        callLogDirectCapsSelection = { entryId: '', moduleId: '', capabilityId: '' };
+        callLogDirectCapsExpandedGroups = new Set();
+        hideCallLogDirectCapsContextMenu();
+        setCallLogDirectCapsPaneVisible(false);
+        return;
+      }
+      callLogDirectCapsExpandedGroups = callLogDirectCapsDefaultExpandedGroups();
+      trackEvent('panel_open', {
+        panel: 'call_log_direct_capabilities',
+        source: String(opts.source || 'moa_call_log'),
+      });
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      const search = document.getElementById('call-log-direct-caps-search');
+      if (search && search.value !== callLogDirectCapsKeyword) search.value = callLogDirectCapsKeyword;
+      callLogDirectCaps = [];
+      callLogDirectCapsTotal = 0;
+      callLogDirectCapsGroupOrder = [];
+      renderCallLogDirectCapsBody();
+      void loadCallLogDirectCapabilities();
     }
 
     async function setMoaCallLogModalOpen(open) {
@@ -13931,7 +14666,7 @@
       setCallLogReplayModalOpen(false);
     });
     document.getElementById('btn-call-log-replay-run')?.addEventListener('click', () => {
-      void runCallLogReplayDirect();
+      void runCallLogReplayDirect('modal');
     });
     document.getElementById('call-log-replay-modal')?.addEventListener('click', (event) => {
       if (event.target.id === 'call-log-replay-modal') setCallLogReplayModalOpen(false);
@@ -13939,6 +14674,171 @@
     document.getElementById('btn-moa-call-log-close')?.addEventListener('click', () => {
       void setMoaCallLogModalOpen(false);
     });
+    document.getElementById('btn-call-log-direct-capabilities')?.addEventListener('click', async () => {
+      callLogDirectCapsSelectedKey = '';
+      callLogDirectCapsSelection = { entryId: '', moduleId: '', capabilityId: '' };
+      callLogDirectCapsExpandedGroups = callLogDirectCapsDefaultExpandedGroups();
+      await setMoaCallLogModalOpen(false);
+      await setCallLogDirectCapsModalOpen(true);
+    });
+    function detachCallLogDirectCapsContextDismiss() {
+      if (!callLogDirectCapsContextDismissHandler) return;
+      const handler = callLogDirectCapsContextDismissHandler;
+      document.removeEventListener('pointerdown', handler, true);
+      document.removeEventListener('click', handler, true);
+      document.removeEventListener('keydown', handler, true);
+      document.getElementById('call-log-direct-caps-nav')?.removeEventListener('scroll', handler, true);
+      callLogDirectCapsContextDismissHandler = null;
+    }
+
+    function hideCallLogDirectCapsContextMenu() {
+      const menu = document.getElementById('call-log-direct-caps-context-menu');
+      if (menu && !menu.hidden && typeof setDropdownAnimated === 'function') {
+        setDropdownAnimated(menu, false).then(() => { menu.hidden = true; });
+      } else if (menu) {
+        menu.hidden = true;
+      }
+      callLogDirectCapsContextCapKey = '';
+      detachCallLogDirectCapsContextDismiss();
+    }
+
+    function positionCallLogDirectCapsContextMenu(clientX, clientY) {
+      const menu = document.getElementById('call-log-direct-caps-context-menu');
+      if (!menu) return;
+      if (menu.parentElement !== document.body) document.body.appendChild(menu);
+      menu.classList.remove('dropdown-opening', 'dropdown-closing');
+      menu.hidden = false;
+      menu.style.left = '0px';
+      menu.style.top = '0px';
+      void menu.offsetWidth;
+      const rect = menu.getBoundingClientRect();
+      const margin = 8;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let left = clientX;
+      let top = clientY;
+      if (left + rect.width + margin > vw) left = clientX - rect.width;
+      if (top + rect.height + margin > vh) top = clientY - rect.height;
+      left = Math.min(Math.max(margin, left), Math.max(margin, vw - rect.width - margin));
+      top = Math.min(Math.max(margin, top), Math.max(margin, vh - rect.height - margin));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+      if (typeof setDropdownAnimated === 'function') setDropdownAnimated(menu, true);
+    }
+
+    function showCallLogDirectCapsContextMenu(capKey, inFavoritesGroup, clientX, clientY) {
+      if (!callLogDirectCapsCanManageFavorites()) return;
+      hideCallLogDirectCapsContextMenu();
+      hideSessionContextMenu();
+      hideMessagesContextMenu();
+      hideSessionsPanelContextMenu();
+      hideCatalogPanelContextMenu();
+      const menu = document.getElementById('call-log-direct-caps-context-menu');
+      const addBtn = document.getElementById('call-log-direct-caps-context-add');
+      const removeBtn = document.getElementById('call-log-direct-caps-context-remove');
+      if (!menu || !capKey) return;
+      callLogDirectCapsContextCapKey = capKey;
+      const isFav = callLogDirectCapIsFavorite(capKey);
+      if (inFavoritesGroup) {
+        if (addBtn) addBtn.hidden = true;
+        if (removeBtn) removeBtn.hidden = false;
+      } else {
+        if (addBtn) addBtn.hidden = isFav;
+        if (removeBtn) removeBtn.hidden = !isFav;
+      }
+      if (addBtn?.hidden && removeBtn?.hidden) return;
+      positionCallLogDirectCapsContextMenu(clientX, clientY);
+      const handler = (event) => {
+        if (menu.hidden) return;
+        if (event.type === 'keydown') {
+          if (event.key === 'Escape') hideCallLogDirectCapsContextMenu();
+          return;
+        }
+        if (menu.contains(event.target)) return;
+        hideCallLogDirectCapsContextMenu();
+      };
+      callLogDirectCapsContextDismissHandler = handler;
+      document.addEventListener('pointerdown', handler, true);
+      document.addEventListener('click', handler, true);
+      document.addEventListener('keydown', handler, true);
+      document.getElementById('call-log-direct-caps-nav')?.addEventListener('scroll', handler, true);
+    }
+
+    document.getElementById('call-log-direct-caps-context-add')?.addEventListener('click', () => {
+      const key = callLogDirectCapsContextCapKey;
+      hideCallLogDirectCapsContextMenu();
+      if (!key || !findCallLogDirectCapByKey(key)) return;
+      if (addCallLogDirectCapFavorite(key)) {
+        showWebToast('已加入常用', { durationMs: 1800 });
+      }
+    });
+    document.getElementById('call-log-direct-caps-context-remove')?.addEventListener('click', () => {
+      const key = callLogDirectCapsContextCapKey;
+      hideCallLogDirectCapsContextMenu();
+      if (removeCallLogDirectCapFavorite(key)) {
+        showWebToast('已从常用移除', { durationMs: 1800 });
+      }
+    });
+
+    document.getElementById('call-log-direct-caps-nav')?.addEventListener('contextmenu', (event) => {
+      const capBtn = event.target.closest('.call-log-direct-caps-cap-btn[data-cap-key]');
+      if (!capBtn) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const capKey = String(capBtn.dataset.capKey || '').trim();
+      if (!capKey) return;
+      const gid = String(capBtn.dataset.groupId || '');
+      const inFavoritesGroup = gid === CALL_LOG_DIRECT_CAPS_FAVORITES_GROUP;
+      showCallLogDirectCapsContextMenu(capKey, inFavoritesGroup, event.clientX, event.clientY);
+    });
+    document.getElementById('call-log-direct-caps-nav')?.addEventListener('click', (event) => {
+      if (callLogDirectCapsFavDragDidMove) {
+        callLogDirectCapsFavDragDidMove = false;
+        callLogDirectCapsFavDragFromKey = '';
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const capBtn = event.target.closest('.call-log-direct-caps-cap-btn[data-cap-key]');
+      if (capBtn?.dataset?.capabilityId) {
+        event.preventDefault();
+        const row = findCallLogDirectCapByKey(capBtn.dataset.capKey)
+          || {
+            sampleEntryId: capBtn.dataset.entryId || '',
+            registryModuleId: capBtn.dataset.moduleId || '',
+            capabilityId: capBtn.dataset.capabilityId || '',
+          };
+        void openCallLogDirectCapability(row, capBtn.dataset.groupId || '');
+        return;
+      }
+      const headBtn = event.target.closest('.call-log-direct-caps-module-head[data-group-id]');
+      if (!headBtn) return;
+      event.preventDefault();
+      const gid = String(headBtn.dataset.groupId || '');
+      if (callLogDirectCapsExpandedGroups.has(gid)) callLogDirectCapsExpandedGroups.delete(gid);
+      else callLogDirectCapsExpandedGroups.add(gid);
+      renderCallLogDirectCapsNav();
+    });
+    document.getElementById('btn-call-log-direct-caps-replay-run')?.addEventListener('click', () => {
+      void runCallLogReplayDirect('direct');
+    });
+    document.getElementById('btn-call-log-direct-caps-close')?.addEventListener('click', () => {
+      void setCallLogDirectCapsModalOpen(false);
+    });
+    document.getElementById('call-log-direct-caps-modal')?.addEventListener('click', (event) => {
+      if (event.target.id === 'call-log-direct-caps-modal') void setCallLogDirectCapsModalOpen(false);
+    });
+    document.getElementById('call-log-direct-caps-search')?.addEventListener('input', (event) => {
+      const val = String(event.target?.value || '').trim();
+      callLogDirectCapsKeyword = val;
+      if (callLogDirectCapsSearchTimer) clearTimeout(callLogDirectCapsSearchTimer);
+      callLogDirectCapsSearchTimer = setTimeout(() => {
+        callLogDirectCapsSearchTimer = null;
+        void loadCallLogDirectCapabilities();
+      }, 280);
+    });
+    initCallLogDirectCapsResize();
+    initCallLogDirectCapsFavDrag();
     document.getElementById('moa-call-log-modal')?.addEventListener('click', (event) => {
       if (event.target.id === 'moa-call-log-modal') void setMoaCallLogModalOpen(false);
     });
@@ -14042,6 +14942,9 @@
     async function ensureSessionsListLoaded(sessionsLoadPromise) {
       try {
         await sessionsLoadPromise;
+        if (isWebAgentMobile()) {
+          await maybeBootstrapMobileTodaySession();
+        }
         if (!sessionsCache.length && !isGuestMode() && currentAuthUser && !isWebAgentMobile()) {
           for (let retry = 0; retry < 3 && !sessionsCache.length; retry += 1) {
             await new Promise((resolve) => setTimeout(resolve, 700 * (retry + 1)));
@@ -14124,7 +15027,8 @@
           if (list?.querySelector('.session-filter-empty')?.textContent?.includes('加载中')) {
             list.innerHTML = '';
           }
-          sessionsLoadPromise = Promise.resolve();
+          beginInitialSessionsListLoad();
+          sessionsLoadPromise = ensureSessionsListBootstrapPromise({ immediate: true });
         } else {
           beginInitialSessionsListLoad();
           sessionsLoadPromise = ensureSessionsListBootstrapPromise();

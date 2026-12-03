@@ -1,0 +1,40 @@
+{
+  "type": "stage_http",
+  "params": [
+    {
+      "name": 0,
+      "type": "json",
+      "value": {
+        "userId": "100465989",
+        "name": "Quee",
+        "frameText": "Hdhdh",
+        "frameUrl": "https://yaahlan.momocdn.com/picture/72/8E/728E5985-8B14-4D0B-B365-8AE95841741320261130_L.svga",
+        "preViewUrl": "https://yaahlan.momocdn.com/picture/C0/E1/C0E1D1F2-170C-4285-A546-F84D1856E41020261130_L.jpg",
+        "uploadLevel": "all"
+      }
+    }
+  ],
+  "_meta": {
+    "httpPath": "/yaahlan/v2/custom/uploadCustomAvatarFrame",
+    "backendPath": "/v2/custom/uploadCustomAvatarFrame",
+    "backendService": "yaahlan-web",
+    "cmdbAppKey": "momo.ibt.yaahlan.service.yaahlan-web",
+    "execution": "① Admin deleteCustomProp(HEADER_FRAME) + resetCoolDownProp → ② CMDB yaahlan-web 实例 POST",
+    "tunnelMomoid": "100465989",
+    "tunnelTime": "2026/11/30 17:41:08",
+    "tunnelId": "AxTUK6IBpk1mjMPPY9wi",
+    "clearBeforeUpload": "python3 Admin/admin_execute.py --delete-custom-prop --custom-prop-remote-id <userId> --custom-prop-type HEADER_FRAME",
+    "requiredFields": "name(头像框名)、frameStyleId(头像框样式)、nameplateId(铭牌)、frameText(铭牌文案)；frameUrl/preViewUrl 为 H5 合成产物"
+  },
+  "_registry": {
+    "id": "custom_avatar_frame_upload",
+    "name": "装扮-上传定制头像框",
+    "category": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
+    "description": "测试环境上传定制头像框。抓包 100465989 Tunnel AxTUK6IBpk1mjMPPY9wi；无 MOA httpproxy，先 Admin 清除 HEADER_FRAME 再 CMDB yaahlan-web POST。",
+      "prompts": [
+      "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+      "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+    ],
+    "command": "python3 MOA/scripts/upload_custom_avatar_frame.py \\\n  --user-id <userId> \\\n  --name <name> \\\n  --frame-style-id <frameStyleId> \\\n  --nameplate-id <nameplateId> \\\n  --frame-text <frameText> \\\n  --frame-url <frameUrl> \\\n  --preview-url <preViewUrl> \\\n  [--effect-id <effectId>] [--upload-level <uploadLevel>]"
+  }
+}

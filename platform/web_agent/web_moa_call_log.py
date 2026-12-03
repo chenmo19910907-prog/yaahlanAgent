@@ -128,6 +128,7 @@ _METHOD_OPERATION_FALLBACK: dict[str, str] = {
     "changeAreaForTest": "用户-修改大区",
     "intimateHomePage": "亲密关系-主页查询",
     "testChangeCpLevel": "CP-调整等级（测试）",
+    "signInList": "签到-列表查询",
 }
 _METHOD_DOT_SUFFIX_RE = re.compile(r"^[\w-]+\s*[·•]\s*[\w-]+$")
 _method_param_labels_cache: dict[str, list[str]] | None = None
@@ -139,6 +140,7 @@ _TECHNICAL_OPERATION_RE = re.compile(
     r"[a-zA-Z]\w*\.[0-9a-f]{8,}(?:\.payload)?"
     r"|[a-zA-Z]\w*_\d+\.payload"
     r"|[a-zA-Z]\w+\.payload"
+    r"|generative_moa_payload"
     r")$",
     re.I,
 )

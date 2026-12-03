@@ -10,6 +10,7 @@ import random
 import socket
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
@@ -416,6 +417,28 @@ def query_user_device(sender: str) -> Dict[str, Any]:
     return device
 
 
+def build_room_combo_ext(
+    room_id: str,
+    receivers: List[str],
+    combo_id: str,
+    combo_index: int,
+    *,
+    gift_num: int = 1,
+) -> str:
+    ext: Dict[str, Any] = {
+        "source": "chatroom",
+        "room_id": room_id,
+        "mode": "",
+        "pk_id": "",
+        "room_event_id": "",
+        "giftNum": gift_num,
+        "comboId": combo_id,
+        "comboIndex": combo_index,
+        "receiverIds": ",".join(receivers),
+    }
+    return json.dumps(ext, ensure_ascii=False)
+
+
 def build_ext(
     scene: str,
     scene_id: Optional[str],
@@ -454,6 +477,8 @@ def build_payload(
     user_device: Dict[str, Any],
     send_room_all_snap_id: Optional[str] = None,
     intimate_invite: bool = False,
+    combo_id: Optional[str] = None,
+    combo_index: Optional[int] = None,
 ) -> Dict[str, Any]:
     payload: Dict[str, Any] = {
         "appId": APP_ID,
@@ -474,10 +499,18 @@ def build_payload(
         "giftId": gift_id,
         "num": num,
         "isPackage": gift_meta.get("isPackage", 0),
-        # Intimate invite capture uses isMulti=0（单人）
-        "isMulti": 0 if intimate_invite else 1,
-        "ext": build_ext(
-            scene, scene_id, receivers, num, intimate_invite=intimate_invite
+        # Intimate invite / 房内连击抓包均为 isMulti=0
+        "isMulti": 0 if (intimate_invite or combo_id is not None) else 1,
+        "ext": (
+            build_room_combo_ext(
+                scene_id or "",
+                receivers,
+                combo_id,
+                int(combo_index or 1),
+                gift_num=num,
+            )
+            if combo_id is not None
+            else build_ext(scene, scene_id, receivers, num, intimate_invite=intimate_invite)
         ),
         "ua": user_device.get("ua"),
         "giftType": gift_meta.get("giftType", 0),
@@ -585,6 +618,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="亲密关系申请送礼：ext.intimate_invite_gift=1 + source=p2p（抓包复现；建议 --scene private）",
     )
+    parser.add_argument(
+        "--combo-total",
+        type=int,
+        default=0,
+        help="房内礼物连击总次数（含首送；抓包 comboIndex 从 1 递增）。须 --scene chatroom",
+    )
+    parser.add_argument(
+        "--combo-id",
+        default="",
+        help="连击会话 comboId（默认随机 UUID）",
+    )
     return parser
 
 
@@ -602,6 +646,18 @@ def run(args: argparse.Namespace) -> None:
     receivers = [] if send_room_all else parse_receivers(args.receivers)
     if intimate_invite and len(receivers) != 1:
         raise StageGiftError("args", "--intimate-invite 仅支持 1 个收礼人")
+    combo_total = int(getattr(args, "combo_total", 0) or 0)
+    if combo_total > 0:
+        if args.scene != "chatroom":
+            raise StageGiftError("args", "--combo-total 仅支持 --scene chatroom")
+        if send_room_all or intimate_invite:
+            raise StageGiftError("args", "--combo-total 不能与 --send-room-all / --intimate-invite 同用")
+        if len(receivers) != 1:
+            raise StageGiftError("args", "--combo-total 仅支持 1 个收礼人")
+        if combo_total < 2:
+            raise StageGiftError("args", "--combo-total 须 ≥ 2")
+        if args.num != 1:
+            raise StageGiftError("args", "连击模式每击 num 固定为 1，勿改 --num")
 
     instance_ip = get_instance_ip()
     gift_meta = query_gift(args.gift_id)
@@ -615,17 +671,8 @@ def run(args: argparse.Namespace) -> None:
         )
         snap_id = snap_data["snapId"]
 
-    payload = build_payload(
-        args.scene,
-        args.sender,
-        receivers,
-        args.gift_id,
-        args.num,
-        args.scene_id,
-        gift_meta,
-        user_device,
-        send_room_all_snap_id=snap_id,
-        intimate_invite=intimate_invite,
+    combo_id = (getattr(args, "combo_id", "") or "").strip() or (
+        str(uuid.uuid4()) if combo_total > 0 else ""
     )
 
     result: Dict[str, Any] = {
@@ -633,50 +680,115 @@ def run(args: argparse.Namespace) -> None:
         "instance_ip": instance_ip,
         "gift_meta": gift_meta,
         "user_device": user_device,
-        "request": payload,
         "intimate_invite": intimate_invite,
     }
     if snap_data:
         result["snap"] = snap_data
 
     if args.probe:
+        payload = build_payload(
+            args.scene,
+            args.sender,
+            receivers,
+            args.gift_id,
+            args.num,
+            args.scene_id,
+            gift_meta,
+            user_device,
+            send_room_all_snap_id=snap_id,
+            intimate_invite=intimate_invite,
+            combo_id=combo_id or None,
+            combo_index=1 if combo_id else None,
+        )
+        result["request"] = payload
         result["mode"] = "probe"
         emit(result)
         return
 
     if args.dry_run:
+        hits = combo_total if combo_total > 0 else 1
+        result["combo"] = {"comboId": combo_id or None, "total": hits}
+        result["requests"] = []
+        for idx in range(1, hits + 1):
+            result["requests"].append(
+                build_payload(
+                    args.scene,
+                    args.sender,
+                    receivers,
+                    args.gift_id,
+                    1 if combo_total > 0 else args.num,
+                    args.scene_id,
+                    gift_meta,
+                    user_device,
+                    send_room_all_snap_id=snap_id,
+                    intimate_invite=intimate_invite,
+                    combo_id=combo_id or None,
+                    combo_index=idx if combo_id else None,
+                )
+            )
         result["mode"] = "dry-run"
         emit(result)
         return
 
-    diamond_audit: Optional[Dict[str, Any]] = None
-    gift_cost = 0
+    per_hit_num = 1 if combo_total > 0 else args.num
+    hits = combo_total if combo_total > 0 else 1
+    unit_cost = 0
     if gift_needs_diamond(gift_meta):
-        gift_cost = compute_gift_diamond_cost(
-            gift_meta, args.num, receivers, send_room_all, snap_data
+        unit_cost = compute_gift_diamond_cost(
+            gift_meta, per_hit_num, receivers, send_room_all, snap_data
         )
-        diamond_audit = ensure_diamond_for_gift(args.sender, gift_cost)
+    total_cost = unit_cost * hits
+    diamond_audit: Optional[Dict[str, Any]] = None
+    if total_cost > 0:
+        diamond_audit = ensure_diamond_for_gift(args.sender, total_cost)
         result["diamond"] = diamond_audit
 
-    response = post_gift(instance_ip, args.sender, args.package_id, payload)
-    result["response"] = response
+    responses: List[Dict[str, Any]] = []
+    for idx in range(1, hits + 1):
+        payload = build_payload(
+            args.scene,
+            args.sender,
+            receivers,
+            args.gift_id,
+            per_hit_num,
+            args.scene_id,
+            gift_meta,
+            user_device,
+            send_room_all_snap_id=snap_id,
+            intimate_invite=intimate_invite,
+            combo_id=combo_id or None,
+            combo_index=idx if combo_id else None,
+        )
+        response = post_gift(instance_ip, args.sender, args.package_id, payload)
+        responses.append(
+            {"comboIndex": idx if combo_id else None, "request": payload, "response": response}
+        )
+        if isinstance(response, dict) and not is_success_response(response):
+            result["ok"] = False
+            result["step"] = "post_gift"
+            result["comboIndex"] = idx
+            result["error"] = response.get("em") or str(response)
+            result["responses"] = responses
+            result["mode"] = "execute"
+            emit(result, 1)
+
+    result["responses"] = responses
+    result["request"] = responses[-1]["request"] if responses else {}
+    result["response"] = responses[-1]["response"] if responses else {}
     result["mode"] = "execute"
-    if isinstance(response, dict) and not is_success_response(response):
-        result["ok"] = False
-        result["step"] = "post_gift"
-        result["error"] = response.get("em") or str(response)
-        emit(result, 1)
+    if combo_id:
+        result["combo"] = {"comboId": combo_id, "total": hits}
 
     if diamond_audit is not None:
         verification = verify_diamond_consumed(
-            diamond_audit["balance_before_send"], gift_cost, args.sender
+            diamond_audit["balance_before_send"], total_cost, args.sender
         )
         result["diamond"]["after_send"] = verification
         if not verification["verified"]:
             result["ok"] = False
             result["step"] = "diamond_verify"
             result["error"] = (
-                f"钻石消耗不符: 期望 {gift_cost}，实际消耗 {verification['consumed']}，"
+                f"钻石消耗不符: 期望 {total_cost}，实际消耗 {verification['consumed']}，"
                 f"送礼前 {diamond_audit['balance_before_send']} → 送礼后 {verification['balance_after']}"
             )
             emit(result, 1)

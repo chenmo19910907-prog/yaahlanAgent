@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "keys": [
+    "c:moa:diamond_provide",
+    "c:moa:vip_exp_add",
+    "c:moa:vip_try_dispatch",
+    "c:admin:query_user_detail",
+    "c:moa:user_login_query_by_phone",
+    "c:moa:vip_delete_info",
+    "c:moa:vip_query_current",
+    "c:moa:room_exp_add"
+  ]
+}

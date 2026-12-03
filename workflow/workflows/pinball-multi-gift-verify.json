@@ -1,0 +1,58 @@
+{
+  "id": "pinball-multi-gift-verify",
+  "name": "弹珠礼物-多人多次多档验收",
+  "category": "弹珠礼物-工作流（Gift+Log+MOA）",
+  "description": "房内 1 对多：2000/5000/20000 钻（gift 2005063239/3238/3212）各 repeatPerTier 轮；每轮 Gift num×收礼人 → Log pinball draw（需 num×人数条）→ MOA 送礼人+各收礼人余额Δ与返奖对账。Playbook pinball_multi_gift_verify；.tmp/pinball_multi_verify_result.json。",
+  "version": 1,
+  "params": {
+    "sender": {
+      "label": "送礼人 userId",
+      "type": "string",
+      "required": false,
+      "default": "100465989",
+      "prompt": "送礼账号"
+    },
+    "receivers": {
+      "label": "收礼人列表",
+      "type": "string",
+      "required": false,
+      "default": "100079102,100465989,100006869",
+      "prompt": "逗号分隔，可含送礼人自赠"
+    },
+    "roomId": {
+      "label": "房间 ID",
+      "type": "string",
+      "required": false,
+      "default": "83652563",
+      "prompt": "chatroom scene-id"
+    },
+    "num": {
+      "label": "每次赠送数量",
+      "type": "integer",
+      "required": false,
+      "default": "3",
+      "prompt": "每人 num 个，总 draw= num×收礼人数"
+    },
+    "repeatPerTier": {
+      "label": "每档重复次数",
+      "type": "integer",
+      "required": false,
+      "default": "3",
+      "prompt": "2000/5000/20000 各送几次"
+    }
+  },
+  "steps": [
+    {
+      "id": "verify",
+      "name": "多人多次多档验钻",
+      "run": {
+        "type": "shell",
+        "command": "python3 workflow/scripts/pinball_multi_receivers_verify.py --sender {{sender}} --receivers {{receivers}} --room-id {{roomId}} --num {{num}} --repeat-per-tier {{repeatPerTier}}",
+        "cwd": "."
+      },
+      "expect": {
+        "returncode": 0
+      }
+    }
+  ]
+}

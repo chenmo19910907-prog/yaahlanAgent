@@ -21,3 +21,19 @@ def parse_reset_custom_prop_cooldown_summary(
         "data": resp.get("data"),
         "success": resp.get("success") is True or str(resp.get("ec")) == "200",
     }
+
+
+def parse_delete_custom_prop_summary(
+    resp: dict[str, Any],
+    *,
+    remote_id: str,
+    prop_type: str,
+) -> dict[str, Any]:
+    return {
+        "remoteId": remote_id,
+        "propType": prop_type,
+        "ec": resp.get("ec"),
+        "em": resp.get("em"),
+        "data": resp.get("data"),
+        "success": resp.get("success") is True or str(resp.get("ec")) == "200",
+    }

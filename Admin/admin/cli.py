@@ -39,7 +39,11 @@ from .prop_task_issue import (
     parse_validity_map,
     resolve_delivery_type,
 )
-from .custom_prop import DEFAULT_PROP_TYPE, parse_reset_custom_prop_cooldown_summary
+from .custom_prop import (
+    DEFAULT_PROP_TYPE,
+    parse_delete_custom_prop_summary,
+    parse_reset_custom_prop_cooldown_summary,
+)
 from .custom_vehicle import parse_reset_custom_vehicle_cooldown_summary
 from .customer_service import (
     parse_change_cs_taking_order_summary,
@@ -316,8 +320,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="重置用户定制道具上传冷却（resetCoolDownProp；需 --custom-prop-remote-id）",
     )
     parser.add_argument(
+        "--delete-custom-prop",
+        action="store_true",
+        help="清除用户当前定制道具（deleteCustomProp；需 --custom-prop-remote-id）",
+    )
+    parser.add_argument(
         "--custom-prop-remote-id",
-        help="重置定制道具上传冷却的用户 ID（remoteId；配合 --reset-custom-prop-cooldown）",
+        help="定制道具 userId/remoteId（配合 --reset-custom-prop-cooldown / --delete-custom-prop）",
     )
     parser.add_argument(
         "--custom-prop-type",
@@ -1278,6 +1287,23 @@ def _resolve_reset_custom_prop_cooldown_request(args: argparse.Namespace) -> tup
     return url, body
 
 
+def _resolve_delete_custom_prop_request(args: argparse.Namespace) -> tuple[str, dict[str, str]]:
+    remote_id = str(args.custom_prop_remote_id or "").strip()
+    if not remote_id:
+        raise ValueError("必须提供 --custom-prop-remote-id")
+
+    cfg = defaults("delete_custom_prop")
+    prop_type = str(args.custom_prop_type or cfg.get("defaultPropType") or DEFAULT_PROP_TYPE).strip()
+    if not prop_type:
+        raise ValueError("custom-prop-type 不能为空")
+
+    base_url = _resolve_base_url(args)
+    path = str(cfg.get("path", "/backend/custom/deleteCustomProp"))
+    url = f"{base_url}{path}"
+    body = {"remoteId": remote_id, "propType": prop_type}
+    return url, body
+
+
 def _resolve_device_history_pagination(args: argparse.Namespace, cfg_key: str) -> tuple[int, int]:
     cfg = defaults(cfg_key)
     page = args.history_device_page
@@ -1709,6 +1735,12 @@ def main() -> int:
                 print(f"POST {url}", file=sys.stderr)
                 print(json.dumps(body, ensure_ascii=False, indent=2), file=sys.stderr)
             resp = http_post_json(url, body, timeout_s=max(args.timeout_ms, 1000) / 1000.0)
+        elif args.delete_custom_prop:
+            url, body = _resolve_delete_custom_prop_request(args)
+            if args.dump_body:
+                print(f"POST {url}", file=sys.stderr)
+                print(json.dumps(body, ensure_ascii=False, indent=2), file=sys.stderr)
+            resp = http_post_json(url, body, timeout_s=max(args.timeout_ms, 1000) / 1000.0)
         elif args.query_device_history_users:
             url, body = _resolve_query_history_user_list_by_device_request(args)
             if args.dump_body:
@@ -1983,6 +2015,17 @@ def main() -> int:
             prop_type=prop_type,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
+    elif args.delete_custom_prop:
+        prop_cfg = defaults("delete_custom_prop")
+        prop_type = str(
+            args.custom_prop_type or prop_cfg.get("defaultPropType") or DEFAULT_PROP_TYPE
+        ).strip()
+        summary = parse_delete_custom_prop_summary(
+            resp,
+            remote_id=str(args.custom_prop_remote_id).strip(),
+            prop_type=prop_type,
+        )
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
     elif args.query_device_history_users:
         if not admin_success(resp.get("ec")):
             print(f"Admin 返回失败: ec={resp.get('ec')}, em={resp.get('em')}", file=sys.stderr)
@@ -2064,6 +2107,7 @@ def main() -> int:
         args.reset_custom_gift_upload
         or args.reset_custom_vehicle_cooldown
         or args.reset_custom_prop_cooldown
+        or args.delete_custom_prop
         or args.query_device_history_users
         or args.query_user_history_devices
         or args.query_user_feed_list

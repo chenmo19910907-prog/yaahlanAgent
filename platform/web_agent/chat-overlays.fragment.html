@@ -156,6 +156,10 @@
     <button type="button" id="sessions-panel-context-refresh-btn" role="menuitem">刷新</button>
   </div>
 
+  <div class="session-context-menu" id="call-log-direct-caps-context-menu" role="menu" hidden>
+    <button type="button" id="call-log-direct-caps-context-add" hidden>添加常用</button>
+    <button type="button" id="call-log-direct-caps-context-remove" hidden>移除常用</button>
+  </div>
   <div class="session-context-menu" id="catalog-panel-context-menu" role="menu" hidden>
     <button type="button" id="catalog-panel-context-refresh-btn" role="menuitem">刷新</button>
   </div>
@@ -326,8 +330,44 @@
         </div>
       </div>
       <div class="collaborators-list" id="moa-call-log-body"></div>
+      <div class="collaborators-actions is-split">
+        <div class="collaborators-actions-side">
+          <button type="button" id="btn-call-log-direct-capabilities">直达能力</button>
+        </div>
+        <div class="collaborators-actions-side">
+          <button type="button" id="btn-moa-call-log-close">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="collaborators-modal" id="call-log-direct-caps-modal" aria-hidden="true">
+    <div class="collaborators-box" role="dialog" aria-labelledby="call-log-direct-caps-title">
+      <div class="collaborators-head">
+        <h3 id="call-log-direct-caps-title">直达能力</h3>
+        <p class="collaborators-meta" id="call-log-direct-caps-sub">由操作记录统计、按 registry 去重，点击填参直接运行（不经 Agent）。</p>
+        <input type="search" class="collaborators-search" id="call-log-direct-caps-search"
+          placeholder="搜索能力名 / 模块" aria-label="搜索直达能力" autocomplete="off" />
+        <div class="collaborators-meta" id="call-log-direct-caps-meta" aria-live="polite"></div>
+      </div>
+      <div class="call-log-direct-caps-shell" id="call-log-direct-caps-shell">
+        <nav class="call-log-direct-caps-nav" id="call-log-direct-caps-nav" aria-label="模块分类"></nav>
+        <div class="call-log-direct-caps-resizer" id="call-log-direct-caps-resizer" role="separator"
+          aria-orientation="vertical" aria-label="拖动调整左右宽度" title="拖动调整左右宽度"></div>
+        <div class="call-log-direct-caps-pane" id="call-log-direct-caps-pane">
+          <p class="call-log-direct-caps-pane-empty" id="call-log-direct-caps-pane-empty">在左侧模块下选择能力</p>
+          <div class="call-log-direct-caps-replay" id="call-log-direct-caps-replay" hidden>
+            <p class="call-log-direct-caps-pane-sub" id="call-log-direct-caps-pane-sub"></p>
+            <div id="call-log-direct-caps-replay-notice" class="call-log-replay-notice" hidden></div>
+            <div class="call-log-replay-fields" id="call-log-direct-caps-replay-fields" aria-label="执行参数"></div>
+            <p id="call-log-direct-caps-replay-help" class="call-log-replay-help"></p>
+            <button type="button" class="primary call-log-direct-caps-run-btn" id="btn-call-log-direct-caps-replay-run">直接运行</button>
+            <div id="call-log-direct-caps-replay-result" class="call-log-replay-result" hidden></div>
+          </div>
+        </div>
+      </div>
       <div class="collaborators-actions">
-        <button type="button" id="btn-moa-call-log-close">关闭</button>
+        <button type="button" id="btn-call-log-direct-caps-close">关闭</button>
       </div>
     </div>
   </div>

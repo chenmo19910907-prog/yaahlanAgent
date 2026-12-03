@@ -347,7 +347,7 @@ html.web-agent-mobile body.sidebar-collapsed .header-actions .tool-actions-wrap 
 html.web-agent-mobile body.sidebar-collapsed .header-actions #btn-login,
 html.web-agent-mobile body.sidebar-collapsed .header-actions .btn-login-header,
 html.web-agent-mobile body.sidebar-collapsed .header-actions #btn-theme-toggle,
-html.web-agent-mobile body.sidebar-collapsed .header-actions .tool-actions-bar > button:not(#btn-settings):not(#btn-catalog):not(#btn-bookmarks) {
+html.web-agent-mobile body.sidebar-collapsed .header-actions .tool-actions-bar > button:not(#btn-settings):not(#btn-catalog):not(#btn-bookmarks):not(#btn-direct-capabilities) {
   display: none !important;
   visibility: hidden !important;
   width: 0 !important;
@@ -396,10 +396,29 @@ html.web-agent-mobile .empty-state {
   min-height: 0;
 }
 
-html.web-agent-mobile .empty-feature-carousel,
-html.web-agent-mobile .empty-feature-viewport-wrap,
-html.web-agent-mobile .empty-feature-caption {
-  display: none !important;
+html.web-agent-mobile .empty-state:has(.empty-feature-carousel) {
+  padding-top: 16px;
+  padding-bottom: 28px;
+}
+
+html.web-agent-mobile .empty-feature-carousel {
+  max-width: 100%;
+  margin-top: 10px;
+  gap: 8px;
+}
+
+html.web-agent-mobile .empty-feature-viewport {
+  height: min(34vh, 260px);
+  min-height: 200px;
+}
+
+html.web-agent-mobile .empty-feature-title {
+  font-size: 0.88rem;
+}
+
+html.web-agent-mobile .empty-feature-nav {
+  width: 32px;
+  height: 32px;
 }
 
 html.web-agent-mobile .empty-state p {
@@ -836,4 +855,130 @@ html.web-agent-mobile .sessions-refresh-status.is-visible {
 html.web-agent-mobile .header-btn.active,
 html.web-agent-mobile .sidebar-item {
   transition-duration: 0.12s;
+}
+
+/* 工具台主区：长标识符 / 提示语 / Playbook 文案换行，禁止横向撑破视口 */
+html.web-agent-mobile .catalog-panel,
+html.web-agent-mobile .catalog-panel-body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+html.web-agent-mobile .catalog-main {
+  padding: 12px 10px;
+  overflow-x: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html.web-agent-mobile .catalog-module,
+html.web-agent-mobile .playbook-section,
+html.web-agent-mobile .playbook-readable,
+html.web-agent-mobile .cap,
+html.web-agent-mobile .cap-main,
+html.web-agent-mobile .prompt-panel,
+html.web-agent-mobile .prompt-line,
+html.web-agent-mobile .guild-pangu-panel,
+html.web-agent-mobile .guild-pangu-form-wrap {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html.web-agent-mobile .catalog-module:hover,
+html.web-agent-mobile .playbook-section:hover,
+html.web-agent-mobile .cap-head.is-toggle:hover {
+  transform: none;
+}
+
+html.web-agent-mobile .cap-head {
+  align-items: flex-start;
+}
+
+html.web-agent-mobile .cap-name,
+html.web-agent-mobile .prompt-text,
+html.web-agent-mobile .playbook-summary,
+html.web-agent-mobile .playbook-readable-title,
+html.web-agent-mobile .playbook-readable-lead,
+html.web-agent-mobile .playbook-readable-eyebrow,
+html.web-agent-mobile .playbook-notes,
+html.web-agent-mobile .catalog-module .sub,
+html.web-agent-mobile .catalog-module h3,
+html.web-agent-mobile .playbook-section h3,
+html.web-agent-mobile .source-badge,
+html.web-agent-mobile .default-chip {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  max-width: 100%;
+}
+
+html.web-agent-mobile .catalog-module .cat-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html.web-agent-mobile .prompt-text .prompt-field {
+  display: block;
+  width: 100% !important;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0;
+}
+
+html.web-agent-mobile .playbook-readable-defaults {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 0;
+}
+
+html.web-agent-mobile .playbook-readable-defaults dt,
+html.web-agent-mobile .playbook-readable-defaults dd {
+  grid-column: 1;
+}
+
+html.web-agent-mobile .playbook-readable-defaults dt:not(:first-child) {
+  margin-top: 6px;
+}
+
+html.web-agent-mobile .playbook-readable-step-note,
+html.web-agent-mobile .playbook-readable-step-sheet,
+html.web-agent-mobile .playbook-readable-cmds,
+html.web-agent-mobile .playbook-readable-hints {
+  margin-left: 0;
+}
+
+html.web-agent-mobile .playbook-readable-cmd {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html.web-agent-mobile .playbook-step-body {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+html.web-agent-mobile .guild-pangu-usage-readonly,
+html.web-agent-mobile .guild-pangu-field-help,
+html.web-agent-mobile .guild-pangu-guide-full,
+html.web-agent-mobile .guild-pangu-guide-ex {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* 助手消息：长串换行，避免横向滚动出界 */
+html.web-agent-mobile .msg.assistant .msg-body {
+  overflow-x: clip;
+}
+
+html.web-agent-mobile .msg-body *,
+html.web-agent-mobile .msg-body .markdown-body * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+html.web-agent-mobile .msg-body pre,
+html.web-agent-mobile .msg-body table {
+  max-width: 100%;
 }

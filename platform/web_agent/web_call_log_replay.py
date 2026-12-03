@@ -21,6 +21,8 @@ from catalog import (  # noqa: E402
     Capability,
     build_capability_argv,
     extract_parameters,
+    get_capability,
+    get_module,
     load_catalog,
 )
 from runner import run_argv  # noqa: E402
@@ -263,11 +265,28 @@ def _capabilities_for_module(module_id: str) -> list[Capability]:
     return [c for c in caps.values() if c.module_id == module_id]
 
 
-def _capabilities_for_entry(entry: dict[str, Any]) -> list[Capability]:
+def _caps_by_module_index() -> dict[str, list[Capability]]:
     _, caps = load_catalog()
+    index: dict[str, list[Capability]] = {}
+    for cap in caps.values():
+        index.setdefault(cap.module_id, []).append(cap)
+    return index
+
+
+def _capabilities_for_entry(
+    entry: dict[str, Any],
+    *,
+    caps_by_module: dict[str, list[Capability]] | None = None,
+) -> list[Capability]:
     module_ids = _module_ids_for_entry(entry)
     if not module_ids:
         return []
+    if caps_by_module is not None:
+        out: list[Capability] = []
+        for mid in module_ids:
+            out.extend(caps_by_module.get(mid, ()))
+        return out
+    _, caps = load_catalog()
     return [c for c in caps.values() if c.module_id in module_ids]
 
 
@@ -379,11 +398,15 @@ def _disambiguate(matches: list[Capability], entry: dict[str, Any]) -> Capabilit
     return matches[0]
 
 
-def find_capability_for_entry(entry: dict[str, Any]) -> Capability | None:
+def find_capability_for_entry(
+    entry: dict[str, Any],
+    *,
+    caps_by_module: dict[str, list[Capability]] | None = None,
+) -> Capability | None:
     module_ids = _module_ids_for_entry(entry)
     if not module_ids:
         return None
-    caps = _capabilities_for_entry(entry)
+    caps = _capabilities_for_entry(entry, caps_by_module=caps_by_module)
     if not caps:
         return None
 
@@ -600,12 +623,13 @@ def params_rows_for_entry(entry: dict[str, Any], cap: Capability | None) -> list
                 continue
             seen.add(row_key)
             label = canon_to_label.get(row_key) or row_key
+            placeholder = (canon_to_label.get(row_key) or label or row_key).strip()
             rows.append(
                 {
                     "key": row_key,
                     "label": label,
                     "value": val,
-                    "placeholder": ph,
+                    "placeholder": placeholder,
                     "editable": True,
                 }
             )
@@ -858,6 +882,342 @@ def _record_replay_call_log(
     )
 
 
+def _can_replay_capability(cap: Capability | None) -> tuple[bool, str]:
+    if cap is None:
+        return False, "未匹配到工具台 registry 能力，暂不支持直接运行"
+    if "&&" in (cap.command or ""):
+        return False, "该能力命令含多段 shell（&&），请在本机终端执行"
+    return True, ""
+
+
+def _capability_has_params(cap: Capability | None) -> bool:
+    if cap is None:
+        return False
+    return bool(extract_parameters(cap.command or ""))
+
+
+_CRUD_DIRECT_KEYWORDS = (
+    "查询",
+    "列表查询",
+    "查看",
+    "新增",
+    "添加",
+    "创建",
+    "修改",
+    "更新",
+    "设置",
+    "变更",
+    "删除",
+    "移除",
+)
+_CRUD_QUERY_PHRASE_RE = re.compile(r"按[^，,；;（(]+查")
+_CRUD_BLOCK_SUBSTR = ("审查", "排查", "检查")
+
+
+def _is_crud_direct_capability_name(name: str) -> bool:
+    """直达能力仅展示名称语义为增删改查的 registry 能力。"""
+    text = (name or "").strip()
+    if not text:
+        return False
+    if any(kw in text for kw in _CRUD_DIRECT_KEYWORDS):
+        return True
+    if _CRUD_QUERY_PHRASE_RE.search(text):
+        return True
+    if text.endswith("列表") and not any(x in text for x in ("批量", "互关", "添加到", "任务用户")):
+        return True
+    if "查" not in text:
+        return False
+    if any(bad in text for bad in _CRUD_BLOCK_SUBSTR):
+        return False
+    return text.endswith("查") or bool(re.search(r"[-－]查", text))
+
+
+def _is_crud_direct_capability(cap: Capability | None) -> bool:
+    return cap is not None and _is_crud_direct_capability_name(cap.name or "")
+
+
+def _is_direct_replay_capability(cap: Capability | None) -> tuple[bool, str]:
+    can_replay, reason = _can_replay_capability(cap)
+    if not can_replay:
+        return False, reason
+    if not _capability_has_params(cap):
+        return False, "该能力无可填参数，请从工具台或 Agent 执行"
+    return True, ""
+
+
+_REPLAYABLE_CAPS_CACHE: dict[str, Any] = {"token": None, "payload": None}
+_REGISTRY_DIRECT_CAPS_AGG_CACHE: tuple[tuple[Any, int], dict[str, dict[str, Any]]] | None = None
+_CATEGORY_PREFIX_RE = re.compile(r"^([^（(]+)")
+_TOP_LEVEL_CACHE: tuple[list[dict[str, Any]], list[str]] | None = None
+
+
+def _category_label(category: str) -> str:
+    match = _CATEGORY_PREFIX_RE.match((category or "").strip())
+    return (match.group(1).strip() if match else (category or "").strip()) or "未分类"
+
+
+def _parse_top_level_rules(sources: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = sources.get("top_level_rules")
+    if not isinstance(raw, list):
+        return []
+    rules: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        group = str(entry.get("group", "")).strip()
+        if not group:
+            continue
+        prefixes = [str(p).strip() for p in entry.get("prefixes", []) if str(p).strip()]
+        names = [str(n).strip() for n in entry.get("names", []) if str(n).strip()]
+        keywords = [str(k).strip() for k in entry.get("keywords", []) if str(k).strip()]
+        rules.append({"group": group, "prefixes": prefixes, "names": names, "keywords": keywords})
+    return rules
+
+
+def _resolve_top_level(label: str, rules: list[dict[str, Any]]) -> str:
+    text = (label or "").strip()
+    if not text:
+        return "未分类"
+    for rule in rules:
+        if text in rule["names"]:
+            return rule["group"]
+        if any(text.startswith(prefix) for prefix in rule["prefixes"]):
+            return rule["group"]
+        if any(keyword in text for keyword in rule["keywords"]):
+            return rule["group"]
+    return text
+
+
+def _top_level_config() -> tuple[list[dict[str, Any]], list[str]]:
+    global _TOP_LEVEL_CACHE
+    if _TOP_LEVEL_CACHE is not None:
+        return _TOP_LEVEL_CACHE
+    try:
+        from project.loader import load_sources  # noqa: WPS433
+
+        sources = load_sources()
+        rules = _parse_top_level_rules(sources)
+        order_raw = sources.get("top_level_order")
+        order = [str(x).strip() for x in order_raw if str(x).strip()] if isinstance(order_raw, list) else []
+    except Exception:
+        rules, order = [], []
+    _TOP_LEVEL_CACHE = (rules, order)
+    return _TOP_LEVEL_CACHE
+
+
+def _functional_group_for_cap(cap: Capability, environment: str) -> str:
+    env = str(environment or "test").strip().lower()
+    mod = get_module(cap.module_id)
+    if env == "online" or (mod is not None and str(mod.env or "").strip().lower() == "online"):
+        return "线上环境"
+    rules, _ = _top_level_config()
+    cat_label = _category_label(cap.category or "")
+    group = _resolve_top_level(cat_label, rules)
+    if group != cat_label:
+        return group
+    name_group = _resolve_top_level(str(cap.name or "").strip(), rules)
+    if name_group != str(cap.name or "").strip():
+        return name_group
+    return group
+
+
+def _replayable_caps_cache_token() -> tuple[Any, int]:
+    from web_moa_call_log import LOG_PATH
+
+    try:
+        mtime_ns = LOG_PATH.stat().st_mtime_ns
+    except OSError:
+        mtime_ns = None
+    _, caps = load_catalog()
+    replayable = sum(
+        1 for cap in caps.values() if _is_direct_replay_capability(cap)[0]
+    )
+    return mtime_ns, replayable
+
+
+def _cap_registry_source(module_id: str) -> str:
+    mid = str(module_id or "").strip().lower()
+    if mid in ("admin", "moa", "moa-generative", "workflow", "risk", "tunnel", "gift", "mse", "online"):
+        return mid or "moa"
+    return mid or "moa"
+
+
+def _cap_list_row(
+    cap: Capability,
+    *,
+    call_count: int = 0,
+    sample_entry_id: str = "",
+    environment: str = "",
+    source: str = "",
+    last_ts: str = "",
+) -> dict[str, Any]:
+    mod = get_module(cap.module_id)
+    env = str(environment or "").strip() or (str(mod.env or "test").strip() if mod else "test")
+    src = str(source or "").strip().lower() or _cap_registry_source(cap.module_id)
+    return {
+        "registryModuleId": cap.module_id,
+        "functionalGroup": _functional_group_for_cap(cap, env),
+        "category": str(cap.category or "").strip() or "其他",
+        "capabilityId": cap.id,
+        "capabilityName": cap.name or "",
+        "source": src,
+        "environment": env,
+        "callCount": int(call_count or 0),
+        "sampleEntryId": str(sample_entry_id or "").strip(),
+        "lastTs": str(last_ts or ""),
+        "fromRegistryOnly": not str(sample_entry_id or "").strip(),
+    }
+
+
+def _registry_direct_caps_agg() -> dict[str, dict[str, Any]]:
+    """Registry 中带参可直连能力（不扫操作记录）。"""
+    global _REGISTRY_DIRECT_CAPS_AGG_CACHE
+    token = _replayable_caps_cache_token()
+    if _REGISTRY_DIRECT_CAPS_AGG_CACHE is not None and _REGISTRY_DIRECT_CAPS_AGG_CACHE[0] == token:
+        return _REGISTRY_DIRECT_CAPS_AGG_CACHE[1]
+    agg: dict[str, dict[str, Any]] = {}
+    _, caps = load_catalog()
+    for cap in caps.values():
+        can_replay, _ = _is_direct_replay_capability(cap)
+        if not can_replay:
+            continue
+        key = f"{cap.module_id}\0{cap.id}"
+        agg[key] = _cap_list_row(cap, call_count=0, sample_entry_id="")
+    _REGISTRY_DIRECT_CAPS_AGG_CACHE = (token, agg)
+    return agg
+
+
+def _merge_registry_replayable_caps(agg: dict[str, dict[str, Any]]) -> None:
+    """能力自生长：registry 新增且可直连的能力自动并入列表（无日志亦展示）。"""
+    for key, row in _registry_direct_caps_agg().items():
+        if key not in agg:
+            agg[key] = row
+
+
+def _sort_direct_cap_items(
+    items: list[dict[str, Any]],
+    group_order: list[str],
+    *,
+    keyword: str = "",
+) -> list[dict[str, Any]]:
+    kw = str(keyword or "").strip().lower()
+    if kw:
+        items = [
+            item
+            for item in items
+            if kw in str(item.get("capabilityName") or "").lower()
+            or kw in str(item.get("functionalGroup") or "").lower()
+            or kw in str(item.get("category") or "").lower()
+        ]
+
+    def _group_rank(group: str) -> int:
+        g = str(group or "").strip()
+        if g in group_order:
+            return group_order.index(g)
+        return len(group_order) + 1
+
+    return sorted(
+        items,
+        key=lambda x: (
+            _group_rank(str(x.get("functionalGroup") or "")),
+            -int(x.get("callCount") or 0),
+            str(x.get("capabilityName") or ""),
+        ),
+    )
+
+
+def list_replayable_capabilities(
+    *,
+    limit: int = 200,
+    keyword: str = "",
+    fast: bool = False,
+) -> dict[str, Any]:
+    """操作记录 + registry 可直连能力并集（按 module+capability 去重）。"""
+    limit = max(1, min(int(limit or 200), 2000))
+    kw = str(keyword or "").strip().lower()
+    if fast and not kw:
+        _, group_order = _top_level_config()
+        items = _sort_direct_cap_items(list(_registry_direct_caps_agg().values()), group_order)
+        return {
+            "total": len(items),
+            "items": items[:limit],
+            "functionalGroupOrder": group_order,
+            "listPhase": "registry",
+        }
+    cache_token = _replayable_caps_cache_token()
+    if (
+        _REPLAYABLE_CAPS_CACHE.get("token") == cache_token
+        and _REPLAYABLE_CAPS_CACHE.get("payload") is not None
+        and not kw
+    ):
+        payload = _REPLAYABLE_CAPS_CACHE["payload"]
+        items = list(payload.get("items") or [])
+        if limit < len(items):
+            items = items[:limit]
+        return {
+            "total": int(payload.get("total") or 0),
+            "items": items,
+            "functionalGroupOrder": payload.get("functionalGroupOrder") or [],
+        }
+
+    _, group_order = _top_level_config()
+    agg: dict[str, dict[str, Any]] = {}
+    caps_by_module = _caps_by_module_index()
+    for entry in _load_entries():
+        if not isinstance(entry, dict):
+            continue
+        cap = find_capability_for_entry(entry, caps_by_module=caps_by_module)
+        can_replay, _ = _is_direct_replay_capability(cap)
+        if not can_replay or cap is None:
+            continue
+        key = f"{cap.module_id}\0{cap.id}"
+        call_count = max(int(entry.get("callCount") or 1), 1)
+        ts = str(entry.get("ts") or entry.get("timestamp") or entry.get("createdAt") or "")
+        eid = str(entry.get("id") or "").strip()
+        if not eid:
+            continue
+        row = agg.get(key)
+        if row is None:
+            env = str(entry.get("environment") or "test").strip() or "test"
+            agg[key] = _cap_list_row(
+                cap,
+                call_count=call_count,
+                sample_entry_id=eid,
+                environment=env,
+                source=str(entry.get("source") or "").strip().lower() or "moa",
+                last_ts=ts,
+            )
+            continue
+        row["callCount"] = int(row.get("callCount") or 0) + call_count
+        if ts >= str(row.get("lastTs") or ""):
+            row["lastTs"] = ts
+            row["sampleEntryId"] = eid
+
+    _merge_registry_replayable_caps(agg)
+
+    items = _sort_direct_cap_items(list(agg.values()), group_order, keyword=kw)
+    full = {
+        "total": len(agg),
+        "items": items,
+        "functionalGroupOrder": group_order,
+        "listPhase": "full",
+    }
+    if not kw:
+        _REPLAYABLE_CAPS_CACHE["token"] = cache_token
+        _REPLAYABLE_CAPS_CACHE["payload"] = full
+    return {
+        "total": full["total"],
+        "items": items[:limit],
+        "functionalGroupOrder": group_order,
+        "listPhase": "full",
+    }
+
+
+def warm_replayable_capabilities_cache(*, limit: int = 2000) -> None:
+    """进程内预热直达能力列表（操作记录 + registry），打开弹窗可走缓存。"""
+    list_replayable_capabilities(limit=max(1, min(int(limit or 2000), 2000)), fast=False)
+
+
 def get_entry_by_id(entry_id: str) -> dict[str, Any] | None:
     eid = str(entry_id or "").strip()
     if not eid:
@@ -868,68 +1228,110 @@ def get_entry_by_id(entry_id: str) -> dict[str, Any] | None:
     return None
 
 
-def replay_spec(entry_id: str) -> dict[str, Any]:
-    entry = get_entry_by_id(entry_id)
-    if entry is None:
-        raise ValueError("未找到操作记录")
-    cap = find_capability_for_entry(entry)
-    rows = params_rows_for_entry(entry, cap)
-    can_replay = cap is not None and "&&" not in (cap.command if cap else "")
-    reason = ""
-    if not cap:
-        reason = "未匹配到工具台 registry 能力，暂不支持直接运行"
-    elif "&&" in cap.command:
-        reason = "该能力命令含多段 shell（&&），请在本机终端执行"
-        can_replay = False
-
-    call_count = max(int(entry.get("callCount") or 1), 1)
-    replay_hint = ""
-    if call_count > 1:
-        replay_hint = f"原记录含 {call_count} 次调用，运行仅对首个账号执行 1 次"
-
+def _replay_spec_payload(
+    *,
+    cap: Capability | None,
+    rows: list[dict[str, str]],
+    entry_id: str = "",
+    operation: str = "",
+    source: str = "",
+    environment: str = "test",
+    replay_hint: str = "",
+) -> dict[str, Any]:
+    can_replay, reason = _can_replay_capability(cap)
     return {
         "entryId": entry_id,
-        "operation": str(entry.get("operation") or ""),
-        "source": str(entry.get("source") or ""),
-        "environment": str(entry.get("environment") or "test"),
+        "operation": operation or (cap.name if cap else ""),
+        "source": source,
+        "environment": environment,
         "canReplay": can_replay,
         "reason": reason,
         "replayHint": replay_hint,
         "moduleId": cap.module_id if cap else "",
+        "registryModuleId": cap.module_id if cap else "",
         "capabilityId": cap.id if cap else "",
         "capabilityName": cap.name if cap else "",
         "paramsRows": rows,
     }
 
 
-def execute_replay(
+def replay_spec_for_capability(module_id: str, capability_id: str) -> dict[str, Any]:
+    mid = str(module_id or "").strip()
+    cid = str(capability_id or "").strip()
+    if not mid or not cid:
+        raise ValueError("缺少 moduleId / capabilityId")
+    cap = get_capability(mid, cid)
+    if cap is None:
+        raise ValueError("未找到 registry 能力")
+    mod = get_module(mid)
+    env = str(mod.env or "test").strip() if mod else "test"
+    rows = params_rows_for_entry({}, cap)
+    for row in rows:
+        row["value"] = ""
+    return _replay_spec_payload(
+        cap=cap,
+        rows=rows,
+        operation=cap.name,
+        source=_cap_registry_source(mid),
+        environment=env,
+        replay_hint="registry 直达（尚无操作记录样例，请手填参数）" if rows else "",
+    )
+
+
+def replay_spec(entry_id: str) -> dict[str, Any]:
+    entry = get_entry_by_id(entry_id)
+    if entry is None:
+        raise ValueError("未找到操作记录")
+    cap = find_capability_for_entry(entry)
+    rows = params_rows_for_entry(entry, cap)
+    call_count = max(int(entry.get("callCount") or 1), 1)
+    replay_hint = ""
+    if call_count > 1:
+        replay_hint = f"原记录含 {call_count} 次调用，运行仅对首个账号执行 1 次"
+    return _replay_spec_payload(
+        cap=cap,
+        rows=rows,
+        entry_id=entry_id,
+        operation=str(entry.get("operation") or ""),
+        source=str(entry.get("source") or ""),
+        environment=str(entry.get("environment") or "test"),
+        replay_hint=replay_hint,
+    )
+
+
+def replay_spec_resolve(*, entry_id: str = "", module_id: str = "", capability_id: str = "") -> dict[str, Any]:
+    eid = str(entry_id or "").strip()
+    if eid:
+        return replay_spec(eid)
+    return replay_spec_for_capability(module_id, capability_id)
+
+
+def _execute_replay_core(
     *,
-    entry_id: str,
+    cap: Capability,
+    entry: dict[str, Any],
     params_rows: list[dict[str, Any]],
     operator_staff_id: str,
     operator_name: str,
     session_id: str = "",
     timeout_sec: int = 180,
+    batch_key_hint: str = "",
 ) -> dict[str, Any]:
-    entry = get_entry_by_id(entry_id)
-    if entry is None:
-        raise ValueError("未找到操作记录")
+    can_replay, reason = _can_replay_capability(cap)
+    if not can_replay:
+        raise ValueError(reason or "暂不支持直接运行")
     if str(entry.get("environment") or "").strip().lower() == "online":
         from web_admin_permission import has_admin_permission
 
         if not has_admin_permission(staff_id=operator_staff_id, permission="online"):
             raise ValueError("线上环境运行需要管理员 online 权限")
-    cap = find_capability_for_entry(entry)
-    if cap is None:
-        raise ValueError("未匹配到可运行能力")
-    if "&&" in cap.command:
-        raise ValueError("该能力不支持一键运行（多段命令）")
 
     raw = _merged_replay_params(entry, cap, params_rows)
     sub_params = _build_substitute_params(cap, raw)
     argv = build_capability_argv(cap.module_id, cap.id, sub_params)
 
-    batch_key = f"web:replay:{entry_id[:12]}:{uuid.uuid4().hex[:8]}"
+    hint = str(batch_key_hint or uuid.uuid4().hex[:12])
+    batch_key = f"web:replay:{hint}:{uuid.uuid4().hex[:8]}"
     run_id = uuid.uuid4().hex[:12]
     sid = str(session_id or "").strip()
     if sid:
@@ -991,3 +1393,97 @@ def execute_replay(
         "capabilityId": cap.id,
         "capabilityName": cap.name,
     }
+
+
+def execute_replay_for_capability(
+    *,
+    module_id: str,
+    capability_id: str,
+    params_rows: list[dict[str, Any]],
+    operator_staff_id: str,
+    operator_name: str,
+    session_id: str = "",
+    timeout_sec: int = 180,
+) -> dict[str, Any]:
+    cap = get_capability(module_id, capability_id)
+    if cap is None:
+        raise ValueError("未找到 registry 能力")
+    mod = get_module(module_id)
+    env = str(mod.env or "test").strip() if mod else "test"
+    entry = {
+        "id": "",
+        "source": _cap_registry_source(module_id),
+        "environment": env,
+        "operation": cap.name,
+        "paramsSummary": "",
+        "callCount": 1,
+    }
+    return _execute_replay_core(
+        cap=cap,
+        entry=entry,
+        params_rows=params_rows,
+        operator_staff_id=operator_staff_id,
+        operator_name=operator_name,
+        session_id=session_id,
+        timeout_sec=timeout_sec,
+        batch_key_hint=f"{module_id[:6]}-{capability_id[:6]}",
+    )
+
+
+def execute_replay(
+    *,
+    entry_id: str,
+    params_rows: list[dict[str, Any]],
+    operator_staff_id: str,
+    operator_name: str,
+    session_id: str = "",
+    timeout_sec: int = 180,
+) -> dict[str, Any]:
+    entry = get_entry_by_id(entry_id)
+    if entry is None:
+        raise ValueError("未找到操作记录")
+    cap = find_capability_for_entry(entry)
+    if cap is None:
+        raise ValueError("未匹配到可运行能力")
+    return _execute_replay_core(
+        cap=cap,
+        entry=entry,
+        params_rows=params_rows,
+        operator_staff_id=operator_staff_id,
+        operator_name=operator_name,
+        session_id=session_id,
+        timeout_sec=timeout_sec,
+        batch_key_hint=entry_id[:12],
+    )
+
+
+def execute_replay_resolve(
+    *,
+    entry_id: str = "",
+    module_id: str = "",
+    capability_id: str = "",
+    params_rows: list[dict[str, Any]],
+    operator_staff_id: str,
+    operator_name: str,
+    session_id: str = "",
+    timeout_sec: int = 180,
+) -> dict[str, Any]:
+    eid = str(entry_id or "").strip()
+    if eid:
+        return execute_replay(
+            entry_id=eid,
+            params_rows=params_rows,
+            operator_staff_id=operator_staff_id,
+            operator_name=operator_name,
+            session_id=session_id,
+            timeout_sec=timeout_sec,
+        )
+    return execute_replay_for_capability(
+        module_id=module_id,
+        capability_id=capability_id,
+        params_rows=params_rows,
+        operator_staff_id=operator_staff_id,
+        operator_name=operator_name,
+        session_id=session_id,
+        timeout_sec=timeout_sec,
+    )

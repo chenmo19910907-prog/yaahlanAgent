@@ -7,7 +7,8 @@
     "env_hint": "预上线 stage：改参后保存并全量发布。",
     "field_help": {
       "whiteUsers": "逗号分隔币商 userId（白名单）；仅列表内币商走偏移后的助理额度刷新周期。"
-    }
+    },
+    "agent_note": "面板或提问中给出的 whiteUsers、fixedTimeSec 等参数须全部写入 MSE 并发布，不得只改其一而忽略白名单。"
   },
   "env": {
     "region": "alpha",

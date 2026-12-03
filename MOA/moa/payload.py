@@ -887,6 +887,30 @@ def _op_recharge_rebate_blacklist_remove(args: argparse.Namespace, payload: dict
     print(f"Ultra Recharge 删除黑名单：userId={user_id}", file=sys.stderr)
 
 
+def _op_year_end_gala_event_progress(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(args.year_end_gala_event_user_id or "").strip()
+    room_id = str(args.year_end_gala_event_room_id or "").strip()
+    area = str(args.year_end_gala_event_area or "MENA").strip().upper()
+    if not user_id:
+        raise ValueError("year_end_gala_event_user_id 不能为空")
+    if not room_id:
+        raise ValueError("year_end_gala_event_room_id 不能为空")
+    if not area.isalpha():
+        raise ValueError("year_end_gala_event_area 须为大区枚举名，如 MENA")
+    expr = (
+        "return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString("
+        f'context.getBean("yearEndGalaService").getEventProgress("{user_id}","{room_id}",'
+        f"com.immomo.yaahlan.business.utils.enums.AreaEnum.{area}));"
+    )
+    payload["url"] = "/service/voga-mts-vas-backdoor"
+    payload["method"] = "execute"
+    set_backdoor_execute_expr(payload, expr)
+    print(
+        f"年末盛典事件进度：userId={user_id} roomId={room_id} area={area}",
+        file=sys.stderr,
+    )
+
+
 def _op_recharge_rebate_simulate(args: argparse.Namespace, payload: dict[str, Any]) -> None:
     if args.recharge_rebate_diamonds is None:
         raise ValueError("模拟充值时，必须同时提供 --recharge-rebate-diamonds")
@@ -2269,6 +2293,7 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: a.recharge_rebate_blacklist_user_id is not None, _op_recharge_rebate_blacklist_add),
     (lambda a: a.recharge_rebate_blacklist_remove_user_id is not None, _op_recharge_rebate_blacklist_remove),
     (lambda a: a.recharge_rebate_flow_user_id is not None, _op_recharge_rebate_incr_flow),
+    (lambda a: a.year_end_gala_event_user_id is not None, _op_year_end_gala_event_progress),
     (lambda a: a.recharge_rebate_user_id is not None, _op_recharge_rebate_simulate),
     (lambda a: a.pk_rank_settle_week_offset is not None, _op_pk_rank_settle),
     (lambda a: a.across_pk_week_rank_settle_offset is not None, _op_across_pk_week_rank_settle),
