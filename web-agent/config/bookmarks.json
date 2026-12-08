@@ -164,6 +164,12 @@
           "label": "cursor用量统计",
           "url": "https://cursor.com/dashboard/usage",
           "icon": "link"
+        },
+        {
+          "id": "bookmark-mxcoc4xs",
+          "label": "邮箱",
+          "url": "https://mail.hellogroup.com/auth/#/mail/login?url=https%3a%2f%2fmail.hellogroup.com%2fowa%2f&reason=0",
+          "icon": "link"
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-03 11:37:52 北京时间",
-  "total_items": 432,
-  "module_count": 35,
+  "generated_at": "2026-12-08 19:18:32 北京时间",
+  "total_items": 438,
+  "module_count": 36,
   "modules": [
     {
       "id": "yaha",
@@ -104,7 +104,7 @@
     {
       "id": "用户",
       "label": "用户",
-      "item_count": 35,
+      "item_count": 36,
       "categories": [
         {
           "name": "Admin用户（yaahlan-admin）",
@@ -549,6 +549,18 @@
               "registry_id": "用户_修改性别"
             },
             {
+              "name": "装扮-佩戴道具",
+              "prompts": [
+                "用户 <userId> 佩戴装扮 propId=<propId>",
+                "用户 <userId> 卸下装扮 propId=<propId>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "user_prop_wear"
+            },
+            {
               "name": "装扮-查询用户拥有道具",
               "prompts": [
                 "查用户<userId|userId>资料页背景装扮 道具类型<propTypeCode|道具类型>"
@@ -727,7 +739,7 @@
     {
       "id": "房间",
       "label": "房间",
-      "item_count": 48,
+      "item_count": 50,
       "categories": [
         {
           "name": "全服榜单（room/external/room-admin-handle）",
@@ -1064,6 +1076,19 @@
               "registry_id": "room_set_close_status"
             },
             {
+              "name": "房间-踢出名单列表",
+              "prompts": [
+                "房间 <roomId> 查询踢出 kick out 名单 userId=<userId>",
+                "13311111111 打开 kick out 黑名单列表",
+                "执行 房间-踢出名单列表"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "room_kick_out_list"
+            },
+            {
               "name": "房间-踢出用户",
               "prompts": [
                 "房间 <roomId> 房主 <userId> 踢出用户 <remoteUserId>",
@@ -1166,6 +1191,24 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "room_switch_seat"
+            }
+          ]
+        },
+        {
+          "name": "房间-黑名单（room/external/room-blacklist-stage）",
+          "items": [
+            {
+              "name": "房间-移除黑名单",
+              "prompts": [
+                "房间 <roomId> 房主 <userId> 从黑名单移除用户 <remoteUserId>",
+                "踢人后移除房间黑名单 roomId=<roomId> remoteUserId=<remoteUserId>",
+                "执行 房间-移除黑名单"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "room_blacklist_remove_user"
             }
           ]
         },
@@ -1962,7 +2005,7 @@
     {
       "id": "礼物",
       "label": "礼物",
-      "item_count": 27,
+      "item_count": 28,
       "categories": [
         {
           "name": "Admin礼物配置（mdp-nova / giftAdmin）",
@@ -2050,6 +2093,18 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "custom_avatar_frame_upload"
+            },
+            {
+              "name": "装扮-上传定制头像框",
+              "prompts": [
+                "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+                "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "custom_avatar_frame_upload_2"
             }
           ]
         },
@@ -5700,6 +5755,40 @@
       ]
     },
     {
+      "id": "bd挖猎",
+      "label": "BD挖猎",
+      "item_count": 2,
+      "categories": [
+        {
+          "name": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+          "items": [
+            {
+              "name": "BD挖猎-触发公会周期薪资结算",
+              "prompts": [
+                "BD公会挖猎 同步周期薪资 起算日=<yyyyMMdd|20261101> 公会=<tradeUnionId|3063032098>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bd_center_trigger_trade_settle_by_period_start"
+            },
+            {
+              "name": "BD挖猎-设置大R结算日期",
+              "prompts": [
+                "BD大R挖猎 设置结算日期 大R=<bigrUserId|100486506> 日期=<yyyyMMdd|20261203>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bd_center_update_bigr_settle_date"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "币商盘古配置",
       "label": "币商盘古配置",
       "item_count": 2,
@@ -6820,23 +6909,24 @@
     },
     {
       "id": "bd_big_r_bd_reward_dispatch",
-      "title": "大R挖猎-BD下发钻石与美金奖励",
+      "title": "如何给挖猎大R用户的BD下发钻石和美金奖励",
       "category": "BD系统结算",
-      "summary": "测试环境：从挖猎大R到 BD 钻石/美金返利下发的完整操作说明（图文 Playbook，与 documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md 同步）。",
-      "summaryReadable": "按你在对话里逐步提供的流程撰写：每步含操作说明、验收点与截图；左侧本 Playbook 与 Markdown 指南同步更新。",
+      "summary": "测试环境：挖猎大R满周期后，为对应 BD 下发钻石与美金返利；使用说明在步骤 1 自编辑并同步 documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md。",
+      "summaryReadable": "左侧点「使用说明」：在右侧输入框自写图文（可粘贴截图与插入链接），保存即落库。",
       "defaults": {},
       "sheets": [],
       "steps": [
         {
           "order": 1,
-          "name": "（待补充）",
+          "name": "使用说明",
           "workflowId": "",
           "workflowName": "",
           "sheet": "",
-          "note": "等待口述：本步从哪里进入、要点什么、看到什么状态",
+          "note": "",
           "command": "",
           "operations": [],
-          "prompts": []
+          "prompts": [],
+          "editableGuide": true
         }
       ],
       "prompts": [
@@ -6846,7 +6936,46 @@
         "图文指南：documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md",
         "截图目录：platform/web_agent/keynote/bd_big_r_bd_reward/assets/",
         "规则索引：documents/Agency/BD系统.md §3.3、§5.1、§5.3"
-      ]
+      ],
+      "userGuide": {
+        "editable": true,
+        "assetSubdir": "bd_big_r_bd_reward/assets"
+      }
+    },
+    {
+      "id": "bd_guild_bd_usd_reward_dispatch",
+      "title": "如何给挖猎公会的BD下发美金奖励",
+      "category": "BD系统结算",
+      "summary": "测试环境：挖猎公会周期1/2结束后，为对应 BD 下发美金返利（周期1×10%、周期2×5%）；使用说明在步骤 1 自编辑并同步 documents/Agency/BD公会挖猎-BD下发美金奖励.md。",
+      "summaryReadable": "左侧点「使用说明」：在右侧输入框自写图文（可粘贴截图与插入链接），保存即落库。",
+      "defaults": {},
+      "sheets": [],
+      "steps": [
+        {
+          "order": 1,
+          "name": "使用说明",
+          "workflowId": "",
+          "workflowName": "",
+          "sheet": "",
+          "note": "",
+          "command": "",
+          "operations": [],
+          "prompts": [],
+          "editableGuide": true
+        }
+      ],
+      "prompts": [
+        "BD公会挖猎 BD下发美金奖励 测试流程"
+      ],
+      "notes": [
+        "图文指南：documents/Agency/BD公会挖猎-BD下发美金奖励.md",
+        "截图目录：platform/web_agent/keynote/bd_guild_bd_usd_reward/assets/",
+        "规则索引：documents/Agency/BD系统.md §3.5、§5.2、§5.3"
+      ],
+      "userGuide": {
+        "editable": true,
+        "assetSubdir": "bd_guild_bd_usd_reward/assets"
+      }
     }
   ],
   "cursor_bridge": {

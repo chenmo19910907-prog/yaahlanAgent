@@ -4,8 +4,8 @@
   "projectId": "yaahlan",
   "mcp_count": 6,
   "skills_count": 12,
-  "modules_count": 35,
-  "capabilities_count": 432,
+  "modules_count": 36,
+  "capabilities_count": 438,
   "defaultAgentModel": "composer-2.5",
   "agentModels": [
     {
@@ -247,6 +247,12 @@
             "id": "bookmark-mwswyqw6",
             "label": "cursor用量统计",
             "url": "https://cursor.com/dashboard/usage",
+            "icon": "link"
+          },
+          {
+            "id": "bookmark-mxcoc4xs",
+            "label": "邮箱",
+            "url": "https://mail.hellogroup.com/auth/#/mail/login?url=https%3a%2f%2fmail.hellogroup.com%2fowa%2f&reason=0",
             "icon": "link"
           }
         ]

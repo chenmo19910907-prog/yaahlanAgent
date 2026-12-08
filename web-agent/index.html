@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <script src="demo-fixtures.js?v=20261203033752"></script>
-  <script src="demo-api.js?v=20261203033752"></script>
+  <script src="demo-fixtures.js?v=20261208111832"></script>
+  <script src="demo-api.js?v=20261208111832"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -1962,11 +1962,71 @@
       display: flex; align-items: center; justify-content: flex-end;
       gap: 8px; flex: 1; min-width: min(100%, 280px); flex-wrap: wrap;
     }
-    #moa-call-log-modal .call-log-operator-select {
-      width: auto; min-width: 96px; max-width: 132px; box-sizing: border-box;
-      border-radius: 8px; padding: 6px 8px; font-size: 0.76rem;
+    #moa-call-log-modal .call-log-operator-picker {
+      position: relative; flex: 0 1 auto; min-width: 0;
+    }
+    #moa-call-log-modal .call-log-operator-trigger {
+      width: auto; min-width: 88px; max-width: 148px; box-sizing: border-box;
+      min-height: 30px; border-radius: 8px; padding: 4px 8px; font-size: 0.76rem;
       border: 1px solid var(--border); background: var(--input-bg, var(--card-bg));
-      color: var(--text);
+      color: var(--text); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: border-color 160ms, background 160ms, color 160ms;
+    }
+    #moa-call-log-modal .call-log-operator-trigger:hover,
+    #moa-call-log-modal .call-log-operator-trigger[aria-expanded="true"] {
+      border-color: var(--accent); color: var(--accent);
+      background: var(--accent-soft);
+    }
+    #moa-call-log-modal .call-log-operator-label {
+      flex: 1; min-width: 0; text-align: left; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #moa-call-log-modal .call-log-operator-chevron {
+      width: 14px; height: 14px; stroke: currentColor; flex-shrink: 0;
+      transition: transform 160ms var(--ease-standard);
+    }
+    #moa-call-log-modal .call-log-operator-trigger[aria-expanded="true"] .call-log-operator-chevron {
+      transform: rotate(180deg);
+    }
+    #moa-call-log-modal .call-log-operator-menu {
+      position: absolute; top: calc(100% + 6px); right: 0; z-index: 40;
+      width: max(220px, 100%); max-width: min(280px, 92vw);
+      background: var(--dropdown-bg, var(--bg-panel));
+      border: 1px solid var(--border-strong, var(--border));
+      border-radius: 10px;
+      box-shadow: var(--dropdown-shadow, 0 12px 32px rgba(0,0,0,0.18));
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    #moa-call-log-modal .call-log-operator-menu[hidden] { display: none; }
+    #moa-call-log-modal .call-log-operator-search {
+      width: 100%; box-sizing: border-box; border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px; font-size: 0.76rem;
+      background: transparent; color: var(--text);
+      outline: none;
+    }
+    #moa-call-log-modal .call-log-operator-search::placeholder { color: var(--text-muted, var(--text-soft)); }
+    #moa-call-log-modal .call-log-operator-list {
+      max-height: min(240px, 40vh); overflow-y: auto; overscroll-behavior: contain;
+    }
+    #moa-call-log-modal .call-log-operator-item {
+      width: 100%; border: none; background: transparent; color: var(--text-soft);
+      text-align: left; padding: 8px 10px; cursor: pointer; font-size: 0.76rem;
+      display: block; transition: background 140ms, color 140ms;
+    }
+    #moa-call-log-modal .call-log-operator-item + .call-log-operator-item {
+      border-top: 1px solid var(--border);
+    }
+    #moa-call-log-modal .call-log-operator-item:hover {
+      background: var(--accent-soft); color: var(--text);
+    }
+    #moa-call-log-modal .call-log-operator-item.active {
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    }
+    #moa-call-log-modal .call-log-operator-empty {
+      padding: 12px 10px; font-size: 0.74rem; color: var(--text-muted, var(--text-soft));
+      text-align: center;
     }
     #moa-call-log-modal .call-log-date-range {
       margin-bottom: 0; padding: 4px 8px; gap: 6px;
@@ -3117,8 +3177,9 @@
       gap: 4px;
       flex-shrink: 0;
     }
-    .left-panel.session-scope-mine .session-meta .session-owner-line,
-    .left-panel.session-scope-mine .session-meta .session-owner-line + .session-meta-sep {
+    .left-panel.session-scope-mine .session-meta .session-owner-line .name-avatar,
+    .left-panel.session-scope-mine .session-meta .session-owner-line .name-avatar-fallback,
+    .left-panel.session-scope-mine .session-meta .session-collab-avatars {
       display: none;
     }
     .session-meta .name-avatar,
@@ -3134,6 +3195,19 @@
     }
     .session-meta .session-owner {
       line-height: 1;
+    }
+    .session-meta .session-collab-avatars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: 4px;
+      flex-shrink: 0;
+    }
+    .session-meta .session-collab-avatars .name-avatar,
+    .session-meta .session-collab-avatars .name-avatar-fallback {
+      width: 14px;
+      height: 14px;
+      font-size: 0.5rem;
     }
     .msg-time {
       font-size: 0.68rem; color: var(--muted); opacity: 0.82;
@@ -6430,6 +6504,44 @@
     .playbook-readable-more summary { cursor: pointer; color: var(--muted-soft); user-select: none; }
     .playbook-readable-more ul { margin: 8px 0 0; padding-left: 1.2rem; }
     .playbook-readable-more li { overflow-wrap: anywhere; word-break: break-word; }
+    .playbook-guide-editor { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .playbook-guide-editor-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    }
+    .playbook-guide-btn {
+      font-size: 0.78rem; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      cursor: pointer;
+    }
+    .playbook-guide-btn:hover { border-color: rgba(91,140,255,0.45); }
+    .playbook-guide-btn-primary {
+      margin-left: auto;
+      background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.35);
+      color: var(--playbook-num-color); font-weight: 600;
+    }
+    .playbook-guide-hint { font-size: 0.72rem; color: var(--muted); }
+    .playbook-guide-status { font-size: 0.72rem; color: var(--muted); min-width: 4em; }
+    .playbook-guide-status.is-ok { color: #34d399; }
+    .playbook-guide-status.is-error { color: #f87171; }
+    .playbook-guide-textarea {
+      width: 100%; min-height: 280px; resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem; line-height: 1.55;
+      padding: 12px 14px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--panel);
+      color: var(--text);
+    }
+    .playbook-guide-preview-label {
+      font-size: 0.72rem; color: var(--muted); margin: 4px 0 0;
+    }
+    .playbook-guide-preview {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; font-size: 0.84rem; line-height: 1.6;
+      background: rgba(255,255,255,0.02); min-height: 80px; overflow-wrap: anywhere;
+    }
+    .playbook-guide-preview img { max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
+    .playbook-guide-preview a { color: var(--playbook-num-color); }
+    .playbook-guide-preview-empty { color: var(--muted); margin: 0; }
     .catalog-empty {
       color: var(--muted); text-align: center; padding: 40px 16px;
       font-size: 0.85rem;
@@ -7056,9 +7168,20 @@
         <div class="call-log-head-top">
           <h3 id="moa-call-log-title">操作记录</h3>
           <div class="call-log-head-filters" id="call-log-filters">
-            <select class="call-log-operator-select" id="call-log-operator-select" aria-label="按操作人筛选">
-              <option value="">全部人员</option>
-            </select>
+            <div class="call-log-operator-picker" id="call-log-operator-picker">
+              <button type="button" class="call-log-operator-trigger" id="call-log-operator-trigger"
+                aria-expanded="false" aria-haspopup="listbox" aria-label="按操作人筛选">
+                <span class="call-log-operator-label" id="call-log-operator-label">全部人员</span>
+                <svg class="call-log-operator-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <div class="call-log-operator-menu" id="call-log-operator-menu" role="listbox" hidden>
+                <input type="search" class="call-log-operator-search" id="call-log-operator-search"
+                  placeholder="搜索姓名…" aria-label="搜索操作人" autocomplete="off" />
+                <div class="call-log-operator-list" id="call-log-operator-list"></div>
+              </div>
+            </div>
             <div class="usage-date-range call-log-date-range" aria-label="日期区间">
               <button type="button" class="usage-date-trigger is-empty" id="call-log-start-date" aria-label="开始日期" aria-haspopup="dialog" aria-expanded="false">选择日期</button>
               <span class="usage-date-range-sep">—</span>

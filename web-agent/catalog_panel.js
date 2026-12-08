@@ -760,7 +760,7 @@
     this.ensureFolderChildren(this.navTree);
     this.hydrateNavCaps(this.navTree);
     this.hydrateNavPlaybooks(this.navTree);
-    this.removeEmptyDuplicateFolders();
+    this.expandPlaybookStepsInFolders(this.navTree);
     this.sortNavTreeChildOrder(this.navTree);
     const resetNavCollapse = !!(opts && opts.resetNavCollapse);
     if (preserveNavUi) {
@@ -1001,6 +1001,44 @@
     return folder;
   };
 
+  CatalogPanel.prototype.expandPlaybookStepsInFolders = function expandPlaybookStepsInFolders(nodes) {
+    (nodes || []).forEach((node) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.kind === 'folder' && Array.isArray(node.children)) {
+        const next = [];
+        let expanded = false;
+        for (const child of node.children) {
+          if (child?.kind === 'playbookItem' && child.expandStepsInParent) {
+            const pb = this.playbookById(child.playbookId);
+            const pid = String(child.playbookId || '').trim();
+            if (pid && pb?.steps?.length) {
+              const stepLabels = child.stepNavLabels && typeof child.stepNavLabels === 'object'
+                ? child.stepNavLabels
+                : {};
+              for (const step of pb.steps) {
+                const orderKey = String(step.order);
+                const custom = String(stepLabels[orderKey] || '').trim();
+                const stepNode = {
+                  kind: 'pbStep',
+                  playbookId: pid,
+                  stepOrder: step.order,
+                };
+                if (custom) stepNode.label = custom;
+                next.push(stepNode);
+              }
+              expanded = true;
+              if (this.navSuppressPlaybookIds) this.navSuppressPlaybookIds.add(pid);
+            }
+            continue;
+          }
+          next.push(child);
+        }
+        if (expanded) node.children = next;
+      }
+      if (Array.isArray(node.children)) this.expandPlaybookStepsInFolders(node.children);
+    });
+  };
+
   CatalogPanel.prototype.hydrateNavPlaybooks = function hydrateNavPlaybooks(nodes) {
     (nodes || []).forEach((node) => {
       if (!node || typeof node !== 'object') return;
@@ -1178,10 +1216,11 @@
       return pb?.title || node.playbookId || '工作流';
     }
     if (node.kind === 'pbStep') {
-      const custom = collapseNavDisplayLabel(node.label);
+      const custom = collapseNavDisplayLabel(node.label || node.navLabel);
       if (custom) return custom;
       const step = this.playbookStepByOrder(node.playbookId, node.stepOrder);
-      return collapseNavDisplayLabel(step?.workflowName || step?.note) || `步骤 ${node.stepOrder}`;
+      return collapseNavDisplayLabel(step?.name || step?.workflowName || step?.note)
+        || `步骤 ${node.stepOrder}`;
     }
     return '';
   };
@@ -1401,12 +1440,13 @@
     return key ? this.findNodePath(key) : null;
   };
 
-  /** 同 id 的空分组壳（拖拽误删/重复写入）清理，保留有内容的那棵 */
+  /** 同父级下同 id 的空分组壳清理（不跨层级扫全局，避免误删你拖出的分组） */
   CatalogPanel.prototype.removeEmptyDuplicateFolders = function removeEmptyDuplicateFolders() {
-    const byId = new Map();
-    const collect = (nodes, path) => {
+    const toRemove = [];
+    const scanSiblings = (nodes, pathPrefix) => {
+      const byId = new Map();
       (nodes || []).forEach((node, i) => {
-        const p = path.concat(i);
+        const p = pathPrefix.concat(i);
         if (node?.kind === 'folder') {
           const id = String(node.id || '').trim();
           if (id) {
@@ -1417,19 +1457,34 @@
             });
           }
         }
-        if (Array.isArray(node?.children)) collect(node.children, p.concat('children'));
+      });
+      byId.forEach((entries) => {
+        if (entries.length < 2) return;
+        const filled = entries.filter((e) => !e.empty);
+        if (filled.length < 1) return;
+        if (filled.length > 1) {
+          const best = filled.reduce((a, b) => {
+            const depthA = a.path.filter((s) => s === 'children').length;
+            const depthB = b.path.filter((s) => s === 'children').length;
+            return depthA <= depthB ? a : b;
+          });
+          const keepKey = JSON.stringify(best.path);
+          entries.forEach((e) => {
+            if (JSON.stringify(e.path) !== keepKey) toRemove.push(e.path);
+          });
+          return;
+        }
+        entries.forEach((e) => {
+          if (e.empty) toRemove.push(e.path);
+        });
+      });
+      (nodes || []).forEach((node, i) => {
+        if (Array.isArray(node?.children)) {
+          scanSiblings(node.children, pathPrefix.concat(i, 'children'));
+        }
       });
     };
-    collect(this.navTree, []);
-    const toRemove = [];
-    byId.forEach((entries) => {
-      if (entries.length < 2) return;
-      const filled = entries.filter((e) => !e.empty);
-      if (filled.length !== 1) return;
-      entries.forEach((e) => {
-        if (e.empty) toRemove.push(e.path);
-      });
-    });
+    scanSiblings(this.navTree, []);
     toRemove.sort((a, b) => {
       const depthA = a.filter((s) => s === 'children').length * 1000 + (a[a.length - 1] || 0);
       const depthB = b.filter((s) => s === 'children').length * 1000 + (b[b.length - 1] || 0);
@@ -1632,12 +1687,53 @@
     return false;
   };
 
+  CatalogPanel.prototype.collapsePbStepsForNavSave = function collapsePbStepsForNavSave(nodes) {
+    (nodes || []).forEach((node) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.kind === 'folder' && Array.isArray(node.children)) {
+        const next = [];
+        let i = 0;
+        while (i < node.children.length) {
+          const child = node.children[i];
+          if (child?.kind === 'pbStep') {
+            const pid = String(child.playbookId || '').trim();
+            const stepNavLabels = {};
+            while (i < node.children.length) {
+              const s = node.children[i];
+              if (s?.kind !== 'pbStep' || String(s.playbookId || '').trim() !== pid) break;
+              const orderKey = String(s.stepOrder ?? '');
+              const lab = String(s.label || s.navLabel || '').trim();
+              if (orderKey && lab) stepNavLabels[orderKey] = lab;
+              i += 1;
+            }
+            if (pid) {
+              const item = {
+                kind: 'playbookItem',
+                playbookId: pid,
+                expandStepsInParent: true,
+              };
+              if (Object.keys(stepNavLabels).length) item.stepNavLabels = stepNavLabels;
+              next.push(item);
+            }
+            continue;
+          }
+          next.push(child);
+          i += 1;
+        }
+        node.children = next;
+      }
+      if (Array.isArray(node.children)) this.collapsePbStepsForNavSave(node.children);
+    });
+  };
+
   CatalogPanel.prototype.buildNavPayload = function buildNavPayload() {
     this.removeEmptyDuplicateFolders();
     this.sortNavTreeChildOrder(this.navTree);
+    const tree = JSON.parse(JSON.stringify(this.navTree));
+    this.collapsePbStepsForNavSave(tree);
     const payload = {
       version: 1,
-      tree: JSON.parse(JSON.stringify(this.navTree)),
+      tree,
     };
     const suppress = [...(this.navSuppressPlaybookIds || [])].filter(Boolean).sort();
     if (suppress.length) payload.suppressPlaybookIds = suppress;
@@ -2274,9 +2370,29 @@
       const pb = this.playbookById(filter.playbookId);
       if (pb) {
         any = true;
-        const wrap = document.createElement('div');
-        wrap.innerHTML = this.renderPlaybookReadable(pb);
-        while (wrap.firstChild) main.appendChild(wrap.firstChild);
+        const steps = pb.steps || [];
+        const soleGuide = steps.length === 1 && this.isPlaybookGuideStep(steps[0], pb);
+        if (soleGuide) {
+          const step = steps[0];
+          const section = document.createElement('section');
+          section.className = 'catalog-module catalog-module-playbook-step';
+          section.innerHTML = `
+          <div class="module-head">
+            <span class="module-icon" aria-hidden="true">${smallIcon('play')}</span>
+            <div>
+              <h3>${escapeHtml(this.navNodeLabel(filter.node) || pb.title || filter.playbookId)}</h3>
+              <div class="sub">${escapeHtml(pb.category || '工作流')}</div>
+            </div>
+          </div>
+          <div class="playbook-guide-editor-host" data-playbook-id="${escapeAttr(filter.playbookId)}"></div>`;
+          main.appendChild(section);
+          const host = section.querySelector('.playbook-guide-editor-host');
+          if (host) this.mountPlaybookGuideEditor(host, filter.playbookId);
+        } else {
+          const wrap = document.createElement('div');
+          wrap.innerHTML = this.renderPlaybookReadable(pb);
+          while (wrap.firstChild) main.appendChild(wrap.firstChild);
+        }
         this.bindPromptPanels(main);
       }
       if (!any) {
@@ -2292,16 +2408,23 @@
         const pb = this.playbookById(filter.playbookId);
         const section = document.createElement('section');
         section.className = 'catalog-module catalog-module-playbook-step';
+        const guideEditable = this.isPlaybookGuideStep(step, pb);
         section.innerHTML = `
           <div class="module-head">
             <span class="module-icon" aria-hidden="true">${smallIcon('play')}</span>
             <div>
               <h3>${escapeHtml(this.navNodeLabel(filter.node) || `步骤 ${filter.stepOrder}`)}</h3>
-              <div class="sub">${escapeHtml(pb?.title || filter.playbookId)} · 第 ${filter.stepOrder} 步</div>
+              <div class="sub">${escapeHtml(pb?.title || filter.playbookId)}${guideEditable ? '' : ` · 第 ${filter.stepOrder} 步`}</div>
             </div>
           </div>
-          <div class="playbook-readable-steps">${this.renderPlaybookStepReadable(step)}</div>`;
+          ${guideEditable
+            ? `<div class="playbook-guide-editor-host" data-playbook-id="${escapeAttr(filter.playbookId)}"></div>`
+            : `<div class="playbook-readable-steps">${this.renderPlaybookStepReadable(step)}</div>`}`;
         main.appendChild(section);
+        if (guideEditable) {
+          const host = section.querySelector('.playbook-guide-editor-host');
+          if (host) this.mountPlaybookGuideEditor(host, filter.playbookId);
+        }
         this.bindPromptPanels(main);
       }
       if (!any) {
@@ -2532,6 +2655,8 @@
         return;
       }
       if (node.kind === 'pbStep') {
+        const row = this.renderNavPbStepFromNode(node, depth, pathKey);
+        if (row) parts.push(row);
         return;
       }
       parts.push(this.renderNavRow(node, depth, pathKey));
@@ -2725,6 +2850,12 @@
       const next = await openNavTextPrompt('能力接口名称', current);
       if (!next || !String(next).trim() || String(next).trim() === current) return;
       node.label = String(next).trim();
+    } else if (node.kind === 'pbStep') {
+      const current = this.navNodeLabel(node);
+      const next = await openNavTextPrompt('目录显示名称', current);
+      if (!next || !String(next).trim() || String(next).trim() === current) return;
+      node.label = String(next).trim();
+      delete node.navLabel;
     } else {
       const current = this.navNodeLabel(node);
       const next = await openNavTextPrompt('目录显示名称', current);
@@ -3452,6 +3583,162 @@
         contextKind: 'header',
       });
     });
+  };
+
+  CatalogPanel.prototype.isPlaybookGuideStep = function isPlaybookGuideStep(step, pb) {
+    if (!step || typeof step !== 'object') return false;
+    if (step.editableGuide === true) return true;
+    const ug = pb?.userGuide;
+    return !!(ug && typeof ug === 'object' && ug.editable === true && Number(step.order) === 1);
+  };
+
+  CatalogPanel.prototype.renderPlaybookGuidePreview = function renderPlaybookGuidePreview(markdown) {
+    const raw = String(markdown || '');
+    if (!raw.trim()) return '<p class="playbook-guide-preview-empty">（暂无内容）</p>';
+    if (global.marked && typeof global.marked.parse === 'function') {
+      try {
+        return global.marked.parse(raw, { breaks: true, gfm: true });
+      } catch (_err) {
+        return `<pre class="playbook-guide-preview-fallback">${escapeHtml(raw)}</pre>`;
+      }
+    }
+    return `<pre class="playbook-guide-preview-fallback">${escapeHtml(raw)}</pre>`;
+  };
+
+  CatalogPanel.prototype.insertAtTextareaCursor = function insertAtTextareaCursor(textarea, text) {
+    if (!textarea) return;
+    const insert = String(text || '');
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? start;
+    const before = textarea.value.slice(0, start);
+    const after = textarea.value.slice(end);
+    textarea.value = before + insert + after;
+    const pos = start + insert.length;
+    textarea.selectionStart = pos;
+    textarea.selectionEnd = pos;
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  CatalogPanel.prototype.mountPlaybookGuideEditor = function mountPlaybookGuideEditor(host, playbookId) {
+    const pid = String(playbookId || '').trim();
+    if (!host || !pid) return;
+    host.innerHTML = `
+      <div class="playbook-guide-editor" data-playbook-id="${escapeAttr(pid)}">
+        <div class="playbook-guide-editor-toolbar">
+          <button type="button" class="playbook-guide-btn" data-action="link">插入链接</button>
+          <span class="playbook-guide-hint">支持 Markdown；可直接粘贴截图（Ctrl+V）</span>
+          <span class="playbook-guide-status" aria-live="polite"></span>
+          <button type="button" class="playbook-guide-btn playbook-guide-btn-primary" data-action="save">保存</button>
+        </div>
+        <textarea class="playbook-guide-textarea" rows="18" spellcheck="false" placeholder="在此编写使用说明…"></textarea>
+        <p class="playbook-guide-preview-label">预览</p>
+        <div class="playbook-guide-preview prose"></div>
+      </div>`;
+    const root = host.querySelector('.playbook-guide-editor');
+    const textarea = root?.querySelector('.playbook-guide-textarea');
+    const preview = root?.querySelector('.playbook-guide-preview');
+    const statusEl = root?.querySelector('.playbook-guide-status');
+    let saving = false;
+
+    const setStatus = (text, kind) => {
+      if (!statusEl) return;
+      statusEl.textContent = text || '';
+      statusEl.classList.toggle('is-error', kind === 'error');
+      statusEl.classList.toggle('is-ok', kind === 'ok');
+    };
+
+    const syncPreview = () => {
+      if (!preview || !textarea) return;
+      preview.innerHTML = this.renderPlaybookGuidePreview(textarea.value);
+    };
+
+    const loadGuide = async () => {
+      setStatus('加载中…', '');
+      try {
+        const res = await fetch(`/api/playbook-guide?playbookId=${encodeURIComponent(pid)}`);
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (textarea) textarea.value = String(data.markdown || '');
+        syncPreview();
+        setStatus('', '');
+      } catch (err) {
+        setStatus(err?.message || '加载失败', 'error');
+      }
+    };
+
+    const saveGuide = async () => {
+      if (saving || !textarea) return;
+      saving = true;
+      setStatus('保存中…', '');
+      try {
+        const res = await fetch('/api/playbook-guide', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ playbookId: pid, markdown: textarea.value }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        setStatus('已保存', 'ok');
+      } catch (err) {
+        setStatus(err?.message || '保存失败', 'error');
+      } finally {
+        saving = false;
+      }
+    };
+
+    const uploadPastedImage = async (file) => {
+      const reader = new FileReader();
+      const dataUrl = await new Promise((resolve, reject) => {
+        reader.onerror = () => reject(new Error('读取图片失败'));
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+      setStatus('上传图片…', '');
+      const res = await fetch('/api/playbook-guide/asset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playbookId: pid,
+          data_base64: dataUrl,
+          mime: file.type || 'image/png',
+          filename: file.name || '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const alt = (file.name || '截图').replace(/[\[\]]/g, '');
+      this.insertAtTextareaCursor(textarea, `\n\n![${alt}](${data.url})\n`);
+      setStatus('图片已插入', 'ok');
+    };
+
+    textarea?.addEventListener('input', syncPreview);
+    textarea?.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (!item.type || !item.type.startsWith('image/')) continue;
+        const file = item.getAsFile();
+        if (!file) continue;
+        e.preventDefault();
+        uploadPastedImage(file).catch((err) => setStatus(err?.message || '上传失败', 'error'));
+        return;
+      }
+    });
+
+    root?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      if (action === 'save') saveGuide();
+      if (action === 'link' && textarea) {
+        const url = global.prompt('链接 URL', 'https://');
+        if (!url || !String(url).trim()) return;
+        const label = global.prompt('链接文字（可留空则用 URL）', '') || url;
+        this.insertAtTextareaCursor(textarea, `[${String(label).trim()}](${String(url).trim()})`);
+      }
+    });
+
+    loadGuide();
   };
 
   CatalogPanel.prototype.init = async function init(fetchData) {

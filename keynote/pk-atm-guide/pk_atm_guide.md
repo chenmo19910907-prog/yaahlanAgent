@@ -2,7 +2,7 @@
 
 | 形式 | 地址 |
 |------|------|
-| **内网网页** | http://172.18.125.90:18766/keynote/pk-atm-guide |
+| **内网网页** | http://172.18.124.228:18766/keynote/pk-atm-guide |
 | **本机网页** | http://127.0.0.1:18766/keynote/pk-atm-guide |
 
 > 网页版由 `platform/web_agent/keynote/sync_pk_atm_guide.py` 同步；改本文后重跑该脚本即可刷新。
