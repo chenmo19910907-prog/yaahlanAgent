@@ -91,7 +91,7 @@ class WebAuthTest(unittest.TestCase):
             "WEB_AGENT_AUTH_PASSWORD": "secret",
         }
         with patch("web_auth.load_env_local", lambda: None), patch.dict(os.environ, env, clear=True):
-            handler = _FakeHandler(client="172.18.125.90")
+            handler = _FakeHandler(client="172.18.124.228")
             self.assertFalse(auth_required_for_request(handler))
             self.assertTrue(authorize_request(handler))
 
@@ -177,7 +177,7 @@ class WebAuthTest(unittest.TestCase):
 
     def test_lan_ip_still_requires_login_for_write(self) -> None:
         env = {"WEB_AGENT_OTP_AUTH": "1"}
-        handler = _FakeHandler(client="172.18.125.90", path="/api/chat")
+        handler = _FakeHandler(client="172.18.124.228", path="/api/chat")
         with patch("web_auth.load_env_local", lambda: None), patch.dict(os.environ, env, clear=True):
             self.assertFalse(is_localhost_request(handler))
             self.assertFalse(authorize_request(handler, method="POST"))

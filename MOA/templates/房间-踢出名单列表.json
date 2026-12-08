@@ -1,0 +1,57 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": 20000,
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/room/external/room-behave-stage",
+  "method": "kickOutOfRoomUsers",
+  "header": "{\"userId\":\"100465989\",\"roomId\":\"38826842\",\"offset\":0,\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"userId\":\"100465989\",\"roomId\":\"38826842\",\"offset\":0,\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+      "type": "json",
+      "value": {
+        "userId": "100465989",
+        "roomId": "38826842",
+        "offset": 0,
+        "lang": "en",
+        "area": "MENA",
+        "appId": "2005",
+        "os": "android",
+        "osType": "android",
+        "channelKey": "primary",
+        "country": "B1"
+      }
+    }
+  ],
+  "_meta": {
+    "serviceAgentRef": "room-behave-stage.kickOutOfRoomUsers",
+    "tunnelAlign": "/yaahlan/room/behave/kickOutOfRoomUsers",
+    "tunnelRef": "100465989（13311111111）`_id=jlpYQKIBpk1mjMPPgEhz` roomId=38826842（2026-12-04 17:17:51）"
+  },
+  "_registry": {
+    "id": "room_kick_out_list",
+    "name": "房间-踢出名单列表",
+    "category": "房间-行为（room/external/room-behave-stage）",
+    "description": "查询房间 kick out 踢出禁入名单（kickOutOfRoomUsers，对齐 /yaahlan/room/behave/kickOutOfRoomUsers）。body 需 userId（房主/房管）、roomId、offset（分页，默认 0）；返回 data.list[]/total。与房间拉黑黑名单 getBlackUsers 不同。Tunnel 13311111111 实测 ec=200。",
+    "prompts": [
+      "房间 <roomId> 查询踢出 kick out 名单 userId=<userId>",
+      "13311111111 打开 kick out 黑名单列表",
+      "执行 房间-踢出名单列表"
+    ],
+    "cli": "--room-kick-out-list-user-id <userId> --room-kick-out-list-room-id <roomId> [--room-kick-out-list-offset <offset>]"
+  }
+}

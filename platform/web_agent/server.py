@@ -257,6 +257,13 @@ from catalog_registry_store import (  # noqa: E402
     update_registry_item_name as _update_registry_item_name,
     update_registry_item_prompts as _update_registry_item_prompts,
 )
+from playbook_guide_store import (  # noqa: E402
+    load_guide_markdown as _load_playbook_guide_markdown,
+    normalize_guide_asset_body as _normalize_playbook_guide_asset_body,
+    normalize_guide_save_body as _normalize_playbook_guide_save_body,
+    save_guide_asset as _save_playbook_guide_asset,
+    save_guide_markdown as _save_playbook_guide_markdown,
+)
 from message_board_store import (  # noqa: E402
     create_message as _create_message_board_entry,
     delete_message as _delete_message_board_entry,
@@ -603,6 +610,62 @@ def _handle_catalog_prompt_save(handler: SimpleHTTPRequestHandler, body: Any) ->
     if "name" in normalized:
         return _json_response(handler, {"ok": True, **name_result})
     return _json_response(handler, {"ok": True, "prompts": new_prompts})
+
+
+def _handle_playbook_guide_get(handler: SimpleHTTPRequestHandler, playbook_id: str) -> None:
+    pid = str(playbook_id or "").strip()
+    if not pid:
+        return _json_response(handler, {"error": "missing playbookId"}, 400)
+    try:
+        markdown = _load_playbook_guide_markdown(pid)
+    except ValueError as exc:
+        return _json_response(handler, {"error": str(exc)}, 400)
+    except OSError as exc:
+        logger.exception("读取 playbook guide 失败")
+        return _json_response(handler, {"error": str(exc)}, 500)
+    return _json_response(handler, {"ok": True, "playbookId": pid, "markdown": markdown})
+
+
+def _handle_playbook_guide_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _bookmarks_auth_ok(handler)
+    if not ok:
+        return _json_response(handler, {"error": err}, 401)
+    normalized = _normalize_playbook_guide_save_body(body)
+    if normalized is None:
+        return _json_response(handler, {"error": "invalid playbook guide payload"}, 400)
+    try:
+        _save_playbook_guide_markdown(normalized["playbook_id"], normalized["markdown"])
+    except ValueError as exc:
+        return _json_response(handler, {"error": str(exc)}, 400)
+    except OSError as exc:
+        logger.exception("保存 playbook guide 失败")
+        return _json_response(handler, {"error": f"保存失败：{exc}"}, 500)
+    return _json_response(
+        handler,
+        {"ok": True, "playbookId": normalized["playbook_id"]},
+    )
+
+
+def _handle_playbook_guide_asset_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _bookmarks_auth_ok(handler)
+    if not ok:
+        return _json_response(handler, {"error": err}, 401)
+    normalized = _normalize_playbook_guide_asset_body(body)
+    if normalized is None:
+        return _json_response(handler, {"error": "invalid asset payload"}, 400)
+    try:
+        saved = _save_playbook_guide_asset(
+            normalized["playbook_id"],
+            filename=str(normalized.get("filename") or ""),
+            data_base64=str(normalized.get("data_base64") or ""),
+            mime=str(normalized.get("mime") or ""),
+        )
+    except ValueError as exc:
+        return _json_response(handler, {"error": str(exc)}, 400)
+    except OSError as exc:
+        logger.exception("保存 playbook guide 图片失败")
+        return _json_response(handler, {"error": str(exc)}, 500)
+    return _json_response(handler, {"ok": True, **saved})
 
 
 def _handle_bookmarks_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
@@ -3263,6 +3326,11 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 logger.exception("yaha pangu current")
                 return _json_response(self, {"error": str(exc)}, 500)
 
+        if path == "/api/playbook-guide":
+            qs = parse_qs(parsed.query)
+            playbook_id = str((qs.get("playbookId") or qs.get("playbook_id") or [""])[0]).strip()
+            return _handle_playbook_guide_get(self, playbook_id)
+
         if path == "/api/catalog":
             try:
                 qs = parse_qs(parsed.query)
@@ -4398,6 +4466,20 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
             return _handle_catalog_nav_save(self, body)
+
+        if path == "/api/playbook-guide":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_playbook_guide_save(self, body)
+
+        if path == "/api/playbook-guide/asset":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_playbook_guide_asset_save(self, body)
 
         if path == "/api/moa/call-log/direct-caps-favorites":
             try:

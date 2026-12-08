@@ -945,6 +945,16 @@ def filter_staff_users(
     return filtered
 
 
+def _collaborator_hidden_staff_ids() -> frozenset[str]:
+    """管理员列表隐藏 + 离职清理写入的 staffId（共同对话/分享钉钉共用）。"""
+    try:
+        from web_admin_manage import load_admin_list_hidden_staff_ids
+
+        return load_admin_list_hidden_staff_ids()
+    except Exception:  # noqa: BLE001
+        return frozenset()
+
+
 def list_selectable_staff_users(
     sessions: list[SessionMeta],
     *,
@@ -957,11 +967,14 @@ def list_selectable_staff_users(
     known = collect_all_staff_labels(sessions, try_api_for_ascii=try_api_for_ascii)
     exclude = (exclude_staff_id or "").strip()
     hidden_admin = localhost_admin_staff_id() if exclude_localhost_admin else ""
+    hidden_staff = _collaborator_hidden_staff_ids()
     users: list[dict[str, str]] = []
     seen: set[str] = set()
     for uid, label in known.items():
         staff_id = (uid or "").strip()
         if not staff_id or staff_id in seen or staff_id == exclude:
+            continue
+        if staff_id in hidden_staff:
             continue
         if hidden_admin and staff_id == hidden_admin:
             continue

@@ -314,6 +314,24 @@ class DingtalkUserLookupTest(unittest.TestCase):
         self.assertNotIn("测试员", names)
         self.assertNotIn("未知用户", names)
 
+    def test_list_selectable_staff_users_excludes_admin_list_hidden(self) -> None:
+        sessions: list[SessionMeta] = []
+        with patch.object(
+            lookup,
+            "collect_all_staff_labels",
+            return_value={
+                "owner_a": "张三",
+                "hidden_b": "李四",
+            },
+        ), patch.object(
+            lookup,
+            "_collaborator_hidden_staff_ids",
+            return_value=frozenset({"hidden_b"}),
+        ):
+            users = lookup.list_selectable_staff_users(sessions)
+        staff_ids = {user["staffId"] for user in users}
+        self.assertEqual(staff_ids, {"owner_a"})
+
     def test_list_selectable_staff_users_excludes_localhost_admin_for_forward(self) -> None:
         sessions: list[SessionMeta] = []
         with patch.object(

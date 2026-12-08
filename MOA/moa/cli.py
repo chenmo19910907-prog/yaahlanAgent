@@ -542,6 +542,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.add_argument("--user-app-language-user-id", help="查看用户 app 语言 userId（getUserVersionInfo）")
     parser.add_argument("--user-app-language-lang", default="en", help="getUserVersionInfo lang（默认 en）")
+    parser.add_argument("--user-prop-wear-user-id", help="佩戴/卸下装扮 userId（updatePropWearState）")
+    parser.add_argument("--user-prop-wear-prop-id", help="装扮实例 propId（用户背包/装扮中心条目 id）")
+    parser.add_argument(
+        "--user-prop-wear-state",
+        type=int,
+        choices=[0, 1],
+        help="佩戴状态：1=佩戴（默认）0=卸下",
+    )
     parser.add_argument("--user-prop-query-user-id", help="查询用户拥有装扮 userId（queryOwnPropList）")
     parser.add_argument("--user-prop-type-code", help="装扮 propTypeCode，如 10144=资料页背景")
     parser.add_argument("--user-prop-lang", default="en", help="queryOwnPropList lang（默认 en）")
@@ -585,6 +593,22 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--guild-force-trade-id",
         help="强制修改公会等级：公会 tradeUnionId（testUpdateTradeLevel）",
+    )
+    parser.add_argument(
+        "--bd-bigr-settle-user-id",
+        help="BD挖猎：挖猎大R用户 ID（updateBigrSettleDate）",
+    )
+    parser.add_argument(
+        "--bd-bigr-settle-date",
+        help="BD挖猎：大R结算日期 yyyyMMdd（updateBigrSettleDate；测试通常填当日）",
+    )
+    parser.add_argument(
+        "--bd-guild-settle-period-start",
+        help="BD挖猎：公会返利起算日 yyyyMMdd（triggerTradeSettleByPeriodStart）",
+    )
+    parser.add_argument(
+        "--bd-guild-settle-trade-union-id",
+        help="BD挖猎：公会 tradeUnionId（triggerTradeSettleByPeriodStart）",
     )
     parser.add_argument(
         "--guild-super-trade-invite-record-date",
@@ -782,6 +806,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--room-leave-seat-os", default="android", help="房间下麦：os/osType（默认 android）")
     parser.add_argument("--room-leave-seat-country", default="B1", help="房间下麦：country（默认 B1）")
 
+    parser.add_argument("--red-packet-send-user-id", help="房间发红包：userId（sendRedPacket）")
+    parser.add_argument("--red-packet-send-room-id", help="房间发红包：roomId")
+    parser.add_argument("--red-packet-send-diamond-amount", type=int, help="房间发红包：diamondAmount（总钻石）")
+    parser.add_argument("--red-packet-send-count", type=int, help="房间发红包：count（份数）")
+    parser.add_argument("--red-packet-send-target-type", type=int, default=1, help="房间发红包：targetType（默认 1 房间内用户）")
+    parser.add_argument("--red-packet-send-condition-type", type=int, default=1, help="房间发红包：conditionType（默认 1 无门槛）")
+    parser.add_argument("--red-packet-send-delay-second", type=int, default=0, help="房间发红包：delaySecond（默认 0 立即）")
+    parser.add_argument("--red-packet-send-member-level", type=int, default=0, help="房间发红包：memberLevel（默认 0）")
+    parser.add_argument("--red-packet-send-area", default="MENA", help="房间发红包：area（默认 MENA）")
+    parser.add_argument("--red-packet-send-lang", default="en", help="房间发红包：lang（默认 en）")
+    parser.add_argument("--red-packet-send-os", default="ios", help="房间发红包：os/osType（默认 ios）")
+
+    parser.add_argument("--red-packet-claim-user-id", help="房间抢红包：userId（claimRedPacket）")
+    parser.add_argument("--red-packet-claim-room-id", help="房间抢红包：roomId")
+    parser.add_argument("--red-packet-claim-packet-id", help="房间抢红包：packetId（getRoomLittleRedPacketList）")
+    parser.add_argument("--red-packet-claim-area", default="MENA", help="房间抢红包：area（默认 MENA）")
+    parser.add_argument("--red-packet-claim-lang", default="en", help="房间抢红包：lang（默认 en）")
+    parser.add_argument("--red-packet-claim-os", default="ios", help="房间抢红包：os/osType（默认 ios）")
+
     parser.add_argument("--room-create-user-id", help="房间创建：userId（getUserCreateRoom）")
     parser.add_argument("--room-create-area", default="MENA", help="房间创建：area（默认 MENA）")
     parser.add_argument("--room-create-lang", default="en", help="房间创建：lang（默认 en）")
@@ -819,6 +862,56 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--room-kick-lang", default="en", help="房间踢人：lang（默认 en）")
     parser.add_argument("--room-kick-os", default="android", help="房间踢人：os/osType（默认 android）")
     parser.add_argument("--room-kick-country", default="B1", help="房间踢人：country（默认 B1）")
+
+    parser.add_argument(
+        "--room-kick-out-list-user-id",
+        help="房间踢出名单列表：操作者 userId（kickOutOfRoomUsers，须房主/房管）",
+    )
+    parser.add_argument("--room-kick-out-list-room-id", help="房间踢出名单列表：roomId")
+    parser.add_argument(
+        "--room-kick-out-list-offset",
+        type=int,
+        default=0,
+        help="房间踢出名单列表：分页 offset（默认 0）",
+    )
+    parser.add_argument("--room-kick-out-list-area", default="MENA", help="房间踢出名单列表：area（默认 MENA）")
+    parser.add_argument("--room-kick-out-list-lang", default="en", help="房间踢出名单列表：lang（默认 en）")
+    parser.add_argument("--room-kick-out-list-os", default="android", help="房间踢出名单列表：os/osType（默认 android）")
+    parser.add_argument("--room-kick-out-list-country", default="B1", help="房间踢出名单列表：country（默认 B1）")
+
+    parser.add_argument(
+        "--room-kick-out-remove-user-id",
+        help="房间移除踢出名单：操作者 userId（removeKickOutOfRoomUser，须房主）",
+    )
+    parser.add_argument("--room-kick-out-remove-room-id", help="房间移除踢出名单：roomId")
+    parser.add_argument(
+        "--room-kick-out-remove-remote-user-id",
+        help="房间移除踢出名单：被移除用户 remoteUserId",
+    )
+    parser.add_argument("--room-kick-out-remove-area", default="MENA", help="房间移除踢出名单：area（默认 MENA）")
+    parser.add_argument("--room-kick-out-remove-lang", default="en", help="房间移除踢出名单：lang（默认 en）")
+    parser.add_argument(
+        "--room-kick-out-remove-os",
+        default="android",
+        help="房间移除踢出名单：os/osType（默认 android）",
+    )
+    parser.add_argument("--room-kick-out-remove-country", default="B1", help="房间移除踢出名单：country（默认 B1）")
+
+    parser.add_argument(
+        "--room-blacklist-remove-user-id",
+        help="房间移除黑名单：操作者 userId（removeUserFromBlacklist，须房主；非踢出 kick out 名单）",
+    )
+    parser.add_argument("--room-blacklist-remove-room-id", help="房间移除黑名单：roomId")
+    parser.add_argument(
+        "--room-blacklist-remove-remote-user-id",
+        help="房间移除黑名单：被移除用户 remoteUserId",
+    )
+    parser.add_argument("--room-blacklist-remove-area", default="MENA", help="房间移除黑名单：area（默认 MENA）")
+    parser.add_argument("--room-blacklist-remove-lang", default="en", help="房间移除黑名单：lang（默认 en）")
+    parser.add_argument(
+        "--room-blacklist-remove-os", default="android", help="房间移除黑名单：os/osType（默认 android）"
+    )
+    parser.add_argument("--room-blacklist-remove-country", default="B1", help="房间移除黑名单：country（默认 B1）")
 
     parser.add_argument("--room-clear-user-id", help="房间清屏：操作者 userId（clearRoomMsg，须房主/管理员/超管）")
     parser.add_argument("--room-clear-room-id", help="房间清屏：roomId")

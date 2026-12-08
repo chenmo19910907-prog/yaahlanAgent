@@ -312,9 +312,20 @@
         <div class="call-log-head-top">
           <h3 id="moa-call-log-title">操作记录</h3>
           <div class="call-log-head-filters" id="call-log-filters">
-            <select class="call-log-operator-select" id="call-log-operator-select" aria-label="按操作人筛选">
-              <option value="">全部人员</option>
-            </select>
+            <div class="call-log-operator-picker" id="call-log-operator-picker">
+              <button type="button" class="call-log-operator-trigger" id="call-log-operator-trigger"
+                aria-expanded="false" aria-haspopup="listbox" aria-label="按操作人筛选">
+                <span class="call-log-operator-label" id="call-log-operator-label">全部人员</span>
+                <svg class="call-log-operator-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <div class="call-log-operator-menu" id="call-log-operator-menu" role="listbox" hidden>
+                <input type="search" class="call-log-operator-search" id="call-log-operator-search"
+                  placeholder="搜索姓名…" aria-label="搜索操作人" autocomplete="off" />
+                <div class="call-log-operator-list" id="call-log-operator-list"></div>
+              </div>
+            </div>
             <div class="usage-date-range call-log-date-range" aria-label="日期区间">
               <button type="button" class="usage-date-trigger is-empty" id="call-log-start-date" aria-label="开始日期" aria-haspopup="dialog" aria-expanded="false">选择日期</button>
               <span class="usage-date-range-sep">—</span>

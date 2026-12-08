@@ -166,23 +166,24 @@ def _load_playbooks(sources: dict[str, Any]) -> list[dict[str, Any]]:
                     for op in raw_ops:
                         if isinstance(op, str) and op.strip():
                             operations.append(op.strip())
-                steps_out.append(
-                    {
-                        "order": int(step.get("order") or 0),
-                        "name": str(step.get("name") or "").strip(),
-                        "workflowId": workflow_id,
-                        "workflowName": str(item.get("name") or workflow_id).strip(),
-                        "sheet": str(step.get("sheet") or "").strip(),
-                        "note": str(step.get("note") or "").strip(),
-                        "command": str(step.get("command") or "").strip(),
-                        "operations": operations,
-                        "prompts": [
-                            p.strip()
-                            for p in (item.get("prompts") or [])
-                            if isinstance(p, str) and p.strip()
-                        ],
-                    }
-                )
+                step_entry: dict[str, Any] = {
+                    "order": int(step.get("order") or 0),
+                    "name": str(step.get("name") or "").strip(),
+                    "workflowId": workflow_id,
+                    "workflowName": str(item.get("name") or workflow_id).strip(),
+                    "sheet": str(step.get("sheet") or "").strip(),
+                    "note": str(step.get("note") or "").strip(),
+                    "command": str(step.get("command") or "").strip(),
+                    "operations": operations,
+                    "prompts": [
+                        p.strip()
+                        for p in (item.get("prompts") or [])
+                        if isinstance(p, str) and p.strip()
+                    ],
+                }
+                if step.get("editableGuide") is True:
+                    step_entry["editableGuide"] = True
+                steps_out.append(step_entry)
         defaults: dict[str, str] = {}
         raw_defaults = playbook.get("defaults")
         if isinstance(raw_defaults, dict):
@@ -209,20 +210,22 @@ def _load_playbooks(sources: dict[str, Any]) -> list[dict[str, Any]]:
             for note in raw_notes:
                 if isinstance(note, str) and note.strip():
                     notes.append(note.strip())
-        playbooks.append(
-            {
-                "id": str(playbook.get("id") or title).strip(),
-                "title": title,
-                "category": str(playbook.get("category") or "工作流").strip(),
-                "summary": str(playbook.get("summary") or "").strip(),
-                "summaryReadable": str(playbook.get("summaryReadable") or "").strip(),
-                "defaults": defaults,
-                "sheets": sheets,
-                "steps": steps_out,
-                "prompts": prompts,
-                "notes": notes,
-            }
-        )
+        pb_entry: dict[str, Any] = {
+            "id": str(playbook.get("id") or title).strip(),
+            "title": title,
+            "category": str(playbook.get("category") or "工作流").strip(),
+            "summary": str(playbook.get("summary") or "").strip(),
+            "summaryReadable": str(playbook.get("summaryReadable") or "").strip(),
+            "defaults": defaults,
+            "sheets": sheets,
+            "steps": steps_out,
+            "prompts": prompts,
+            "notes": notes,
+        }
+        raw_user_guide = playbook.get("userGuide")
+        if isinstance(raw_user_guide, dict) and raw_user_guide:
+            pb_entry["userGuide"] = raw_user_guide
+        playbooks.append(pb_entry)
     return playbooks
 
 

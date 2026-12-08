@@ -1274,7 +1274,7 @@ def replay_spec_for_capability(module_id: str, capability_id: str) -> dict[str, 
         operation=cap.name,
         source=_cap_registry_source(mid),
         environment=env,
-        replay_hint="registry 直达（尚无操作记录样例，请手填参数）" if rows else "",
+        replay_hint="",
     )
 
 

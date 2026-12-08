@@ -6,6 +6,22 @@
       "kind": "all"
     },
     {
+      "kind": "module",
+      "moduleId": "vip",
+      "children": [
+        {
+          "kind": "cap",
+          "moduleId": "vip",
+          "catIndex": 0
+        },
+        {
+          "kind": "cap",
+          "moduleId": "vip",
+          "catIndex": 1
+        }
+      ]
+    },
+    {
       "kind": "folder",
       "id": "nav-yaha-module",
       "label": "Yaha",
@@ -178,17 +194,30 @@
           "label": "BD系统结算",
           "children": [
             {
-              "kind": "folder",
-              "id": "nav-mx6zzxui834x",
-              "label": "如何给挖猎大R用户的BD下发钻石和美金奖励",
-              "children": [
-                {
-                  "kind": "playbookItem",
-                  "playbookId": "bd_big_r_bd_reward_dispatch",
-                  "expandStepsInParent": true
-                }
-              ],
-              "subfolder": true
+              "kind": "playbookItem",
+              "playbookId": "bd_big_r_bd_reward_dispatch",
+              "navLabel": "如何给挖猎大R用户的BD下发钻石和美金奖励"
+            },
+            {
+              "kind": "playbookItem",
+              "playbookId": "bd_guild_bd_usd_reward_dispatch",
+              "navLabel": "如何给挖猎公会的BD下发美金奖励"
+            },
+            {
+              "kind": "cap",
+              "moduleId": "bd挖猎",
+              "catIndex": 0,
+              "label": "BD挖猎-设置大R结算日期",
+              "sourceId": "moa",
+              "registryId": "bd_center_update_bigr_settle_date"
+            },
+            {
+              "kind": "cap",
+              "moduleId": "bd挖猎",
+              "catIndex": 0,
+              "label": "BD挖猎-触发公会周期薪资结算",
+              "sourceId": "moa",
+              "registryId": "bd_center_trigger_trade_settle_by_period_start"
             }
           ],
           "subfolder": true
@@ -287,22 +316,6 @@
           "kind": "cap",
           "moduleId": "实名认证",
           "catIndex": 0
-        }
-      ]
-    },
-    {
-      "kind": "module",
-      "moduleId": "vip",
-      "children": [
-        {
-          "kind": "cap",
-          "moduleId": "vip",
-          "catIndex": 0
-        },
-        {
-          "kind": "cap",
-          "moduleId": "vip",
-          "catIndex": 1
         }
       ]
     },

@@ -4,7 +4,7 @@ spanspan面向海外 spanYaahlanspan 业务的 span自然语言驱动测试与�
 
 spanspanspanspan
 
-spanspan访问入口span：http://172.18.124.255:18766
+spanspan访问入口span：http://172.18.124.228:18766
 
 spanspan规模（2026-11-30）span：工具台 span432span 条能力 · span35span 个功能模块 · 工作流 span80+span 登记 · 专项 Skill span25span 项。
 

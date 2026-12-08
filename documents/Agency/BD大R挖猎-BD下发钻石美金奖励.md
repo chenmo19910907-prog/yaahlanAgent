@@ -1,58 +1,31 @@
 # 如何给挖猎大 R 用户的 BD 下发钻石和美金奖励
-
-> **维护方式**：你在对话里逐条口述步骤并贴截图，Agent 会同步更新本文与 Web Agent 左侧 **用户 → BD 系统结算 → 如何给挖猎大R用户的BD下发钻石和美金奖励** 下的 Playbook。  
-> **业务规则对照**：[`BD系统.md`](./BD系统.md) 第三节「大R 挖猎」、第五节「奖励与到账规则」。  
-> **环境**：默认 **Stage 测试**（开发者后台 + MOA）；线上仅只读查询须写明「线上环境」。
+> **环境**：Stage 测试（开发者后台 + MOA）。规则对照 [`BD系统.md`](./BD系统.md) 第三节「大R 挖猎」、第五节「奖励与到账规则」。  
+> **截图**：`platform/web_agent/keynote/bd_big_r_bd_reward/assets/`（文中引用 `/keynote/bd_big_r_bd_reward/assets/…`）。
 
 ---
 
-## 适用范围
 
-| 项 | 说明 |
-|----|------|
-| 对象 | 挖猎 **大 R** 用户对应的一条挖猎记录及其 **BD** |
-| 奖励类型 | **钻石** + **美金**（BD 返利） |
-| 典型路径 | 后台大R挖猎列表 → 满 30 日待审批 → 同意打款 → 工单审批 → 到账 |
+## 使用说明
 
----
+第一步：去Yaahlan管理后台-用户运营-挖猎管理-大R列表，点击新增按钮，直接绑定
 
-## 流程总览
 
-（以下小节随你口述逐步补全；每步可含截图。）
+![image.png](/keynote/bd_big_r_bd_reward/assets/image.png)
 
-### 步骤 1 — （待补充）
+第二步：将被绑定大R用户vip等级升到2及级以上
 
-_等待你描述本步操作与验收点。_
+第三步：将大R用户从周期内变为周期外，结算日期填当日 yyyyMMdd
 
-### 步骤 2 — （待补充）
+![image.png](/keynote/bd_big_r_bd_reward/assets/image_084f66.png)
 
-### 步骤 3 — （待补充）
+第四步：运行调度中心【BD大R结算】任务，将用户后台【累充周期中】状态变为【待审批】
+https://cube.wemomo.com/#/application?corp=alpha&env=stage&appkey=momo.bpm.biz.gameplatform.overseas-yaahlan-cms-moa
 
----
+![image.png](/keynote/bd_big_r_bd_reward/assets/image_e6613f.png)
 
-## 截图索引
+第五步：后台对应大R列表的操作列，点击同意打款
 
-截图统一放在仓库 `platform/web_agent/keynote/bd_big_r_bd_reward/assets/`，文中引用示例：
+第六步：调度中心运行【BD每日出单】（因为每日的审批工单是定时批量出的）
+![image.png](/keynote/bd_big_r_bd_reward/assets/image_5a35a8.png)
 
-```markdown
-![步骤1示意](/keynote/bd_big_r_bd_reward/assets/step-01.png)
-```
-
-| 文件名 | 对应步骤 | 说明 |
-|--------|----------|------|
-| _（暂无）_ | — | 请在本对话上传截图，或注明文件名 |
-
----
-
-## 验收清单（草稿）
-
-- [ ] 后台列表状态与 BD 返利金额展示正确
-- [ ] 工单流程通过后 BD 收到钻石/美金
-- [ ] BD App「大R Tab」奖励状态为「已下发」，可跳转明细
-- [ ] 非主播 BD：美金进钱包；主播 BD：美金进薪资（见 BD 系统 5.3）
-
----
-
-## 相关工具能力（后续可挂到同文件夹）
-
-登记在工具台后，可从左侧文件夹一键填入对话执行（随流程录制逐步添加）。
+第7步：通过钻石工单和美金工单后，去BD账号查看是否到账（钻石进个人钱包，美金进个人钱包或公会钱包，以BD是否为主播身份判断）

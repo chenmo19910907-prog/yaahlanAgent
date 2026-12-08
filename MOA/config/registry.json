@@ -977,6 +977,17 @@
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-查询用户拥有道具.json \\\n  --user-prop-query-user-id <userId> \\\n  --user-prop-type-code <propTypeCode>\n"
     },
     {
+      "id": "user_prop_wear",
+      "name": "装扮-佩戴道具",
+      "category": "用户装扮（mdp-prop/user-prop-api-service-test）",
+      "description": "佩戴或卸下用户已拥有装扮（updatePropWearState；HTTP 等价 propStore/updatePropWearState）。wearState：1 佩戴、0 卸下；propId 为背包/装扮中心条目 id（非 propTypeCode）。抓包 100079102 VIP4-NEW propId=30002492 Tunnel aEMGO6IBR2LVRzbvYeTs。",
+      "prompts": [
+        "用户 <userId> 佩戴装扮 propId=<propId>",
+        "用户 <userId> 卸下装扮 propId=<propId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-佩戴道具.json \\\n  --user-prop-wear-user-id <userId> \\\n  --user-prop-wear-prop-id <propId> \\\n  [--user-prop-wear-state <0|1>]\n"
+    },
+    {
       "id": "custom_avatar_frame_upload",
       "name": "装扮-上传定制头像框",
       "category": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
@@ -1391,7 +1402,7 @@
         "房间 <roomId> 发红包 userId <userId> <diamondAmount>钻 <count>个",
         "sendRedPacket <roomId> <userId>"
       ],
-      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-发红包.json\n"
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-发红包.json \\\n  --red-packet-send-user-id <userId> \\\n  --red-packet-send-room-id <roomId> \\\n  --red-packet-send-diamond-amount <diamondAmount> \\\n  --red-packet-send-count <count>\n"
     },
     {
       "id": "room_red_packet_claim",
@@ -1401,7 +1412,7 @@
       "prompts": [
         "房间 <roomId> 抢红包 userId <userId> packetId <packetId>"
       ],
-      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-抢红包.json\n"
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-抢红包.json \\\n  --red-packet-claim-user-id <userId> \\\n  --red-packet-claim-room-id <roomId> \\\n  --red-packet-claim-packet-id <packetId>\n"
     },
     {
       "id": "feed_publish",
@@ -2113,6 +2124,61 @@
         "复现抓包 comboId comboIndex 连送"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/礼物-房内连击送礼.json\n"
+    },
+    {
+      "id": "bd_center_update_bigr_settle_date",
+      "name": "BD挖猎-设置大R结算日期",
+      "category": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+      "description": "将挖猎大R从「周期内」推到「周期外」：updateBigrSettleDate(bigrUserId, settleDate yyyyMMdd, 空)；结算日后须再跑调度【BD大R结算】。",
+      "prompts": [
+        "BD大R挖猎 设置结算日期 大R=<bigrUserId|100486506> 日期=<yyyyMMdd|20261203>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/BD挖猎-设置大R结算日期.json \\\n  --bd-bigr-settle-user-id <bigrUserId> \\\n  --bd-bigr-settle-date <yyyyMMdd>\n"
+    },
+    {
+      "id": "bd_center_trigger_trade_settle_by_period_start",
+      "name": "BD挖猎-触发公会周期薪资结算",
+      "category": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+      "description": "将公会历史周期薪资同步到公会挖猎列表：triggerTradeSettleByPeriodStart(返利起算日 yyyyMMdd int, tradeUnionId long)。返利起算日与后台绑定一致。",
+      "prompts": [
+        "BD公会挖猎 同步周期薪资 起算日=<yyyyMMdd|20261101> 公会=<tradeUnionId|3063032098>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/BD挖猎-触发公会周期薪资结算.json \\\n  --bd-guild-settle-period-start <yyyyMMdd> \\\n  --bd-guild-settle-trade-union-id <tradeUnionId>\n"
+    },
+    {
+      "id": "custom_avatar_frame_upload_2",
+      "name": "装扮-上传定制头像框",
+      "category": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
+      "description": "测试环境上传定制头像框。抓包 100465989 Tunnel AxTUK6IBpk1mjMPPY9wi；无 MOA httpproxy，先 Admin 清除 HEADER_FRAME 再 CMDB yaahlan-web POST。",
+      "prompts": [
+        "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+        "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-上传定制头像框.json\n"
+    },
+    {
+      "id": "room_blacklist_remove_user",
+      "name": "房间-移除黑名单",
+      "category": "房间-黑名单（room/external/room-blacklist-stage）",
+      "description": "房主/房管将用户从房间黑名单移除（removeUserFromBlacklist，对齐 /yaahlan/room/blacklist/removeUserFromBlacklist）。body 需 userId（操作者）、roomId、remoteUserId。踢人后需移除黑名单以便再次进房。Tunnel getBlackUsers + MOA 100465989 实测 ec=200。",
+      "prompts": [
+        "房间 <roomId> 房主 <userId> 从黑名单移除用户 <remoteUserId>",
+        "踢人后移除房间黑名单 roomId=<roomId> remoteUserId=<remoteUserId>",
+        "执行 房间-移除黑名单"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-移除黑名单.json \\\n  --room-blacklist-remove-user-id \\\n  <userId> \\\n  --room-blacklist-remove-room-id \\\n  <roomId> \\\n  --room-blacklist-remove-remote-user-id \\\n  <remoteUserId>\n"
+    },
+    {
+      "id": "room_kick_out_list",
+      "name": "房间-踢出名单列表",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "查询房间 kick out 踢出禁入名单（kickOutOfRoomUsers，对齐 /yaahlan/room/behave/kickOutOfRoomUsers）。body 需 userId（房主/房管）、roomId、offset（分页，默认 0）；返回 data.list[]/total。与房间拉黑黑名单 getBlackUsers 不同。Tunnel 13311111111 实测 ec=200。",
+      "prompts": [
+        "房间 <roomId> 查询踢出 kick out 名单 userId=<userId>",
+        "13311111111 打开 kick out 黑名单列表",
+        "执行 房间-踢出名单列表"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-踢出名单列表.json \\\n  --room-kick-out-list-user-id \\\n  <userId> \\\n  --room-kick-out-list-room-id \\\n  <roomId> \\\n  [--room-kick-out-list-offset \\\n  <offset>]\n"
     }
   ]
 }

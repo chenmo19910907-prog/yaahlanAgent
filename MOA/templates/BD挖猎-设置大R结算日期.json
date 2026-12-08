@@ -1,0 +1,47 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/yaahlan-cms/bd-center-moa-stage",
+  "method": "updateBigrSettleDate",
+  "header": "",
+  "params": [
+    {
+      "title": "大R用户ID",
+      "name": "1",
+      "txt": "100486506",
+      "json": "",
+      "type": "long",
+      "value": "100486506"
+    },
+    {
+      "title": "结算日期",
+      "name": "2",
+      "txt": "20261203",
+      "json": "",
+      "type": "long",
+      "value": "20261203"
+    }
+  ],
+  "settings": {
+    "time": "60000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "bd_center_update_bigr_settle_date",
+    "name": "BD挖猎-设置大R结算日期",
+    "category": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+    "description": "将挖猎大R从「周期内」推到「周期外」：updateBigrSettleDate(bigrUserId long, settleDate yyyyMMdd long)；结算日后须再跑调度【BD大R结算】。",
+    "prompts": [
+      "BD大R挖猎 设置结算日期 大R=<bigrUserId|100486506> 日期=<yyyyMMdd|20261203>"
+    ],
+    "cli": "--bd-bigr-settle-user-id <bigrUserId> --bd-bigr-settle-date <yyyyMMdd>"
+  }
+}

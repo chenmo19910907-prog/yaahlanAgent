@@ -3139,7 +3139,7 @@
       const thinkPhase = answerForLayout ? '' : payload.phase;
       if (tryPatchStreamingThinkingOnly(bodyEl, payload, thinkPhase)) {
         if (messagesPinnedToBottom) scheduleScrollMessagesToBottom();
-        else scheduleAutoLoadOlderIfNeeded(getMessagesEl());
+        else if (!isCurrentSessionStreaming()) scheduleAutoLoadOlderIfNeeded(getMessagesEl());
         return;
       }
       bodyEl.innerHTML = buildStreamingMsgBodyHtml(payload, thinkPhase, answerForLayout);
@@ -3150,7 +3150,7 @@
       scrollStreamThinkingIfPinned(bodyEl.querySelector('.stream-thinking'));
       if (messagesPinnedToBottom) {
         scheduleScrollMessagesToBottom();
-      } else {
+      } else if (!isCurrentSessionStreaming()) {
         scheduleAutoLoadOlderIfNeeded(getMessagesEl());
       }
     }
@@ -3873,14 +3873,22 @@
         scrollMessagesRaf = 0;
         scrollMessagesToBottom(options);
       };
-      if (isCurrentSessionStreaming() && !options.force) {
-        scrollMessagesRaf = requestAnimationFrame(run);
+      const streamPinned = isCurrentSessionStreaming()
+        && messagesPinnedToBottom
+        && !options.force;
+      const scrollOpts = streamPinned ? { ...options, force: true } : options;
+      if (streamPinned) {
+        scrollMessagesToBottom(scrollOpts);
+        scrollMessagesRaf = requestAnimationFrame(() => {
+          scrollMessagesToBottom(scrollOpts);
+          requestAnimationFrame(() => scrollMessagesToBottom(scrollOpts));
+        });
         return;
       }
-      scrollMessagesToBottom(options);
+      scrollMessagesToBottom(scrollOpts);
       scrollMessagesRaf = requestAnimationFrame(() => {
-        scrollMessagesToBottom(options);
-        requestAnimationFrame(() => scrollMessagesToBottom(options));
+        scrollMessagesToBottom(scrollOpts);
+        requestAnimationFrame(() => scrollMessagesToBottom(scrollOpts));
       });
     }
 
@@ -3937,13 +3945,12 @@
         const observer = new ResizeObserver(() => {
           if (!messagesPinnedToBottom) return;
           const el = getMessagesEl();
-          if (!el || !isMessagesNearBottom(el)) {
-            messagesPinnedToBottom = false;
-            updateScrollToBottomBtn();
-            return;
-          }
+          if (!el) return;
           cancelAnimationFrame(resizeRaf);
-          resizeRaf = requestAnimationFrame(() => scrollMessagesToBottom());
+          resizeRaf = requestAnimationFrame(() => {
+            scrollMessagesToBottom({ force: true });
+            requestAnimationFrame(() => scrollMessagesToBottom({ force: true }));
+          });
         });
         observer.observe(container);
       }
@@ -4094,6 +4101,33 @@
     function sessionOwnerName(item) {
       const info = sessionOwnerInfo(item);
       return publicDisplayName(info.label || info.id || '');
+    }
+
+    function sessionCollaboratorsForMeta(item) {
+      if (!item) return [];
+      const fromList = (item.web_collaborators || [])
+        .map((c) => ({
+          staffId: String(c.staffId || '').trim(),
+          label: publicDisplayName(String(c.displayName || c.staffId || '').trim()),
+        }))
+        .filter((c) => c.staffId);
+      if (fromList.length) return fromList;
+      return (item.web_collaborator_ids || [])
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+        .map((staffId) => ({ staffId, label: publicDisplayName(staffId) }));
+    }
+
+    function buildSessionCollabAvatarsHtml(s) {
+      const collabs = sessionCollaboratorsForMeta(s);
+      if (!collabs.length) return '';
+      const idsKey = collabs.map((c) => c.staffId).join(',');
+      const inner = collabs.map((c) => buildNameAvatarHtml({
+        staffId: c.staffId,
+        label: c.label,
+        eager: true,
+      })).join('');
+      return `<span class="session-collab-avatars" data-collab-ids="${escapeHtml(idsKey)}" aria-label="共建者">${inner}</span>`;
     }
 
     function sessionHasCustomTitle(item) {
@@ -4483,8 +4517,9 @@
     }
 
     function sessionListPatchKey(sessions) {
-      if (!Array.isArray(sessions) || !sessions.length) return '';
-      return sessions.map((s) => [
+      const scopeSuffix = `scope:${sessionScopeFilter}`;
+      if (!Array.isArray(sessions) || !sessions.length) return scopeSuffix;
+      const body = sessions.map((s) => [
         s.id,
         s.title || '',
         s.message_count || 0,
@@ -4499,24 +4534,36 @@
         s.read_only ? 1 : 0,
         s.open_api_session ? 1 : 0,
       ].join('|')).join('\n');
+      return `${body}\n${scopeSuffix}`;
     }
 
     function sessionRelativeTimeLabel(s) {
       return formatSessionRelativeTime(s?.updated_at) || String(s?.relative_time || '').trim();
     }
 
+    function sessionListShowsMetaAvatars() {
+      return sessionScopeFilter !== 'mine';
+    }
+
     function buildSessionMetaHtml(s) {
       const ownerInfo = sessionOwnerInfo(s);
       const ownerName = sessionOwnerName(s);
-      const ownerLine = ownerName
-        ? `<span class="session-owner-line" data-staff-id="${escapeHtml(ownerInfo.id)}">${buildNameAvatarHtml({
-          staffId: ownerInfo.id,
-          label: ownerName,
-          role: 'user',
-          avatarUrl: ownerInfo.avatarUrl,
-          eager: true,
-        })}<span class="session-owner">${escapeHtml(ownerName)}</span></span><span class="session-meta-sep"> · </span>`
+      const showAvatars = sessionListShowsMetaAvatars();
+      const collabAvatars = showAvatars ? buildSessionCollabAvatarsHtml(s) : '';
+      const ownerInner = ownerName
+        ? (showAvatars
+          ? `${buildNameAvatarHtml({
+            staffId: ownerInfo.id,
+            label: ownerName,
+            role: 'user',
+            avatarUrl: ownerInfo.avatarUrl,
+            eager: true,
+          })}<span class="session-owner">${escapeHtml(ownerName)}</span>`
+          : `<span class="session-owner">${escapeHtml(ownerName)}</span>`)
         : '';
+      const ownerLine = ownerInner
+        ? `<span class="session-owner-line" data-staff-id="${escapeHtml(ownerInfo.id)}">${ownerInner}</span>${collabAvatars}<span class="session-meta-sep"> · </span>`
+        : (collabAvatars ? `${collabAvatars}<span class="session-meta-sep"> · </span>` : '');
       const rel = sessionRelativeTimeLabel(s);
       const relPart = rel
         ? `<span class="session-meta-relative">${escapeHtml(rel)}</span><span class="session-meta-sep"> · </span>`
@@ -4569,6 +4616,7 @@
       const ownerInfo = sessionOwnerInfo(s);
       const ownerName = sessionOwnerName(s);
       const ownerId = (ownerInfo.id || '').trim();
+      const showAvatars = sessionListShowsMetaAvatars();
       let ownerLineEl = metaEl.querySelector('.session-owner-line');
       if (!ownerName) {
         if (ownerLineEl) {
@@ -4577,8 +4625,10 @@
           if (sep?.classList?.contains('session-meta-sep')) sep.remove();
         }
       } else {
+        const hasOwnerAvatar = !!ownerLineEl?.querySelector('img.name-avatar, .name-avatar-fallback');
         const needRebuildOwner = !ownerLineEl
-          || (ownerLineEl.dataset.staffId || '').trim() !== ownerId;
+          || (ownerLineEl.dataset.staffId || '').trim() !== ownerId
+          || showAvatars !== hasOwnerAvatar;
         if (needRebuildOwner) {
           metaEl.innerHTML = buildSessionMetaHtml(s);
           hydrateAvatars(metaEl);
@@ -4588,7 +4638,20 @@
         if (ownerSpan && ownerSpan.textContent !== ownerName) {
           ownerSpan.textContent = ownerName;
         }
-        ensureSessionOwnerAvatar(ownerLineEl, ownerInfo, ownerName);
+        if (showAvatars) {
+          ensureSessionOwnerAvatar(ownerLineEl, ownerInfo, ownerName);
+        }
+      }
+
+      const wantCollabKey = showAvatars
+        ? sessionCollaboratorsForMeta(s).map((c) => c.staffId).join(',')
+        : '';
+      const collabEl = metaEl.querySelector('.session-collab-avatars');
+      const haveCollabKey = collabEl?.dataset?.collabIds || '';
+      if (wantCollabKey !== haveCollabKey) {
+        metaEl.innerHTML = buildSessionMetaHtml(s);
+        hydrateAvatars(metaEl);
+        return;
       }
 
       const rel = sessionRelativeTimeLabel(s);
@@ -11083,10 +11146,16 @@
       }
       const data = await res.json();
       if (data?.nav && catalogPanel) {
+        catalogPanel.navSuppressPlaybookIds = new Set(
+          (Array.isArray(data.nav.suppressPlaybookIds) ? data.nav.suppressPlaybookIds : [])
+            .map((id) => String(id || '').trim())
+            .filter(Boolean),
+        );
         catalogPanel.navTree = JSON.parse(JSON.stringify(data.nav.tree || []));
         catalogPanel.ensureFolderChildren(catalogPanel.navTree);
         catalogPanel.hydrateNavCaps(catalogPanel.navTree);
         catalogPanel.hydrateNavPlaybooks(catalogPanel.navTree);
+        catalogPanel.expandPlaybookStepsInFolders(catalogPanel.navTree);
         catalogPanel.sortNavTreeChildOrder(catalogPanel.navTree);
         catalogPanel.renderNav({ preserveScroll: true });
         catalogPanel.render();
@@ -11782,6 +11851,8 @@
     const CALL_LOG_PARAMS_DISPLAY_MAX = 160;
     let callLogCustomRange = null;
     let callLogOperatorStaffId = '';
+    let callLogOperators = [];
+    let callLogOperatorMenuQuery = '';
     let callLogTitleKeyword = '';
     let callLogTitleSearchTimer = null;
     let callLogReplayEntryId = '';
@@ -13135,8 +13206,12 @@
         clearTimeout(callLogTitleSearchTimer);
         callLogTitleSearchTimer = null;
       }
-      const select = document.getElementById('call-log-operator-select');
-      if (select) select.value = '';
+      callLogOperators = [];
+      callLogOperatorMenuQuery = '';
+      const opSearch = document.getElementById('call-log-operator-search');
+      if (opSearch) opSearch.value = '';
+      syncCallLogOperatorPickerLabel();
+      closeCallLogOperatorPicker();
       const titleSearch = document.getElementById('call-log-title-search');
       if (titleSearch) titleSearch.value = '';
       syncCallLogDateUI();
@@ -13237,29 +13312,110 @@
       return Boolean(callLogOperatorStaffId || startDate || endDate || callLogTitleKeyword);
     }
 
+    function callLogOperatorRowName(row) {
+      return publicDisplayName(String(row?.displayName || row?.staffId || '').trim());
+    }
+
+    function syncCallLogOperatorPickerLabel() {
+      const label = document.getElementById('call-log-operator-label');
+      if (!label) return;
+      const staffId = (callLogOperatorStaffId || '').trim();
+      if (!staffId) {
+        label.textContent = '全部人员';
+        return;
+      }
+      const row = callLogOperators.find((item) => String(item.staffId || '').trim() === staffId);
+      label.textContent = row ? callLogOperatorRowName(row) : staffId;
+    }
+
+    function closeCallLogOperatorPicker() {
+      const menu = document.getElementById('call-log-operator-menu');
+      const trigger = document.getElementById('call-log-operator-trigger');
+      if (menu && !menu.hidden) {
+        setDropdownAnimated(menu, false).then(() => {
+          if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        });
+        return;
+      }
+      if (menu) menu.hidden = true;
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function renderCallLogOperatorPickerMenu() {
+      const list = document.getElementById('call-log-operator-list');
+      if (!list) return;
+      const needle = (callLogOperatorMenuQuery || '').trim().toLowerCase();
+      const current = (callLogOperatorStaffId || '').trim();
+      const rows = callLogOperators.filter((row) => {
+        if (!needle) return true;
+        const name = callLogOperatorRowName(row).toLowerCase();
+        return name.includes(needle);
+      });
+      const parts = [];
+      const allActive = current ? '' : ' active';
+      if (!needle || '全部人员'.includes(needle)) {
+        parts.push(
+          `<button type="button" class="call-log-operator-item${allActive}" data-staff-id="" role="option" aria-selected="${current ? 'false' : 'true'}">全部人员</button>`,
+        );
+      }
+      for (const row of rows) {
+        const id = String(row.staffId || '').trim();
+        if (!id) continue;
+        const name = callLogOperatorRowName(row);
+        const active = id === current ? ' active' : '';
+        parts.push(
+          `<button type="button" class="call-log-operator-item${active}" data-staff-id="${escapeHtml(id)}" role="option" aria-selected="${id === current ? 'true' : 'false'}">${escapeHtml(name)}</button>`,
+        );
+      }
+      if (!parts.length) {
+        list.innerHTML = '<div class="call-log-operator-empty">无匹配人员</div>';
+        return;
+      }
+      list.innerHTML = parts.join('');
+    }
+
+    function toggleCallLogOperatorPicker() {
+      const menu = document.getElementById('call-log-operator-menu');
+      const trigger = document.getElementById('call-log-operator-trigger');
+      if (!menu || !trigger) return;
+      const willOpen = menu.hidden;
+      if (willOpen) {
+        callLogOperatorMenuQuery = '';
+        const search = document.getElementById('call-log-operator-search');
+        if (search) search.value = '';
+        renderCallLogOperatorPickerMenu();
+        setDropdownAnimated(menu, true);
+        trigger.setAttribute('aria-expanded', 'true');
+        requestAnimationFrame(() => document.getElementById('call-log-operator-search')?.focus());
+      } else {
+        closeCallLogOperatorPicker();
+      }
+    }
+
+    function applyCallLogOperatorSelection(staffId) {
+      callLogOperatorStaffId = String(staffId || '').trim();
+      syncCallLogOperatorPickerLabel();
+      renderCallLogOperatorPickerMenu();
+      closeCallLogOperatorPicker();
+      void loadMoaCallLogEntries();
+    }
+
     async function loadCallLogOperators() {
-      const select = document.getElementById('call-log-operator-select');
-      if (!select) return;
-      const prev = callLogOperatorStaffId || select.value || '';
+      const prev = (callLogOperatorStaffId || '').trim();
       try {
         const data = await api('/api/moa/call-log/operators');
-        const operators = Array.isArray(data.operators) ? data.operators : [];
-        select.innerHTML = '<option value="">全部人员</option>'
-          + operators.map((row) => {
-            const id = escapeHtml(String(row.staffId || '').trim());
-            const name = escapeHtml(publicDisplayName(String(row.displayName || row.staffId || '').trim()));
-            return `<option value="${id}">${name}</option>`;
-          }).join('');
-        if (prev && operators.some((row) => String(row.staffId || '').trim() === prev)) {
-          select.value = prev;
+        callLogOperators = Array.isArray(data.operators) ? data.operators : [];
+        if (prev && callLogOperators.some((row) => String(row.staffId || '').trim() === prev)) {
           callLogOperatorStaffId = prev;
         } else {
-          select.value = '';
           callLogOperatorStaffId = '';
         }
       } catch (_) {
-        select.innerHTML = '<option value="">全部人员</option>';
+        callLogOperators = [];
+        callLogOperatorStaffId = '';
       }
+      syncCallLogOperatorPickerLabel();
+      renderCallLogOperatorPickerMenu();
     }
 
     async function loadMoaCallLogEntries({ append = false } = {}) {
@@ -13662,6 +13818,7 @@
       if (!modal) return;
       if (!open) {
         if (usageDatePickerState.anchorEl?.closest('#call-log-filters')) closeUsageDatePicker();
+        closeCallLogOperatorPicker();
         if (modal.classList.contains('open')) {
           await animateOverlayClose(modal);
           modal.classList.remove('open');
@@ -13671,11 +13828,15 @@
       }
       resetCallLogFilters();
       const selfStaffId = String(currentAuthUser?.staffId || '').trim();
-      if (selfStaffId) callLogOperatorStaffId = selfStaffId;
       modal.classList.add('open');
       modal.setAttribute('aria-hidden', 'false');
       renderMoaCallLogBody();
       await loadCallLogOperators();
+      if (selfStaffId && callLogOperators.some((row) => String(row.staffId || '').trim() === selfStaffId)) {
+        callLogOperatorStaffId = selfStaffId;
+        syncCallLogOperatorPickerLabel();
+        renderCallLogOperatorPickerMenu();
+      }
       await loadMoaCallLogEntries();
     }
 
@@ -14617,10 +14778,23 @@
       if (event.target.id === 'admin-audit-modal') void setAdminAuditModalOpen(false);
     });
     function initCallLogFilters() {
-      document.getElementById('call-log-operator-select')?.addEventListener('change', (ev) => {
-        callLogOperatorStaffId = String(ev.target.value || '').trim();
-        void loadMoaCallLogEntries();
+      document.getElementById('call-log-operator-trigger')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        toggleCallLogOperatorPicker();
       });
+      document.getElementById('call-log-operator-picker')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+      });
+      document.getElementById('call-log-operator-search')?.addEventListener('input', (ev) => {
+        callLogOperatorMenuQuery = String(ev.target.value || '');
+        renderCallLogOperatorPickerMenu();
+      });
+      document.getElementById('call-log-operator-list')?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('.call-log-operator-item');
+        if (!btn) return;
+        applyCallLogOperatorSelection(btn.dataset.staffId || '');
+      });
+      document.addEventListener('click', () => closeCallLogOperatorPicker());
       document.getElementById('call-log-title-search')?.addEventListener('input', (ev) => {
         const next = String(ev.target.value || '').trim();
         if (callLogTitleSearchTimer) clearTimeout(callLogTitleSearchTimer);

@@ -392,7 +392,7 @@ def query_user_device(sender: str) -> Dict[str, Any]:
             "deviceId": result.get("deviceId") or "",
             "osType": result.get("osType") or "android",
             "lang": result.get("lang") or "en",
-            "ip": result.get("ip") or "172.18.124.230",
+            "ip": result.get("ip") or "172.18.124.228",
             "appVersion": result.get("appVersion") or "1000",
             "source": "getUserVersionInfo",
         }
@@ -405,7 +405,7 @@ def query_user_device(sender: str) -> Dict[str, Any]:
             "deviceId": fallback.get("deviceId") or "",
             "osType": fallback.get("osType") or "android",
             "lang": fallback.get("lang") or fallback.get("initLang") or "en",
-            "ip": fallback.get("ip") or "172.18.124.230",
+            "ip": fallback.get("ip") or "172.18.124.228",
             "appVersion": fallback.get("appVersion") or "1000",
             "source": "getUserInfoByFields",
         }

@@ -9,7 +9,7 @@ import sys
 
 from .client import get_configs_by_namespace
 from .env import load_local_env
-from .mutate import load_context, mse_publish_config, mse_save_config
+from .mutate import load_context, mse_publish_config, mse_save_config, pick_config_item
 from .patch import apply_set_args, parse_config_value
 from .publish import save_config_value
 from .namespaces import resolve_namespace
@@ -251,7 +251,11 @@ def _run_write_flow(args: argparse.Namespace) -> int:
         if not items:
             print(f"未找到 configKey={args.config_key}", file=sys.stderr)
             return 1
-        item = items[0]
+        try:
+            item = pick_config_item(items, str(args.config_key))
+        except RuntimeError as exc:
+            print(f"执行失败: {exc}", file=sys.stderr)
+            return 1
         config_id = item.get("id")
         if config_id is None:
             print("配置缺少 id，无法写入", file=sys.stderr)
@@ -409,7 +413,11 @@ def main() -> int:
         if not items:
             print(f"未找到 configKey={args.config_key}", file=sys.stderr)
             return 1
-        item = items[0]
+        try:
+            item = pick_config_item(items, str(args.config_key))
+        except RuntimeError as exc:
+            print(f"执行失败: {exc}", file=sys.stderr)
+            return 1
         if args.output == "value":
             print(str(item.get("configValue") or ""))
             return 0

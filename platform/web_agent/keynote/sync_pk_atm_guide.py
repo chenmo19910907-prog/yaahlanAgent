@@ -15,15 +15,25 @@ PORT = 18766
 URL_PATH = "/keynote/pk-atm-guide"
 
 
-def _lan_ip() -> str:
+def _lan_base_url() -> str:
+    keynote_dir = Path(__file__).resolve().parent
+    web_agent_dir = keynote_dir.parent
+    if str(web_agent_dir) not in sys.path:
+        sys.path.insert(0, str(web_agent_dir))
+    try:
+        from web_agent_urls import web_agent_public_base_url
+
+        return web_agent_public_base_url()
+    except Exception:
+        pass
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.connect(("8.8.8.8", 80))
         ip = sock.getsockname()[0]
         sock.close()
-        return ip
+        return f"http://{ip}:{PORT}"
     except OSError:
-        return "127.0.0.1"
+        return f"http://127.0.0.1:{PORT}"
 
 
 def main() -> int:
@@ -31,8 +41,8 @@ def main() -> int:
         print(f"源文件不存在: {SOURCE}", file=sys.stderr)
         return 1
     shutil.copy2(SOURCE, TARGET)
-    ip = _lan_ip()
-    url = f"http://{ip}:{PORT}{URL_PATH}"
+    base = _lan_base_url().rstrip("/")
+    url = f"{base}{URL_PATH}"
     local = f"http://127.0.0.1:{PORT}{URL_PATH}"
     addr_file = TARGET.parent / "pk_atm_guide_url.txt"
     addr_file.write_text(f"{url}\n{local}\n", encoding="utf-8")

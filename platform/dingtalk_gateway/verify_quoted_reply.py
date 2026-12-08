@@ -52,7 +52,7 @@ def test_compose_quoted_markdown_uses_staff_id_for_at() -> None:
 
 
 def test_format_at_user_prefix_with_avatar() -> None:
-    url = "http://172.18.125.90:18766/api/dingtalk/avatar-inline/u1?v=1"
+    url = "http://172.18.124.228:18766/api/dingtalk/avatar-inline/u1?v=1"
     out = format_at_user_prefix("陈墨", avatar_ref=url)
     assert f"![]({url})" in out
     assert " 陈墨" in out or out.endswith("陈墨\n\n")

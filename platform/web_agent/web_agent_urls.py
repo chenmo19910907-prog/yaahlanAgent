@@ -7,7 +7,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-_DEFAULT_PUBLIC_BASE = "http://172.18.124.255:18766"
+_DEFAULT_PUBLIC_BASE = "http://172.18.124.228:18766"
 _CONFIG_PATH = Path(__file__).resolve().parent / "config.json"
 
 

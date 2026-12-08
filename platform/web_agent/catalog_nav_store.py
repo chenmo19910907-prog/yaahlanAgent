@@ -393,6 +393,29 @@ def _prune_duplicate_empty_modules(nodes: list[Any]) -> list[dict[str, Any]]:
     return walk(nodes)
 
 
+def _merge_step_nav_labels(raw: dict[str, Any], children_raw: Any) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    existing = raw.get("stepNavLabels")
+    if isinstance(existing, dict):
+        for k, v in existing.items():
+            key = str(k or "").strip()
+            lab = str(v or "").strip()
+            if key and lab:
+                merged[key] = lab
+    if isinstance(children_raw, list):
+        for child in children_raw:
+            if not isinstance(child, dict):
+                continue
+            if str(child.get("kind") or "").strip() != "pbStep":
+                continue
+            order_raw = child.get("stepOrder")
+            order_key = str(order_raw if order_raw is not None else "").strip()
+            lab = str(child.get("label") or child.get("navLabel") or "").strip()
+            if order_key and lab:
+                merged[order_key] = lab
+    return merged
+
+
 def _tree_has_playbook(nodes: list[Any]) -> bool:
     for node in nodes:
         if not isinstance(node, dict):
@@ -506,6 +529,11 @@ def reconcile_nav_tree(
                 nav_label = str(raw.get("navLabel") or "").strip()
                 if nav_label:
                     entry["navLabel"] = nav_label
+                if raw.get("expandStepsInParent") is True:
+                    entry["expandStepsInParent"] = True
+                step_nav = _merge_step_nav_labels(raw, children_raw)
+                if step_nav:
+                    entry["stepNavLabels"] = step_nav
                 if children:
                     entry["children"] = children
                 out.append(entry)
@@ -639,6 +667,11 @@ def _normalize_nodes(raw_nodes: Any, depth: int = 0) -> list[dict[str, Any]] | N
             nav_label = str(raw.get("navLabel") or "").strip()
             if nav_label:
                 entry["navLabel"] = nav_label
+            if raw.get("expandStepsInParent") is True:
+                entry["expandStepsInParent"] = True
+            step_nav = _merge_step_nav_labels(raw, children_raw)
+            if step_nav:
+                entry["stepNavLabels"] = step_nav
             if children:
                 entry["children"] = children
             out.append(entry)

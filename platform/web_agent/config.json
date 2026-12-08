@@ -3,7 +3,7 @@
   "subtitle": "钉钉 Agent · MOA/Admin 查数 · Tunnel 抓包 · Stage 送礼 · 用例生成",
   "host": "0.0.0.0",
   "port": 18766,
-  "publicBaseUrl": "http://172.18.124.255:18766",
+  "publicBaseUrl": "http://172.18.124.228:18766",
   "publicExpose": {
     "provider": "cloudflare",
     "note": "执行 python3 platform/web_agent/expose_public.py；须先在 .env.local 配置 WEB_AGENT_AUTH_USER/PASSWORD"

@@ -638,15 +638,19 @@
     },
     {
       "id": "bd_big_r_bd_reward_dispatch",
-      "title": "大R挖猎-BD下发钻石与美金奖励",
+      "title": "如何给挖猎大R用户的BD下发钻石和美金奖励",
       "category": "BD系统结算",
-      "summary": "测试环境：从挖猎大R到 BD 钻石/美金返利下发的完整操作说明（图文 Playbook，与 documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md 同步）。",
-      "summaryReadable": "按你在对话里逐步提供的流程撰写：每步含操作说明、验收点与截图；左侧本 Playbook 与 Markdown 指南同步更新。",
+      "summary": "测试环境：挖猎大R满周期后，为对应 BD 下发钻石与美金返利；使用说明在步骤 1 自编辑并同步 documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md。",
+      "summaryReadable": "左侧点「使用说明」：在右侧输入框自写图文（可粘贴截图与插入链接），保存即落库。",
+      "userGuide": {
+        "editable": true,
+        "assetSubdir": "bd_big_r_bd_reward/assets"
+      },
       "steps": [
         {
           "order": 1,
-          "name": "（待补充）",
-          "note": "等待口述：本步从哪里进入、要点什么、看到什么状态",
+          "name": "使用说明",
+          "editableGuide": true,
           "operations": []
         }
       ],
@@ -657,6 +661,33 @@
         "图文指南：documents/Agency/BD大R挖猎-BD下发钻石美金奖励.md",
         "截图目录：platform/web_agent/keynote/bd_big_r_bd_reward/assets/",
         "规则索引：documents/Agency/BD系统.md §3.3、§5.1、§5.3"
+      ]
+    },
+    {
+      "id": "bd_guild_bd_usd_reward_dispatch",
+      "title": "如何给挖猎公会的BD下发美金奖励",
+      "category": "BD系统结算",
+      "summary": "测试环境：挖猎公会周期1/2结束后，为对应 BD 下发美金返利（周期1×10%、周期2×5%）；使用说明在步骤 1 自编辑并同步 documents/Agency/BD公会挖猎-BD下发美金奖励.md。",
+      "summaryReadable": "左侧点「使用说明」：在右侧输入框自写图文（可粘贴截图与插入链接），保存即落库。",
+      "userGuide": {
+        "editable": true,
+        "assetSubdir": "bd_guild_bd_usd_reward/assets"
+      },
+      "steps": [
+        {
+          "order": 1,
+          "name": "使用说明",
+          "editableGuide": true,
+          "operations": []
+        }
+      ],
+      "prompts": [
+        "BD公会挖猎 BD下发美金奖励 测试流程"
+      ],
+      "notes": [
+        "图文指南：documents/Agency/BD公会挖猎-BD下发美金奖励.md",
+        "截图目录：platform/web_agent/keynote/bd_guild_bd_usd_reward/assets/",
+        "规则索引：documents/Agency/BD系统.md §3.5、§5.2、§5.3"
       ]
     }
   ],

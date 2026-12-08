@@ -52,7 +52,7 @@ class WebBookmarkMetadataTest(unittest.TestCase):
     def test_resolve_uses_page_title(self) -> None:
         html = "<html><head><title>家族 PK Showcase</title></head></html>"
         with patch("web_bookmark_metadata.fetch_page_html", return_value=html):
-            meta = resolve_bookmark_metadata("http://172.18.125.90:18766/family-pk-showcase/")
+            meta = resolve_bookmark_metadata("http://172.18.124.228:18766/family-pk-showcase/")
         self.assertEqual(meta["label"], "家族 PK Showcase")
         self.assertEqual(meta["source"], "page_title")
 

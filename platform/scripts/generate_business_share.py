@@ -26,7 +26,7 @@ SOURCE_DOC_URL = (
     "https://alidocs.dingtalk.com/i/nodes/KGZLxjv9VG349wRwhZ4qkvrkV6EDybno"
 )
 IMAGE_URL_PREFIX = "/business-share/images"
-DEFAULT_AGENT_URL = "http://172.18.124.255:18766"
+DEFAULT_AGENT_URL = "http://172.18.124.228:18766"
 WORKFLOW_REFERENCE_URL = f"{DEFAULT_AGENT_URL}/family-pk-showcase/"
 DEFAULT_TAB_ID = "overview"
 OVERVIEW_TAB = {
@@ -74,7 +74,7 @@ CHAPTER_SKIP_PARAGRAPHS: dict[str, set[str]] = {
     },
 }
 LINK_OVERRIDES: dict[str, str] = {
-    "http://172.18.124.255:18766/keynote#20": "http://172.18.124.255:18766/keynote#1",
+    "http://172.18.124.228:18766/keynote#20": "http://172.18.124.228:18766/keynote#1",
 }
 
 # 钉钉原文未收录、但分享页需展示的补充条目：(小节标题, [(序号, 正文), ...])
@@ -305,13 +305,13 @@ TEXT_POLISH: dict[str, str] = {
     "回复详略自由调整，简洁回复、标准回复、详细回复": (
         "回复详略可调：简洁 / 标准 / 详细"
     ),
-    "常用工具直达，token用量统计等关于Yaahlan智能工具agent的详细介绍见文档：http://172.18.124.255:18766/keynote#1。": (
+    "常用工具直达，token用量统计等关于Yaahlan智能工具agent的详细介绍见文档：http://172.18.124.228:18766/keynote#1。": (
         "常用工具直达，token用量统计等，更多关于yaahlan智能工具agent的详细介绍见文档 "
-        "http://172.18.124.255:18766/keynote#1"
+        "http://172.18.124.228:18766/keynote#1"
     ),
-    "常用工具直达，token用量统计等，更多关于Yaahlan智能工具agent的详细介绍见文档：http://172.18.124.255:18766/keynote#1。": (
+    "常用工具直达，token用量统计等，更多关于Yaahlan智能工具agent的详细介绍见文档：http://172.18.124.228:18766/keynote#1。": (
         "常用工具直达，token用量统计等，更多关于yaahlan智能工具agent的详细介绍见文档 "
-        "http://172.18.124.255:18766/keynote#1"
+        "http://172.18.124.228:18766/keynote#1"
     ),
     "支持接入服务端已有agent，相同的功能不再重复部署，有效避免资源浪费": (
         "接入服务端已有 Agent，避免重复部署与资源浪费"

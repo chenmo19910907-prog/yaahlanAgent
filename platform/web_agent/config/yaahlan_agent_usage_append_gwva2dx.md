@@ -12,7 +12,7 @@
 
 **一句话**：把散落各后台的测试运维能力 **产品化** 为可对话、可编排、可 Open API 对外开放的专有 Agent，并用 **可量化使用数据 + 结构化验收产物** 证明价值。
 
-- **访问入口**：http://172.18.124.255:18766  
+- **访问入口**：http://172.18.124.228:18766  
 - **能力规模（2026-11-30）**：工具台 **432** 条 · **35** 模块 · 工作流 **80+** · 专项 Skill **25**  
 - **整理说明**：在《[评优整理稿](https://alidocs.dingtalk.com/i/nodes/N7dx2rn0JbZQqA9ACbl07qgYJMGjLRb3)》基础上，强化 **得奖逻辑、差异化亮点、收益证据**；技术细节与原文、[Yaahlan 智能工具平台 Agent](https://alidocs.dingtalk.com/i/nodes/XPwkYGxZV3RPdpXpCrNzNBdBWAgozOKL) 一致。
 

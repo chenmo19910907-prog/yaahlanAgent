@@ -4,6 +4,9 @@
 
 | 日期 | HTTP 路径 | MOA `url` | `method` | 备注 |
 |------|-----------|-----------|----------|------|
+| 2026-12-04 | `/yaahlan/room/behave/kickOutOfRoomUsers` | `/service/room/external/room-behave-stage` | `kickOutOfRoomUsers` | kick out 踢出禁入名单列表；body：`userId`、`roomId`、`offset`；Tunnel `100465989`（13311111111）`_id=jlpYQKIBpk1mjMPPgEhz` roomId=38826842；MOA `房间-踢出名单列表.json` 实测 ec=200 |
+| 2026-12-04 | `/yaahlan/room/behave/removeKickOutOfRoomUser` | `/service/room/external/room-behave-stage` | `removeKickOutOfRoomUser` | 从 kick out 名单移除；body：`userId`、`roomId`、`remoteUserId`；App 抓包 `_id=zFpZQKIBpk1mjMPPg5Qm`；**2026-12-04 预上线 MOA/App 均为 Method not found**，模板 `房间-移除踢出名单.json` 待后端发布后试跑入库 |
+| 2026-12-04 | `/yaahlan/room/blacklist/removeUserFromBlacklist` | `/service/room/external/room-blacklist-stage` | `removeUserFromBlacklist` | **房间拉黑黑名单**（非 kick out）；body：`userId`、`roomId`、`remoteUserId`；列表 `getBlackUsers` Tunnel `_id=VWRSQKIB0MxPP6PXODyA`；MOA `房间-移除黑名单.json` |
 | 2026-07-14 | `/yaahlan/sign/signIn` | `/service/yaahlan-trick/external/app-task` | `signIn` | `signin` 会 Method not found；须 header+params 双写 |
 | 2026-07-14 | `/yaahlan/feed-interact/likeContent` | `/service/feed/external/feed-interact-stage` | `likeContent` | body 含 `action=LIKE_FEED`、`contentId`；列表页会换帖，赞的是当时抓包里的那批评 |
 | 2026-07-15 | `/yaahlan/user/intimate/acceptIntimateInvitation` | `/service/yaahlan/user/intimate-api` | `acceptIntimateInvitation` | body：`userId`（接受方）、`intimateId`（小-大）、`relationshipType`（2=挚友）；已同意再调常见业务失败/Network error，可先 `intimateDismiss` |
@@ -35,6 +38,7 @@
 | 2026-09-01 | `/yaahlan/room/pk/closePkMode` | `/service/room/external/room-pk-api` | `closePkMode` | body：`userId`（房主/管理员）、`roomId`；MOA 模板 `房间PK-结束PK.json` 实测 roomId=36043470 ec=200 |
 | 2026-07-16 | `/yaahlan/vas/familyPk/getFamilyPkPage` | `/service/vas/activity/family-pk-v2-api` | `getFamilyPkPage` | body：`userId`/`uid`、`date`（tab 日期）、`area`；返回 `pkList`/`current`/`tierList`。旧版 `family-pk` + `home` 仅活动入口摘要，非本页 |
 | 2026-07-16 | `/yaahlan/vas/familyPk/getFamilyPkUserList` | `/service/vas/activity/family-pk-v2-api` | `getFamilyPkUserList` | body：`userId`、`familyId`、`date`、`limit`、`offset`；点击贡献 top3 头像弹窗；返回 `memberList`/`userInfo`/`hasNext` |
+| 2026-12-03 | `/yaahlan/components/propStore/updatePropWearState` | `/service/mdp-prop/user-prop-api-service-test` | `updatePropWearState` | body：`userId`、`propId`、`wearState`（1 佩戴 / 0 卸下）、`appId`、`lang`；Tunnel `100079102` VIP4-NEW `propId=30002492` `_id=aEMGO6IBR2LVRzbvYeTs`；MOA 模板 `装扮-佩戴道具.json` 实测 ec=200 |
 | 2026-07-17 | `/yaahlan/component/giftPanel/getGiftTabListV3` | `/service/yh-components/gift-panel` | `getGiftTabListV3` | MOA Redis 直连 + httpproxy；背包 Tab 读 `package.remain`；无需打开礼物面板 |
 | 2026-07-17 | `/yaahlan/component/giftPanel/propPackageList` | `/service/yh-components/gift-panel` | `propPackageList` | 背包道具列表；与 getGiftTabListV3 背包 Tab 礼物不同 |
 | 2026-09-07 | `/yaahlan/activity/familyMonsterDetail` | `/service/vas/internal/family-monster` | `getMonsterDetail` | body：`familyId`、`userId`；**当前血量直接读 remainDamage**（勿读 hp、勿用 maxHp-hp 推算；`hp`=已造成伤害）；另有 `level`/`maxHp`；活动页 HTTP 还含奖池等；Tunnel `100292275` familyId=105186 实测 remainDamage=29802 hp=198 maxHp=30000 |

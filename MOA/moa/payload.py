@@ -69,6 +69,8 @@ from .params import (
     set_guild_batch_del_anchor_mmuidv3_params,
     set_guild_device_mmuidv3_query_params,
     set_activity_reward_im_send_params,
+    set_bd_center_trigger_trade_settle_by_period_start_params,
+    set_bd_center_update_bigr_settle_date_params,
     set_guild_clear_super_trade_president_daily_invite_record_params,
     set_guild_force_update_trade_level_params,
     normalize_cp_pair_key,
@@ -93,6 +95,7 @@ from .params import (
     set_vip_try_dispatch_params,
     set_user_app_language_params,
     set_user_prop_query_params,
+    set_user_prop_wear_params,
     set_user_follow_params,
     set_feed_comment_params,
     set_feed_like_feed_params,
@@ -104,7 +107,12 @@ from .params import (
     set_room_apply_seat_params,
     set_room_close_status_params,
     set_room_create_params,
+    set_room_red_packet_claim_params,
+    set_room_red_packet_send_params,
     set_room_kick_user_params,
+    set_room_kick_out_list_params,
+    set_room_kick_out_remove_params,
+    set_room_blacklist_remove_params,
     set_room_clear_room_msg_params,
     set_room_leave_room_params,
     set_room_leave_seat_params,
@@ -554,6 +562,22 @@ def _op_user_prop_query(args: argparse.Namespace, payload: dict[str, Any]) -> No
     )
 
 
+def _op_user_prop_wear(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    payload["url"] = "/service/mdp-prop/user-prop-api-service-test"
+    payload["method"] = "updatePropWearState"
+    if args.user_prop_wear_prop_id is None:
+        raise ValueError("佩戴装扮时必须提供 --user-prop-wear-prop-id")
+    wear_state = args.user_prop_wear_state if args.user_prop_wear_state is not None else 1
+    set_user_prop_wear_params(
+        payload,
+        user_id=args.user_prop_wear_user_id,
+        prop_id=args.user_prop_wear_prop_id,
+        wear_state=wear_state,
+        lang=args.user_prop_lang,
+        app_id=args.user_prop_app_id,
+    )
+
+
 def _op_diamond_query(args: argparse.Namespace, payload: dict[str, Any]) -> None:
     payload["url"] = "/service/voga-base-service-middle-pay-stage"
     payload["method"] = "queryUserAccount"
@@ -621,6 +645,44 @@ def _op_activity_reward_im_send(args: argparse.Namespace, payload: dict[str, Any
         user_id=args.activity_reward_im_user_id,
         im_id=im_id,
         replace=replace,
+    )
+
+
+def _bd_center_update_bigr_settle_date_mode(args: argparse.Namespace) -> bool:
+    return getattr(args, "bd_bigr_settle_user_id", None) is not None or getattr(
+        args, "bd_bigr_settle_date", None
+    ) is not None
+
+
+def _op_bd_center_update_bigr_settle_date(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    if not args.bd_bigr_settle_user_id:
+        raise ValueError("设置大R结算日期须提供 --bd-bigr-settle-user-id")
+    if not args.bd_bigr_settle_date:
+        raise ValueError("设置大R结算日期须提供 --bd-bigr-settle-date（yyyyMMdd，通常填当日）")
+    set_bd_center_update_bigr_settle_date_params(
+        payload,
+        bigr_user_id=args.bd_bigr_settle_user_id,
+        settle_date=args.bd_bigr_settle_date,
+    )
+
+
+def _bd_center_trigger_trade_settle_mode(args: argparse.Namespace) -> bool:
+    return getattr(args, "bd_guild_settle_period_start", None) is not None or getattr(
+        args, "bd_guild_settle_trade_union_id", None
+    ) is not None
+
+
+def _op_bd_center_trigger_trade_settle(
+    args: argparse.Namespace, payload: dict[str, Any]
+) -> None:
+    if not args.bd_guild_settle_period_start:
+        raise ValueError("触发公会周期薪资结算须提供 --bd-guild-settle-period-start（yyyyMMdd）")
+    if not args.bd_guild_settle_trade_union_id:
+        raise ValueError("触发公会周期薪资结算须提供 --bd-guild-settle-trade-union-id")
+    set_bd_center_trigger_trade_settle_by_period_start_params(
+        payload,
+        period_start=args.bd_guild_settle_period_start,
+        trade_union_id=args.bd_guild_settle_trade_union_id,
     )
 
 
@@ -1539,6 +1601,73 @@ def _room_leave_seat_mode(args: argparse.Namespace) -> bool:
     ) is not None
 
 
+def _room_red_packet_send_mode(args: argparse.Namespace) -> bool:
+    return any(
+        getattr(args, name, None) is not None
+        for name in (
+            "red_packet_send_user_id",
+            "red_packet_send_room_id",
+            "red_packet_send_diamond_amount",
+            "red_packet_send_count",
+        )
+    )
+
+
+def _op_room_red_packet_send(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(getattr(args, "red_packet_send_user_id", None) or "").strip()
+    room_id = str(getattr(args, "red_packet_send_room_id", None) or "").strip()
+    diamond = getattr(args, "red_packet_send_diamond_amount", None)
+    count = getattr(args, "red_packet_send_count", None)
+    if not user_id or not room_id:
+        raise ValueError("发红包须提供 --red-packet-send-user-id、--red-packet-send-room-id")
+    if diamond is None or count is None:
+        raise ValueError("发红包须提供 --red-packet-send-diamond-amount、--red-packet-send-count")
+    set_room_red_packet_send_params(
+        payload,
+        user_id,
+        room_id,
+        int(diamond),
+        int(count),
+        target_type=int(getattr(args, "red_packet_send_target_type", None) or 1),
+        condition_type=int(getattr(args, "red_packet_send_condition_type", None) or 1),
+        delay_second=int(getattr(args, "red_packet_send_delay_second", None) or 0),
+        member_level=int(getattr(args, "red_packet_send_member_level", None) or 0),
+        lang=str(getattr(args, "red_packet_send_lang", None) or "en"),
+        area=str(getattr(args, "red_packet_send_area", None) or "MENA"),
+        os_name=str(getattr(args, "red_packet_send_os", None) or "ios"),
+    )
+
+
+def _room_red_packet_claim_mode(args: argparse.Namespace) -> bool:
+    return any(
+        getattr(args, name, None) is not None
+        for name in (
+            "red_packet_claim_user_id",
+            "red_packet_claim_room_id",
+            "red_packet_claim_packet_id",
+        )
+    )
+
+
+def _op_room_red_packet_claim(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(getattr(args, "red_packet_claim_user_id", None) or "").strip()
+    room_id = str(getattr(args, "red_packet_claim_room_id", None) or "").strip()
+    packet_id = str(getattr(args, "red_packet_claim_packet_id", None) or "").strip()
+    if not user_id or not room_id or not packet_id:
+        raise ValueError(
+            "抢红包须提供 --red-packet-claim-user-id、--red-packet-claim-room-id、--red-packet-claim-packet-id"
+        )
+    set_room_red_packet_claim_params(
+        payload,
+        user_id,
+        room_id,
+        packet_id,
+        lang=str(getattr(args, "red_packet_claim_lang", None) or "en"),
+        area=str(getattr(args, "red_packet_claim_area", None) or "MENA"),
+        os_name=str(getattr(args, "red_packet_claim_os", None) or "ios"),
+    )
+
+
 def _room_create_mode(args: argparse.Namespace) -> bool:
     return getattr(args, "room_create_user_id", None) is not None
 
@@ -1614,6 +1743,70 @@ def _op_room_close_status(args: argparse.Namespace, payload: dict[str, Any]) -> 
     )
 
 
+def _room_kick_out_list_mode(args: argparse.Namespace) -> bool:
+    return (
+        getattr(args, "room_kick_out_list_user_id", None) is not None
+        or getattr(args, "room_kick_out_list_room_id", None) is not None
+    )
+
+
+def _op_room_kick_out_list(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(args.room_kick_out_list_user_id or "").strip()
+    room_id = str(args.room_kick_out_list_room_id or "").strip()
+    if not user_id or not room_id:
+        raise ValueError(
+            "踢出名单列表须提供 --room-kick-out-list-user-id、--room-kick-out-list-room-id"
+        )
+    offset_raw = getattr(args, "room_kick_out_list_offset", None)
+    offset = int(offset_raw) if offset_raw is not None else 0
+    set_room_kick_out_list_params(
+        payload,
+        user_id,
+        room_id,
+        offset=offset,
+        lang=str(args.room_kick_out_list_lang or "en"),
+        area=str(args.room_kick_out_list_area or "MENA"),
+        os_name=str(args.room_kick_out_list_os or "android"),
+        country=str(args.room_kick_out_list_country or "B1"),
+    )
+
+
+def _room_kick_out_remove_mode(args: argparse.Namespace) -> bool:
+    return (
+        getattr(args, "room_kick_out_remove_user_id", None) is not None
+        or getattr(args, "room_kick_out_remove_room_id", None) is not None
+        or getattr(args, "room_kick_out_remove_remote_user_id", None) is not None
+    )
+
+
+def _op_room_kick_out_remove(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    from .anniversary_egg import resolve_own_room_id
+
+    user_id = str(args.room_kick_out_remove_user_id or "").strip()
+    room_id = str(args.room_kick_out_remove_room_id or "").strip()
+    remote_id = str(args.room_kick_out_remove_remote_user_id or "").strip()
+    if not user_id or not room_id or not remote_id:
+        raise ValueError(
+            "移除踢出名单须提供 --room-kick-out-remove-user-id、"
+            "--room-kick-out-remove-room-id、--room-kick-out-remove-remote-user-id"
+        )
+    owned_room_id = resolve_own_room_id(user_id)
+    if owned_room_id != room_id:
+        raise ValueError(
+            f"移除踢出名单操作人须为房主：operator={user_id} ownedRoomId={owned_room_id} roomId={room_id}"
+        )
+    set_room_kick_out_remove_params(
+        payload,
+        user_id,
+        room_id,
+        remote_id,
+        lang=str(args.room_kick_out_remove_lang or "en"),
+        area=str(args.room_kick_out_remove_area or "MENA"),
+        os_name=str(args.room_kick_out_remove_os or "android"),
+        country=str(args.room_kick_out_remove_country or "B1"),
+    )
+
+
 def _room_kick_user_mode(args: argparse.Namespace) -> bool:
     return (
         getattr(args, "room_kick_user_id", None) is not None
@@ -1651,6 +1844,42 @@ def _op_room_kick_user(args: argparse.Namespace, payload: dict[str, Any]) -> Non
         area=str(args.room_kick_area or "MENA"),
         os_name=str(args.room_kick_os or "android"),
         country=str(args.room_kick_country or "B1"),
+    )
+
+
+def _room_blacklist_remove_mode(args: argparse.Namespace) -> bool:
+    return (
+        getattr(args, "room_blacklist_remove_user_id", None) is not None
+        or getattr(args, "room_blacklist_remove_room_id", None) is not None
+        or getattr(args, "room_blacklist_remove_remote_user_id", None) is not None
+    )
+
+
+def _op_room_blacklist_remove(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    from .anniversary_egg import resolve_own_room_id
+
+    user_id = str(args.room_blacklist_remove_user_id or "").strip()
+    room_id = str(args.room_blacklist_remove_room_id or "").strip()
+    remote_id = str(args.room_blacklist_remove_remote_user_id or "").strip()
+    if not user_id or not room_id or not remote_id:
+        raise ValueError(
+            "移除黑名单须提供 --room-blacklist-remove-user-id、"
+            "--room-blacklist-remove-room-id、--room-blacklist-remove-remote-user-id"
+        )
+    owned_room_id = resolve_own_room_id(user_id)
+    if owned_room_id != room_id:
+        raise ValueError(
+            f"移除黑名单操作人须为房主：operator={user_id} ownedRoomId={owned_room_id} roomId={room_id}"
+        )
+    set_room_blacklist_remove_params(
+        payload,
+        user_id,
+        room_id,
+        remote_id,
+        lang=str(args.room_blacklist_remove_lang or "en"),
+        area=str(args.room_blacklist_remove_area or "MENA"),
+        os_name=str(args.room_blacklist_remove_os or "android"),
+        country=str(args.room_blacklist_remove_country or "B1"),
     )
 
 
@@ -2270,12 +2499,15 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: _custom_gift_rank_delete_mode(a), _op_custom_gift_rank_delete),
     (lambda a: _custom_gift_rank_add_mode(a), _op_custom_gift_rank_active),
     (lambda a: getattr(a, "user_app_language_user_id", None) is not None, _op_user_app_language_query),
+    (lambda a: a.user_prop_wear_user_id is not None, _op_user_prop_wear),
     (lambda a: a.user_prop_query_user_id is not None, _op_user_prop_query),
     (lambda a: a.diamond_query_user_id is not None, _op_diamond_query),
     (lambda a: a.diamond_user_id is not None, _op_diamond),
     (lambda a: getattr(a, "guild_device_mmuidv3", None) is not None, _op_guild_device_mmuidv3_query),
     (lambda a: getattr(a, "guild_anchor_user_ids_json", None) is not None, _op_guild_batch_del_anchor_mmuidv3),
     (lambda a: _activity_reward_im_send_mode(a), _op_activity_reward_im_send),
+    (lambda a: _bd_center_update_bigr_settle_date_mode(a), _op_bd_center_update_bigr_settle_date),
+    (lambda a: _bd_center_trigger_trade_settle_mode(a), _op_bd_center_trigger_trade_settle),
     (
         lambda a: _guild_clear_super_trade_president_daily_invite_record_mode(a),
         _op_guild_clear_super_trade_president_daily_invite_record,
@@ -2336,10 +2568,15 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: _room_channel_image_mode(a), _op_room_channel_image),
     (lambda a: _room_channel_message_mode(a), _op_room_channel_message),
     (lambda a: _room_apply_seat_mode(a), _op_room_apply_seat),
+    (lambda a: _room_red_packet_send_mode(a), _op_room_red_packet_send),
+    (lambda a: _room_red_packet_claim_mode(a), _op_room_red_packet_claim),
     (lambda a: _room_create_mode(a), _op_room_create),
     (lambda a: _room_leave_room_mode(a), _op_room_leave_room),
     (lambda a: _room_close_status_mode(a), _op_room_close_status),
+    (lambda a: _room_kick_out_list_mode(a), _op_room_kick_out_list),
+    (lambda a: _room_kick_out_remove_mode(a), _op_room_kick_out_remove),
     (lambda a: _room_kick_user_mode(a), _op_room_kick_user),
+    (lambda a: _room_blacklist_remove_mode(a), _op_room_blacklist_remove),
     (lambda a: _room_clear_room_msg_mode(a), _op_room_clear_room_msg),
     (lambda a: _room_leave_seat_mode(a), _op_room_leave_seat),
     (lambda a: _room_dismiss_mode(a), _op_room_dismiss),
