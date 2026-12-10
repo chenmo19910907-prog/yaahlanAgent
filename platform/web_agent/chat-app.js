@@ -15,6 +15,15 @@
     const usageStatsInflightSeq = Object.create(null);
     /** @type {AbortController | null} */
     let usageLoadAbortController = null;
+    const USAGE_ACCOUNT_LS_KEY = 'web_agent_usage_account_id';
+    const USAGE_SESSION_TOKEN_MASK = '*******';
+    /** @type {Set<string>} */
+    let usageAccountPick = new Set();
+    /** @type {Array<{ id: string, label: string }>} */
+    let usageAccounts = [];
+    /** 绑定页正在编辑的账号 id；空表示新增 */
+    let usageSetupAccountId = '';
+    let usageSetupAllowBack = false;
     let otpAuthEnabled = true;
     /** @type {Map<string, { eventSource: EventSource, runId: string, runToken: string, cancelling?: boolean, failed?: boolean, status: { ack: string, lifecycle: string, phase: string, batch: string, external: string, elapsed: string }, shellEl: HTMLElement | null, sentDraft?: { text: string, images: typeof pendingImages } }>} */
     const activeRuns = new Map();
@@ -3372,6 +3381,12 @@
       section.hidden = !userIsWebSuperAdmin(currentAuthUser);
     }
 
+    function syncUsageManageAccountsButton() {
+      const btn = document.getElementById('btn-usage-manage-accounts');
+      if (!btn) return;
+      btn.hidden = !userIsWebSuperAdmin(currentAuthUser);
+    }
+
     function loadServiceRestartSilentPrefs() {
       const chk = document.getElementById('chk-restart-service-silent');
       if (!chk) return;
@@ -3631,6 +3646,15 @@
 
     const DEFAULT_AGENT_MODELS = [
       { id: 'composer-2.5', label: 'Composer 2.5（默认）', description: '默认推荐，能力完整' },
+      { id: 'composer-2.5-fast', label: 'Composer 2.5 Fast', description: '更快，适合轻量问答' },
+      { id: 'composer-2', label: 'Composer 2', description: '上一代 Composer' },
+      { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', description: '均衡速度与质量' },
+      { id: 'claude-opus-4-6', label: 'Claude Opus 4.6', description: '复杂推理与长文档' },
+      { id: 'gpt-5.3-codex', label: 'GPT-5.3 Codex', description: '代码与工具调用' },
+      { id: 'gpt-5.4', label: 'GPT-5.4', description: '通用 GPT' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', description: '轻量快速' },
+      { id: 'grok-4.5', label: 'Grok 4.5', description: '' },
+      { id: 'kimi-k3', label: 'Kimi K3', description: '长上下文' },
     ];
 
     function getExternalAgentCatalog() {
@@ -10234,10 +10258,135 @@
     }
 
     function buildUsageLoadKey(rangeKey, customRange) {
+      const acc = usageAccountApiId();
       if (customRange?.start && customRange?.end) {
-        return `custom:${customRange.start}:${customRange.end}`;
+        return `custom:${acc}:${customRange.start}:${customRange.end}`;
       }
-      return rangeKey || 'day';
+      return `${acc}:${rangeKey || 'day'}`;
+    }
+
+    function usageAccountApiId() {
+      const known = new Set(usageAccounts.map((row) => row.id).filter(Boolean));
+      const ids = [...usageAccountPick].filter((id) => known.has(id));
+      const effective = ids.length ? ids : [...known];
+      if (!effective.length) return '';
+      if (effective.length === 1) return effective[0];
+      return effective.join(',');
+    }
+
+    function usageAccountQuery() {
+      return `&accountId=${encodeURIComponent(usageAccountApiId())}`;
+    }
+
+    function readStoredUsageAccountPick() {
+      try {
+        const raw = (localStorage.getItem(USAGE_ACCOUNT_LS_KEY) || '').trim();
+        if (!raw || raw === 'all') return new Set();
+        if (raw.startsWith('{')) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.all) return new Set();
+          if (Array.isArray(parsed?.ids) && parsed.ids.length) {
+            return new Set(parsed.ids.map((id) => String(id || '').trim()).filter(Boolean));
+          }
+          return new Set();
+        }
+        return new Set([raw]);
+      } catch (_) {
+        return new Set();
+      }
+    }
+
+    function persistUsageAccountPick() {
+      try {
+        localStorage.setItem(
+          USAGE_ACCOUNT_LS_KEY,
+          JSON.stringify({ v: 2, ids: [...usageAccountPick] }),
+        );
+      } catch (_) { /* ignore */ }
+    }
+
+    function normalizeUsageAccountPick() {
+      if (!usageAccounts.length) {
+        usageAccountPick = new Set();
+        return;
+      }
+      const known = new Set(usageAccounts.map((row) => row.id).filter(Boolean));
+      const next = new Set([...usageAccountPick].filter((id) => known.has(id)));
+      usageAccountPick = next.size ? next : new Set(known);
+    }
+
+    function usageAccountChipText(label) {
+      const s = String(label ?? '').trim();
+      if (!s) return s;
+      const at = s.indexOf('@');
+      return at > 0 ? s.slice(0, at) : s;
+    }
+
+    function renderUsageAccountChips() {
+      const wrap = document.getElementById('usage-account-chips');
+      if (!wrap) return;
+      if (!usageAccounts.length) {
+        wrap.innerHTML = '';
+        wrap.hidden = true;
+        return;
+      }
+      wrap.hidden = false;
+      const chips = [];
+      usageAccounts.forEach((row) => {
+        if (!row?.id) return;
+        const active = usageAccountPick.has(row.id);
+        chips.push(
+          `<button type="button" class="usage-account-chip${active ? ' active' : ''}" data-account-id="${escapeHtml(row.id)}">${escapeHtml(usageAccountChipText(row.label || row.id))}</button>`,
+        );
+      });
+      wrap.innerHTML = chips.join('');
+    }
+
+    function onUsageAccountChipClick(accountId) {
+      const id = (accountId || '').trim();
+      if (!id || id === 'all') return;
+      const before = usageAccountApiId();
+      const next = new Set(usageAccountPick);
+      if (next.has(id)) {
+        if (next.size <= 1) return;
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      usageAccountPick = next;
+      renderUsageAccountChips();
+      persistUsageAccountPick();
+      const after = usageAccountApiId();
+      if (after === before) return;
+      void loadUsageDateBounds();
+      void loadUsageStatsForRange(usageRangeKey, { customRange: usageCustomRange });
+      if (usageRankOpen) void loadUsageQuestionRank();
+    }
+
+    function applyUsageAccountPickDefault(credentialStatus) {
+      const known = new Set(usageAccounts.map((row) => row.id).filter(Boolean));
+      const bridgeId = String(credentialStatus?.bridgeAccountId || '').trim();
+      if (bridgeId && known.has(bridgeId)) {
+        usageAccountPick = new Set([bridgeId]);
+      } else {
+        usageAccountPick = readStoredUsageAccountPick();
+        normalizeUsageAccountPick();
+      }
+      renderUsageAccountChips();
+      persistUsageAccountPick();
+    }
+
+    async function refreshUsageAccounts(options = {}) {
+      const data = await loadUsageCredentialStatus();
+      usageAccounts = Array.isArray(data?.accounts) ? data.accounts : [];
+      if (!options.skipNormalizePick) {
+        normalizeUsageAccountPick();
+        renderUsageAccountChips();
+        persistUsageAccountPick();
+      } else {
+        renderUsageAccountChips();
+      }
+      return data;
     }
 
     function isActiveUsageLoad(rangeKey, customRange) {
@@ -10554,7 +10703,7 @@
 
     async function loadUsageDateBounds() {
       try {
-        const res = await fetch('/api/usage/me/bounds');
+        const res = await fetch(`/api/usage/me/bounds?${usageAccountQuery().slice(1)}`);
         const data = await res.json().catch(() => ({}));
         if (res.ok) usageDateBounds = data;
       } catch (_) { /* ignore */ }
@@ -10625,15 +10774,21 @@
       trackEvent('panel_open', { panel: 'usage' });
       const modal = document.getElementById('usage-modal');
       if (!modal) return;
+      usageAccountPick = new Set();
       usageRangeKey = 'day';
       usageCustomRange = null;
+      usageSetupAllowBack = false;
       setUsageRankOpen(false);
+      setUsagePanelMode('stats');
       syncUsageRangeUI();
       modal.classList.add('open');
       modal.setAttribute('aria-hidden', 'false');
+      syncUsageManageAccountsButton();
       abortUsageLoad();
       setUsageStatsLoadingUI('day');
       setUsageDateInputsEnabled(false);
+      const usageCredStatus = await refreshUsageAccounts({ skipNormalizePick: true });
+      applyUsageAccountPickDefault(usageCredStatus);
       await loadUsageDateBounds();
       setUsageDateInputsEnabled(true);
       await loadUsageStatsForRange('day', { refresh: true });
@@ -12555,6 +12710,8 @@
           currentAuthUser.isSuperAdmin = isSuperAdmin;
           currentAuthUser.permissions = nextPerms;
           syncUserAdminBadgeFromUser(currentAuthUser);
+          syncSettingsServiceSection();
+          syncUsageManageAccountsButton();
         }
         showWebToast('权限已更新');
       } catch (err) {
@@ -14385,12 +14542,36 @@
       void loadUsageQuestionRank();
     }
 
+    function syncUsageSetupChrome() {
+      const formTitle = document.getElementById('usage-setup-form-title');
+      if (formTitle) {
+        formTitle.textContent = usageSetupAccountId ? '编辑账号' : '添加账号';
+      }
+      const titleEl = document.getElementById('usage-title');
+      const subEl = document.getElementById('usage-head-sub');
+      const backBtn = document.getElementById('btn-usage-setup-back');
+      const bubble = document.getElementById('usage-bubble');
+      const inSetup = !document.getElementById('usage-setup')?.hidden;
+      if (titleEl) titleEl.textContent = inSetup ? '账号管理' : 'Cursor 用量';
+      if (subEl) subEl.hidden = !inSetup;
+      if (backBtn) backBtn.hidden = !inSetup || !usageSetupAllowBack;
+      if (bubble) bubble.classList.toggle('usage-panel-setup', inSetup);
+      const clearBtn = document.getElementById('btn-usage-clear');
+      if (clearBtn) {
+        const editing = Boolean((usageSetupAccountId || '').trim());
+        clearBtn.hidden = editing;
+        if (!editing) clearBtn.textContent = '清除绑定';
+      }
+    }
+
     function setUsagePanelMode(mode) {
       const statsPanel = document.getElementById('usage-stats-panel');
       const setupPanel = document.getElementById('usage-setup');
       const showSetup = mode === 'setup';
       if (statsPanel) statsPanel.hidden = showSetup;
       if (setupPanel) setupPanel.hidden = !showSetup;
+      if (!showSetup) usageSetupAccountId = '';
+      syncUsageSetupChrome();
     }
 
     async function loadUsageCredentialStatus() {
@@ -14399,19 +14580,97 @@
       return res.json();
     }
 
+    function renderUsageAccountList() {
+      const listEl = document.getElementById('usage-account-list');
+      const sectionEl = document.getElementById('usage-setup-accounts-section');
+      const countEl = document.getElementById('usage-account-count');
+      if (!listEl) return;
+      if (!usageAccounts.length) {
+        listEl.innerHTML = '';
+        if (sectionEl) sectionEl.hidden = true;
+        if (countEl) countEl.textContent = '';
+        return;
+      }
+      if (sectionEl) sectionEl.hidden = false;
+      if (countEl) countEl.textContent = `${usageAccounts.length} 个`;
+      listEl.innerHTML = usageAccounts.map((row) => {
+        const id = escapeHtml(row.id || '');
+        const rawLabel = row.label || row.id || '';
+        const label = escapeHtml(rawLabel);
+        const initial = escapeHtml(avatarInitialFromLabel(rawLabel));
+        const editing = usageSetupAccountId && usageSetupAccountId === (row.id || '');
+        return (
+          `<div class="usage-account-list-item${editing ? ' is-editing' : ''}">`
+          + `<span class="usage-account-list-avatar" aria-hidden="true">${initial}</span>`
+          + `<span class="usage-account-list-label" title="${label}">${label}</span>`
+          + `<div class="usage-account-list-actions">`
+          + `<button type="button" class="usage-account-list-edit" data-account-id="${id}">编辑</button>`
+          + `<button type="button" class="usage-account-list-del" data-account-id="${id}">删除</button>`
+          + `</div>`
+          + `</div>`
+        );
+      }).join('');
+    }
+
+    function openUsageSetupForAccount(accountId, options = {}) {
+      if (!userIsWebSuperAdmin(currentAuthUser)) {
+        showWebToast('仅超管可管理用量账号', { error: true });
+        return;
+      }
+      usageSetupAllowBack = options.allowBack !== false;
+      usageSetupAccountId = (accountId || '').trim();
+      const labelInput = document.getElementById('usage-account-label');
+      const tokenInput = document.getElementById('usage-session-token');
+      const emailInput = document.getElementById('usage-cursor-email');
+      const row = usageAccounts.find((item) => item.id === usageSetupAccountId);
+      if (labelInput) labelInput.value = row?.label || '';
+      if (tokenInput) {
+        tokenInput.value = usageSetupAccountId && row?.hasSessionToken
+          ? USAGE_SESSION_TOKEN_MASK
+          : '';
+      }
+      if (emailInput) emailInput.value = row?.cursorEmail || '';
+      const statusEl = document.getElementById('usage-setup-status');
+      if (statusEl) {
+        statusEl.textContent = usageSetupAccountId
+          ? '更换 Token 后再保存；未改 Token 则保留原凭据'
+          : '';
+      }
+      renderUsageAccountList();
+      setUsagePanelMode('setup');
+    }
+
+    function leaveUsageSetupToStats() {
+      usageSetupAccountId = '';
+      const tokenInput = document.getElementById('usage-session-token');
+      const emailInput = document.getElementById('usage-cursor-email');
+      const labelInput = document.getElementById('usage-account-label');
+      if (tokenInput) tokenInput.value = '';
+      if (emailInput) emailInput.value = '';
+      if (labelInput) labelInput.value = '';
+      const statusEl = document.getElementById('usage-setup-status');
+      if (statusEl) statusEl.textContent = '';
+      setUsagePanelMode('stats');
+    }
+
     async function saveUsageCredentials() {
       const statusEl = document.getElementById('usage-setup-status');
       const tokenInput = document.getElementById('usage-session-token');
       const emailInput = document.getElementById('usage-cursor-email');
-      const sessionToken = (tokenInput?.value || '').trim();
+      const labelInput = document.getElementById('usage-account-label');
+      const rawToken = (tokenInput?.value || '').trim();
+      const sessionToken = rawToken === USAGE_SESSION_TOKEN_MASK ? '' : rawToken;
       const cursorEmail = (emailInput?.value || '').trim();
-      if (!sessionToken && !cursorEmail) {
+      const label = (labelInput?.value || '').trim();
+      if (!sessionToken && !cursorEmail && !usageSetupAccountId) {
         if (statusEl) statusEl.textContent = '请至少填写 Session Token 或 Cursor 邮箱';
         return false;
       }
       if (statusEl) statusEl.textContent = '保存中…';
       try {
         const payload = {};
+        if (usageSetupAccountId) payload.accountId = usageSetupAccountId;
+        if (label) payload.label = label;
         if (sessionToken) payload.sessionToken = sessionToken;
         if (cursorEmail) payload.cursorEmail = cursorEmail;
         const res = await fetch('/api/usage/cursor-session', {
@@ -14422,7 +14681,11 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || '保存失败');
         if (tokenInput) tokenInput.value = '';
+        const savedId = (data.accountId || usageSetupAccountId || '').trim();
+        if (savedId) usageAccountPick = new Set([savedId]);
+        usageSetupAccountId = '';
         if (statusEl) statusEl.textContent = '已保存，正在查询…';
+        await refreshUsageAccounts();
         setUsagePanelMode('stats');
         await loadUsageStatsForRange(usageRangeKey, {
           customRange: usageCustomRange,
@@ -14439,15 +14702,36 @@
       const statusEl = document.getElementById('usage-setup-status');
       if (statusEl) statusEl.textContent = '清除中…';
       try {
-        const res = await fetch('/api/usage/cursor-session', { method: 'DELETE' });
+        const delId = (usageSetupAccountId || '').trim();
+        if (!delId) {
+          if (statusEl) statusEl.textContent = '';
+          return;
+        }
+        const url = `/api/usage/cursor-session?accountId=${encodeURIComponent(delId)}`;
+        const res = await fetch(url, { method: 'DELETE' });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || '清除失败');
         const tokenInput = document.getElementById('usage-session-token');
         const emailInput = document.getElementById('usage-cursor-email');
+        const labelInput = document.getElementById('usage-account-label');
         if (tokenInput) tokenInput.value = '';
         if (emailInput) emailInput.value = '';
-        if (statusEl) statusEl.textContent = '已清除绑定';
-        setUsagePanelMode('setup');
+        if (labelInput) labelInput.value = '';
+        usageSetupAccountId = '';
+        if (delId && usageAccountPick.has(delId)) {
+          const next = new Set(usageAccountPick);
+          next.delete(delId);
+          usageAccountPick = next;
+          normalizeUsageAccountPick();
+        }
+        await refreshUsageAccounts();
+        if (statusEl) statusEl.textContent = '已删除该账号';
+        if (!usageAccounts.length) {
+          setUsagePanelMode('setup');
+          return;
+        }
+        setUsagePanelMode('stats');
+        await loadUsageStatsForRange(usageRangeKey, { customRange: usageCustomRange });
       } catch (err) {
         if (statusEl) statusEl.textContent = err?.message || '清除失败';
       }
@@ -14458,6 +14742,7 @@
       const tokensEl = document.getElementById('usage-tokens');
       if (!resOk) {
         if (data?.needsSetup || data?.needsReauth) {
+          usageSetupAllowBack = false;
           setUsagePanelMode('setup');
           const setupStatus = document.getElementById('usage-setup-status');
           if (setupStatus) {
@@ -14475,6 +14760,7 @@
         return;
       }
       if (data.needsSetup || data.needsReauth) {
+        usageSetupAllowBack = false;
         setUsagePanelMode('setup');
         const setupStatus = document.getElementById('usage-setup-status');
         if (setupStatus) {
@@ -14511,9 +14797,10 @@
       try {
         const refreshQs = forceRefresh ? '&refresh=1' : '';
         const fetchOpts = fetchSignal ? { signal: fetchSignal } : undefined;
-        let url = `/api/usage/me?range=${encodeURIComponent(rangeKey)}${refreshQs}`;
+        const accQs = usageAccountQuery();
+        let url = `/api/usage/me?range=${encodeURIComponent(rangeKey)}${accQs}${refreshQs}`;
         if (customRange?.start && customRange?.end) {
-          url = `/api/usage/me?startDate=${encodeURIComponent(customRange.start)}&endDate=${encodeURIComponent(customRange.end)}${refreshQs}`;
+          url = `/api/usage/me?startDate=${encodeURIComponent(customRange.start)}&endDate=${encodeURIComponent(customRange.end)}${accQs}${refreshQs}`;
         }
         const res = await fetch(url, fetchOpts);
         const data = await res.json();
@@ -14605,11 +14892,39 @@
         if (ev.key !== 'Escape') return;
         closeUsageDatePicker();
       });
+      document.getElementById('usage-account-chips')?.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('.usage-account-chip');
+        if (!btn) return;
+        onUsageAccountChipClick(btn.dataset.accountId || '');
+      });
+      document.getElementById('btn-usage-manage-accounts')?.addEventListener('click', () => {
+        if (!userIsWebSuperAdmin(currentAuthUser)) return;
+        openUsageSetupForAccount('', { allowBack: true });
+      });
+      document.getElementById('btn-usage-setup-back')?.addEventListener('click', () => {
+        leaveUsageSetupToStats();
+      });
+      document.getElementById('usage-account-list')?.addEventListener('click', (ev) => {
+        const editBtn = ev.target.closest('.usage-account-list-edit');
+        if (editBtn) {
+          openUsageSetupForAccount(editBtn.dataset.accountId || '');
+          return;
+        }
+        const delBtn = ev.target.closest('.usage-account-list-del');
+        if (delBtn) {
+          usageSetupAccountId = delBtn.dataset.accountId || '';
+          void clearUsageCredentials();
+        }
+      });
       document.getElementById('btn-usage-save')?.addEventListener('click', () => {
         void saveUsageCredentials();
       });
       document.getElementById('btn-usage-clear')?.addEventListener('click', () => {
         void clearUsageCredentials();
+      });
+      document.getElementById('usage-session-token')?.addEventListener('focus', (ev) => {
+        const el = ev.target;
+        if (el && el.value === USAGE_SESSION_TOKEN_MASK) el.value = '';
       });
     }
 
@@ -14699,6 +15014,7 @@
       const usageBtn = document.getElementById('btn-settings-usage');
       if (usageBtn) usageBtn.hidden = !(currentAuthUser?.staffId || '').trim();
       syncSettingsServiceSection();
+      syncUsageManageAccountsButton();
     }
 
     async function logoutCurrentUser() {

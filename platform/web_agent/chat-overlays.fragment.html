@@ -584,12 +584,23 @@
   <div class="usage-modal" id="usage-modal" aria-hidden="true">
     <div class="usage-bubble" id="usage-bubble" role="dialog" aria-labelledby="usage-title">
       <div class="usage-head">
-        <h3 id="usage-title">Cursor 用量</h3>
+        <div class="usage-head-main">
+          <button type="button" class="usage-head-back" id="btn-usage-setup-back" hidden>← 返回用量</button>
+          <div class="usage-head-titles">
+            <h3 id="usage-title">Cursor 用量</h3>
+            <p class="usage-head-sub" id="usage-head-sub" hidden>绑定 Token 或邮箱以拉取 Dashboard 数据</p>
+          </div>
+        </div>
         <button type="button" class="btn-close" id="btn-usage-close" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="usage-body">
         <div class="usage-stats-panel" id="usage-stats-panel">
           <div class="usage-stats-main" id="usage-stats-main">
+          <div class="usage-account-bar">
+            <span class="usage-account-bar-label">账号</span>
+            <div class="usage-account-chips" id="usage-account-chips" role="group" aria-label="选择 Cursor 账号"></div>
+            <button type="button" class="usage-account-manage" id="btn-usage-manage-accounts">管理账号</button>
+          </div>
           <div class="usage-range-toggle" role="group" aria-label="统计时间范围">
             <button type="button" class="usage-range-option active" data-range="day">本日</button>
             <button type="button" class="usage-range-option" data-range="week">本周</button>
@@ -642,27 +653,44 @@
           </div>
         </div>
         <div class="usage-setup" id="usage-setup" hidden>
-          <p class="usage-setup-title">绑定 Cursor 账号</p>
-          <p class="usage-setup-desc">
-            用量数据来自
-            <a href="https://cursor.com/dashboard/usage" target="_blank" rel="noopener noreferrer">cursor.com/dashboard/usage</a>。
-            打开该页面并登录后，在浏览器 DevTools → Network 任意请求中复制
-            <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code> 的值粘贴到下方；
-            若服务端已配置 <code>CURSOR_API_KEY</code>，也可仅填写 Cursor 登录邮箱。
-          </p>
-          <div class="usage-setup-field">
-            <label for="usage-session-token">WorkosCursorSessionToken 或 Cookie</label>
-            <input type="password" id="usage-session-token" autocomplete="off" placeholder="user_… 或 Cookie 整段" />
+          <div class="usage-setup-callout">
+            <p class="usage-setup-callout-title">如何获取凭据</p>
+            <ol class="usage-setup-steps">
+              <li>打开 <a href="https://cursor.com/dashboard/usage" target="_blank" rel="noopener noreferrer">Cursor Dashboard · Usage</a> 并保持登录</li>
+              <li>按 <kbd>F12</kbd> 打开开发者工具 → <strong>Network</strong>，刷新页面后点开任意请求</li>
+              <li>在请求头复制 <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code></li>
+            </ol>
+            <p class="usage-setup-callout-note">服务端已配置 <code>CURSOR_API_KEY</code> 时，可只填写 Cursor 登录邮箱。</p>
           </div>
-          <div class="usage-setup-field">
-            <label for="usage-cursor-email">Cursor 登录邮箱（可选，需 Admin API）</label>
-            <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
-          </div>
-          <div class="usage-setup-actions">
-            <button type="button" class="usage-setup-btn primary" id="btn-usage-save">保存并查询</button>
-            <button type="button" class="usage-setup-btn" id="btn-usage-clear">清除绑定</button>
-          </div>
-          <div class="usage-setup-status" id="usage-setup-status"></div>
+          <section class="usage-setup-section" id="usage-setup-accounts-section" hidden>
+            <div class="usage-setup-section-head">
+              <h4 class="usage-setup-section-title">已绑定</h4>
+              <span class="usage-setup-section-meta" id="usage-account-count"></span>
+            </div>
+            <div class="usage-account-list" id="usage-account-list"></div>
+          </section>
+          <section class="usage-setup-section usage-setup-form-section">
+            <h4 class="usage-setup-section-title" id="usage-setup-form-title">添加账号</h4>
+            <div class="usage-setup-fields">
+              <div class="usage-setup-field">
+                <label for="usage-account-label">显示名称</label>
+                <input type="text" id="usage-account-label" autocomplete="off" placeholder="如：个人、团队 A" />
+              </div>
+              <div class="usage-setup-field">
+                <label for="usage-session-token">Session Token 或 Cookie</label>
+                <input type="password" id="usage-session-token" autocomplete="off" placeholder="user_… 或 Cookie 整段" />
+              </div>
+              <div class="usage-setup-field">
+                <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填 · Admin API</span></label>
+                <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
+              </div>
+            </div>
+            <div class="usage-setup-actions">
+              <button type="button" class="usage-setup-btn primary" id="btn-usage-save">保存并查询</button>
+              <button type="button" class="usage-setup-btn ghost" id="btn-usage-clear">清除绑定</button>
+            </div>
+            <div class="usage-setup-status" id="usage-setup-status"></div>
+          </section>
         </div>
       </div>
     </div>

@@ -1,0 +1,67 @@
+{
+  "type": "moa",
+  "key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+  "url": "/service/vas/internal/gift-wall-stage",
+  "method": "dispatchMedalToUser",
+  "header": "",
+  "params": [
+    {
+      "title": "userId",
+      "name": "1",
+      "txt": "100430601",
+      "json": "",
+      "type": "string",
+      "value": "100430601"
+    },
+    {
+      "title": "medalId",
+      "name": "2",
+      "txt": "48",
+      "json": "",
+      "type": "string",
+      "value": "48"
+    },
+    {
+      "title": "days",
+      "name": "3",
+      "txt": "1",
+      "json": "",
+      "type": "int",
+      "value": "1"
+    },
+    {
+      "title": "orderId",
+      "name": "4",
+      "txt": "system-medal-trial",
+      "json": "",
+      "type": "string",
+      "value": "system-medal-trial"
+    }
+  ],
+  "settings": {
+    "time": "8000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_meta": {
+    "note": "dispatchMedalToUser(userId, medalId, days, orderId)。medalId 为 yaahlan_medal_config 主键；days=1 表示有效 1 天；orderId 每次须唯一（幂等键 orderId:medalId:userId）。"
+  },
+  "_registry": {
+    "id": "medal_dispatch",
+    "name": "徽章-下发",
+    "category": "徽章/勋章（vas/internal/gift-wall-stage）",
+    "description": "测试环境为用户下发活动/游戏勋章（GiftWallMoaService.dispatchMedalToUser → ActivityMedalService）。medalId 为勋章配置表主键；days 有效天数（-1 永久）；orderId 幂等单号每次换新。",
+    "prompts": [
+      "给用户 <userId|userId> 下发徽章 <medalId|徽章id> 有效 <days|天数> 天",
+      "测试环境下发勋章 medalId=<medalId> userId=<userId> days=<days>"
+    ],
+    "cli": "--medal-dispatch-user-id <userId> --medal-dispatch-medal-id <medalId> [--medal-dispatch-days <days>] [--medal-dispatch-order-id <orderId>]"
+  }
+}

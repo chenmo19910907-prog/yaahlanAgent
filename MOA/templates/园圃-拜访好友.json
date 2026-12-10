@@ -1,0 +1,57 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": "20000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/yaahlan/external/bustan/social-api",
+  "method": "visitFriend",
+  "header": "{\"userId\":\"100461128\",\"hostId\":\"100383253\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"appVersion\":\"2.6.9\",\"osVersion\":\"14\",\"mmuid\":\"test-mmuid\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"userId\":\"100461128\",\"hostId\":\"100383253\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"appVersion\":\"2.6.9\",\"osVersion\":\"14\",\"mmuid\":\"test-mmuid\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+      "type": "json",
+      "value": {
+        "userId": "100461128",
+        "hostId": "100383253",
+        "lang": "en",
+        "area": "MENA",
+        "appId": "2005",
+        "os": "android",
+        "osType": "android",
+        "appVersion": "2.6.9",
+        "osVersion": "14",
+        "mmuid": "test-mmuid",
+        "channelKey": "primary",
+        "country": "B1"
+      }
+    }
+  ],
+  "_meta": {
+    "serviceAgentRef": "bustan.social-api.visitFriend",
+    "note": "访客 userId + 园主 hostId；无批量接口，批量须循环单次调用。等级≥19、须好友，同好友日1次、全日最多3次。"
+  },
+  "_registry": {
+    "id": "bustan_visit_friend",
+    "name": "园圃-拜访好友",
+    "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+    "description": "测试环境 Bustan 好友客态拜访结算（visitFriend）。body：userId（访客）、hostId（园主）；MOA 实测 100461128→100383253 ec=200。无批量 MOA，批量拜访请循环改 userId 多次调用。",
+    "prompts": [
+      "园圃 <userId|访客> 拜访好友农场 <hostId|园主>",
+      "Bustan 用户 <userId> 拜访 <hostId> 的农场",
+      "执行 园圃-拜访好友"
+    ]
+  }
+}

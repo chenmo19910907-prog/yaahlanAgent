@@ -88,9 +88,13 @@ class CursorUsageTest(unittest.TestCase):
                         "2026-07-01": {"requests": 0, "tokens": 0},
                     },
                 )
+            cred_store = CursorUsageCredentialStore(
+                path=Path(tmp) / "creds_bounds.json"
+            )
             with patch("cursor_usage.get_cursor_usage_daily_store", return_value=store):
-                with patch("analytics_store._now_bj", return_value=fake_now):
-                    bounds = get_usage_date_bounds("alice")
+                with patch("cursor_usage.get_cursor_usage_store", return_value=cred_store):
+                    with patch("analytics_store._now_bj", return_value=fake_now):
+                        bounds = get_usage_date_bounds("alice")
             self.assertEqual(bounds["maxDate"], "2026-08-20")
             self.assertEqual(bounds["minDate"], "2026-03-01")
             self.assertEqual(bounds["earliestWithData"], "2026-03-01")

@@ -47,6 +47,8 @@ platform/dingtalk_gateway/.venv/bin/python3 platform/web_agent/open_web_agent.py
 
 须使用带 **`cursor-sdk`** 的 venv（`platform/dingtalk_gateway/.venv`），勿用系统 Python。鉴权配置：`web_agent/.env.example` → `.env.local`。
 
+**Cursor 用量提醒**：Agent 思考流中按桥接登录账号查本月请求数（10 分钟节流）；超过 **450** 次/月（`CURSOR_USAGE_ALERT_THRESHOLD`）时私聊超管一次（含账号邮箱），同账号同月不重复。禁用：`CURSOR_USAGE_ALERT_DISABLE=1`。
+
 ## 数据来源
 
 | 工具模块 | registry |

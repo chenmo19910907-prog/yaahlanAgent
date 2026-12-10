@@ -120,6 +120,8 @@ from web_file_store import (  # noqa: E402
 from analytics_store import get_analytics_store, record_chat_send  # noqa: E402
 from cursor_usage import (  # noqa: E402
     CursorAuthError,
+    clear_account_today_live_cache,
+    clear_account_usage_daily_cache,
     clear_user_today_live_cache,
     clear_user_usage_daily_cache,
     get_usage_date_bounds,
@@ -3158,7 +3160,12 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
-            return _json_response(self, get_usage_date_bounds(viewer.staff_id))
+            qs = parse_qs(parsed.query)
+            account_id = str((qs.get("accountId") or [""])[0]).strip()
+            return _json_response(
+                self,
+                get_usage_date_bounds(viewer.staff_id, account_id=account_id),
+            )
 
         if path == "/api/usage/me":
             viewer = current_web_user(self)
@@ -3168,6 +3175,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             range_key = str((qs.get("range") or ["day"])[0]).strip() or "day"
             start_date = str((qs.get("startDate") or [""])[0]).strip()
             end_date = str((qs.get("endDate") or [""])[0]).strip()
+            account_id = str((qs.get("accountId") or [""])[0]).strip()
             refresh_raw = str((qs.get("refresh") or ["0"])[0]).strip().lower()
             refresh = refresh_raw in ("1", "true", "yes")
             try:
@@ -3177,12 +3185,14 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         start_date=start_date,
                         end_date=end_date,
                         refresh=refresh,
+                        account_id=account_id,
                     )
                 else:
                     payload = summarize_cursor_user_usage(
                         viewer.staff_id,
                         range_key=range_key,
                         refresh=refresh,
+                        account_id=account_id,
                     )
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
@@ -3215,10 +3225,17 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
-            return _json_response(
-                self,
-                get_cursor_usage_store().status_for_staff(SHARED_USAGE_SCOPE),
-            )
+            payload = get_cursor_usage_store().status_for_staff(SHARED_USAGE_SCOPE)
+            try:
+                from cursor_usage_threshold_notify import resolve_bridge_usage_account
+
+                bridge_id, bridge_label, _bridge_email = resolve_bridge_usage_account()
+                if (bridge_id or "").strip():
+                    payload["bridgeAccountId"] = bridge_id.strip()
+                    payload["bridgeAccountLabel"] = (bridge_label or "").strip()
+            except Exception:
+                pass
+            return _json_response(self, payload)
 
         if path == f"{KEYNOTE_URL_PREFIX}/speech_scripts":
             return self._serve_keynote_file("speech_scripts.html")
@@ -4410,14 +4427,22 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
             try:
                 body = _read_json_body(self)
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
+            account_id = str(body.get("accountId") or "").strip()
+            label = body.get("label")
             session_token = body.get("sessionToken")
             cursor_email = body.get("cursorEmail")
-            if session_token is None and cursor_email is None:
-                return _json_response(self, {"error": "请提供 sessionToken 或 cursorEmail"}, 400)
+            if session_token is None and cursor_email is None and not account_id:
+                return _json_response(
+                    self,
+                    {"error": "请提供 sessionToken 或 cursorEmail"},
+                    400,
+                )
             try:
                 parsed = parse_cursor_session_input(str(session_token or ""))
                 normalized_token = parsed["sessionToken"] if session_token is not None else None
@@ -4430,14 +4455,20 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         workos_id=parsed_workos_id or "",
                     )
                 cred_store = get_cursor_usage_store()
-                old_creds = cred_store.get_credentials(SHARED_USAGE_SCOPE)
-                status = cred_store.upsert(
-                    SHARED_USAGE_SCOPE,
+                old_creds = (
+                    cred_store.get_account_credentials(account_id)
+                    if account_id
+                    else cred_store.get_credentials(SHARED_USAGE_SCOPE)
+                )
+                status = cred_store.upsert_account(
+                    account_id or None,
+                    label=str(label or "") if label is not None else None,
                     session_token=normalized_token if session_token is not None else None,
                     cursor_email=str(cursor_email or "") if cursor_email is not None else None,
                     team_id=parsed_team_id if session_token is not None else None,
                     workos_id=parsed_workos_id if session_token is not None else None,
                 )
+                saved_id = str(status.get("accountId") or account_id or "").strip()
                 if should_clear_usage_cache_on_credential_update(
                     old_creds,
                     session_token=normalized_token if session_token is not None else None,
@@ -4445,8 +4476,14 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     team_id=parsed_team_id if session_token is not None else None,
                     workos_id=parsed_workos_id if session_token is not None else None,
                 ):
-                    clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
-                clear_user_today_live_cache(SHARED_USAGE_SCOPE)
+                    if saved_id:
+                        clear_account_usage_daily_cache(saved_id)
+                    else:
+                        clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
+                if saved_id:
+                    clear_account_today_live_cache(saved_id)
+                else:
+                    clear_user_today_live_cache(SHARED_USAGE_SCOPE)
             except CursorAuthError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except ValueError as exc:
@@ -4819,9 +4856,19 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
-            status = get_cursor_usage_store().clear(SHARED_USAGE_SCOPE)
-            clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
-            clear_user_today_live_cache(SHARED_USAGE_SCOPE)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
+            qs = parse_qs(parsed.query)
+            account_id = str((qs.get("accountId") or [""])[0]).strip()
+            cred_store = get_cursor_usage_store()
+            if account_id:
+                status = cred_store.delete_account(account_id)
+                clear_account_usage_daily_cache(account_id)
+                clear_account_today_live_cache(account_id)
+            else:
+                status = cred_store.clear(SHARED_USAGE_SCOPE)
+                clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
+                clear_user_today_live_cache(SHARED_USAGE_SCOPE)
             return _json_response(self, {"ok": True, **status})
 
         m = re.match(rf"^/api/sessions/({SESSION_ID_PATTERN})$", path)

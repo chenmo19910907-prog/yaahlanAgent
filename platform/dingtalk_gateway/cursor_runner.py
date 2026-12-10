@@ -41,6 +41,7 @@ from task_session import TaskInterrupted, TaskSession, safe_cancel_run
 from web_agent_audit_env import pop_web_agent_audit_env, push_web_agent_audit_env
 
 REPO_ROOT = GATEWAY_DIR.parent.parent
+WEB_AGENT_DIR = GATEWAY_DIR.parent / "web_agent"
 EXECUTOR_CONFIG = GATEWAY_DIR / "config" / "executor.local.json"
 # 多用户 Agent 并行时共用 os.environ，须串行化审计 env + Agent 调用，避免 MOA 落库串号
 _AGENT_AUDIT_LOCK = threading.RLock()
@@ -153,6 +154,21 @@ def _next_agent_deadline(
     user_key: str | None,
 ) -> float | None:
     return waive_agent_timeout_deadline(deadline, user_key)
+
+
+def _spawn_cursor_usage_threshold_check() -> None:
+    """思考增量时检查桥接 Cursor 账号本月用量（节流、失败静默）。"""
+    try:
+        if str(WEB_AGENT_DIR) not in sys.path:
+            sys.path.insert(0, str(WEB_AGENT_DIR))
+        from cursor_usage_threshold_notify import spawn_maybe_check_on_thinking
+
+        spawn_maybe_check_on_thinking()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("dingtalk-gateway").debug(
+            "用量阈值检查未加载: %s",
+            exc,
+        )
 
 
 def _consume_run_stream(
@@ -297,6 +313,8 @@ def _consume_run_stream(
                 thinking = thinking_text_from_step(step)
                 if thinking and renderer.update_thinking(thinking):
                     changed = True
+                    if show_thinking:
+                        _spawn_cursor_usage_threshold_check()
                 name = tool_name_from_step(step)
                 if name:
                     key = f"{getattr(step, 'type', '')}:{name}"

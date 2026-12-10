@@ -2420,6 +2420,39 @@ def _op_yaha_task_door_add_companion_users(args: argparse.Namespace, payload: di
     )
 
 
+def _op_medal_dispatch(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    """活动/游戏勋章下发（gift-wall-stage dispatchMedalToUser）。"""
+    if args.medal_dispatch_medal_id is None:
+        raise ValueError("徽章下发需提供 --medal-dispatch-medal-id")
+    user_id = str(args.medal_dispatch_user_id).strip()
+    medal_id = str(args.medal_dispatch_medal_id).strip()
+    if not user_id or not medal_id:
+        raise ValueError("徽章下发 userId / medalId 不能为空")
+    days = 1 if args.medal_dispatch_days is None else int(args.medal_dispatch_days)
+    if days != -1 and days <= 0:
+        raise ValueError("徽章有效天数须为 -1（永久）或正整数")
+    order_id = args.medal_dispatch_order_id
+    if not order_id or not str(order_id).strip():
+        import uuid
+
+        order_id = f"system-medal-{uuid.uuid4().hex[:12]}"
+    else:
+        order_id = str(order_id).strip()
+    params = payload.get("params")
+    if not isinstance(params, list) or len(params) < 4:
+        raise ValueError("徽章下发模板须含 4 个 params")
+    payload["url"] = "/service/vas/internal/gift-wall-stage"
+    payload["method"] = "dispatchMedalToUser"
+    params[0]["value"] = params[0]["txt"] = user_id
+    params[1]["value"] = params[1]["txt"] = medal_id
+    params[2]["value"] = params[2]["txt"] = str(days)
+    params[3]["value"] = params[3]["txt"] = order_id
+    print(
+        f"徽章下发 userId={user_id} medalId={medal_id} days={days} orderId={order_id}",
+        file=sys.stderr,
+    )
+
+
 def _op_nameplate_dispatch(args: argparse.Namespace, payload: dict[str, Any]) -> None:
     """铭牌下发（voga-mts-user-backdoor execute；dispatchConfigCenterNameplateById）。"""
     if args.nameplate_dispatch_id is None:
@@ -2472,6 +2505,7 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: _yaha_appsflyer_set_user_tag_mode(a), _op_yaha_appsflyer_set_user_tag),
     (lambda a: _yaha_task_door_add_mode(a), _op_yaha_task_door_add_companion_users),
     (lambda a: a.new_user_invite_inviter_user_id is not None, _op_new_user_invite_test_add),
+    (lambda a: a.medal_dispatch_user_id is not None, _op_medal_dispatch),
     (lambda a: a.nameplate_dispatch_user_id is not None, _op_nameplate_dispatch),
     (lambda a: a.activity_gift_from_user_id is not None, _op_activity_mock_gift),
     (lambda a: _cp_ferris_tier_mode(a), _op_cp_ferris_tier),

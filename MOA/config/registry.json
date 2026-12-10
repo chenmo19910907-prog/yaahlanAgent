@@ -2179,6 +2179,41 @@
         "执行 房间-踢出名单列表"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-踢出名单列表.json \\\n  --room-kick-out-list-user-id \\\n  <userId> \\\n  --room-kick-out-list-room-id \\\n  <roomId> \\\n  [--room-kick-out-list-offset \\\n  <offset>]\n"
+    },
+    {
+      "id": "medal_dispatch",
+      "name": "徽章-下发",
+      "category": "徽章/勋章（vas/internal/gift-wall-stage）",
+      "description": "测试环境为用户下发活动/游戏勋章（GiftWallMoaService.dispatchMedalToUser → ActivityMedalService）。medalId 为勋章配置表主键；days 有效天数（-1 永久）；orderId 幂等单号每次换新。",
+      "prompts": [
+        "给用户 <userId|userId> 下发徽章 <medalId|徽章id> 有效 <days|天数> 天",
+        "测试环境下发勋章 medalId=<medalId> userId=<userId> days=<days>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/徽章-下发.json \\\n  --medal-dispatch-user-id \\\n  <userId> \\\n  --medal-dispatch-medal-id \\\n  <medalId> \\\n  [--medal-dispatch-days \\\n  <days>] \\\n  [--medal-dispatch-order-id \\\n  <orderId>]\n"
+    },
+    {
+      "id": "bustan_visit_friend",
+      "name": "园圃-拜访好友",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境 Bustan 好友客态拜访结算（visitFriend）。body：userId（访客）、hostId（园主）；MOA 实测 100461128→100383253 ec=200。无批量 MOA，批量拜访请循环改 userId 多次调用。",
+      "prompts": [
+        "园圃 <userId|访客> 拜访好友农场 <hostId|园主>",
+        "Bustan 用户 <userId> 拜访 <hostId> 的农场",
+        "执行 园圃-拜访好友"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-拜访好友.json\n"
+    },
+    {
+      "id": "bustan_browse_farm",
+      "name": "园圃-浏览好友农场",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境 Bustan 好友客态进入农场（browseFarm）。body：userId（访客）、hostId（园主）；MOA 实测 100461128→100383253 ec=200。",
+      "prompts": [
+        "园圃 <userId|访客> 浏览好友农场 <hostId|园主>",
+        "Bustan 用户 <userId> 进入 <hostId> 的农场",
+        "执行 园圃-浏览好友农场"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-浏览好友农场.json\n"
     }
   ]
 }

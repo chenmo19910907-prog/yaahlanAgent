@@ -1164,6 +1164,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Yaha 主播任务 doorAdCompanionTaskUserId：待加入 userId，逗号分隔（params[1] JSON 数组）",
     )
     parser.add_argument(
+        "--medal-dispatch-user-id",
+        help="徽章/勋章下发：用户 userId（dispatchMedalToUser）",
+    )
+    parser.add_argument(
+        "--medal-dispatch-medal-id",
+        help="徽章/勋章下发：勋章配置 id（yaahlan_medal_config.id）",
+    )
+    parser.add_argument(
+        "--medal-dispatch-days",
+        type=int,
+        help="徽章/勋章下发：有效天数（默认 1；-1 永久）",
+    )
+    parser.add_argument(
+        "--medal-dispatch-order-id",
+        help="徽章/勋章下发：幂等订单号（不传则自动生成 system-medal-随机）",
+    )
+    parser.add_argument(
         "--nameplate-dispatch-user-id",
         help="铭牌下发：用户 userId（dispatchConfigCenterNameplateById）",
     )
