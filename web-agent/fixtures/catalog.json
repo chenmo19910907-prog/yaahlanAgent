@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-08 19:18:32 北京时间",
-  "total_items": 438,
-  "module_count": 36,
+  "generated_at": "2026-12-10 19:34:58 北京时间",
+  "total_items": 441,
+  "module_count": 38,
   "modules": [
     {
       "id": "yaha",
@@ -5789,6 +5789,44 @@
       ]
     },
     {
+      "id": "园圃游戏",
+      "label": "园圃游戏",
+      "item_count": 2,
+      "categories": [
+        {
+          "name": "园圃游戏（yaahlan/external/bustan/social-api）",
+          "items": [
+            {
+              "name": "园圃-拜访好友",
+              "prompts": [
+                "园圃 <userId|访客> 拜访好友农场 <hostId|园主>",
+                "Bustan 用户 <userId> 拜访 <hostId> 的农场",
+                "执行 园圃-拜访好友"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_visit_friend"
+            },
+            {
+              "name": "园圃-浏览好友农场",
+              "prompts": [
+                "园圃 <userId|访客> 浏览好友农场 <hostId|园主>",
+                "Bustan 用户 <userId> 进入 <hostId> 的农场",
+                "执行 园圃-浏览好友农场"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_browse_farm"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "币商盘古配置",
       "label": "币商盘古配置",
       "item_count": 2,
@@ -5907,6 +5945,30 @@
               "source_tag_id": "workflow",
               "env": "tool",
               "registry_id": "pinball_multi_gift_verify"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "徽章-勋章",
+      "label": "徽章/勋章",
+      "item_count": 1,
+      "categories": [
+        {
+          "name": "徽章/勋章（vas/internal/gift-wall-stage）",
+          "items": [
+            {
+              "name": "徽章-下发",
+              "prompts": [
+                "给用户 <userId|userId> 下发徽章 <medalId|徽章id> 有效 <days|天数> 天",
+                "测试环境下发勋章 medalId=<medalId> userId=<userId> days=<days>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "medal_dispatch"
             }
           ]
         }

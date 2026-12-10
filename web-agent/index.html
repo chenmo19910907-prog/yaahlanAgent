@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <script src="demo-fixtures.js?v=20261208111832"></script>
-  <script src="demo-api.js?v=20261208111832"></script>
+  <script src="demo-fixtures.js?v=20261210113458"></script>
+  <script src="demo-api.js?v=20261210113458"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -4258,6 +4258,119 @@
       border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
       font-weight: 600;
     }
+    .usage-account-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .usage-account-bar-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      flex: 0 0 auto;
+    }
+    .usage-account-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .usage-account-chips[hidden] { display: none !important; }
+    .usage-account-chip {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text-soft);
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: border-color 180ms, background 180ms, color 180ms;
+    }
+    .usage-account-chip:hover { border-color: var(--accent); color: var(--text); }
+    .usage-account-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .usage-account-manage {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .usage-account-manage:hover { border-color: var(--accent); }
+    .usage-account-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .usage-account-list-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+    .usage-account-list-item.is-editing {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .usage-account-list-avatar {
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 650;
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .usage-account-list-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .usage-account-list-actions {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .usage-account-list-edit,
+    .usage-account-list-del {
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 160ms, color 160ms, background 160ms;
+    }
+    .usage-account-list-edit { color: var(--accent); }
+    .usage-account-list-edit:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .usage-account-list-del { color: #e57373; border-color: color-mix(in srgb, #e57373 35%, var(--border)); }
+    .usage-account-list-del:hover { border-color: #e57373; background: color-mix(in srgb, #e57373 12%, transparent); }
     .usage-range-toggle {
       display: flex;
       flex-wrap: wrap;
@@ -4583,6 +4696,7 @@
       text-align: center;
       padding: 16px 8px;
     }
+    .usage-stats-main.usage-rank-mode .usage-account-bar,
     .usage-stats-main.usage-rank-mode .usage-range-toggle,
     .usage-stats-main.usage-rank-mode .usage-date-range,
     .usage-stats-main.usage-rank-mode .usage-stats-card,
@@ -4735,70 +4849,160 @@
       color: var(--muted);
     }
     .usage-setup {
-      margin-top: 12px;
-      padding: 12px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 0;
     }
     .usage-setup[hidden] { display: none !important; }
     .usage-stats-panel[hidden] { display: none !important; }
-    .usage-setup-title {
-      margin: 0 0 8px;
-      font-size: 0.86rem;
+    .usage-setup-callout {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      margin-bottom: 16px;
+    }
+    .usage-setup-callout-title {
+      margin: 0;
+      font-size: 0.8rem;
       font-weight: 650;
       color: var(--text);
     }
-    .usage-setup-desc {
-      margin: 0 0 10px;
-      font-size: 0.74rem;
+    .usage-setup-steps {
+      margin: 8px 0 0;
+      padding-left: 1.15rem;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      color: var(--text-soft);
+    }
+    .usage-setup-steps li + li { margin-top: 4px; }
+    .usage-setup-steps a { color: var(--accent); text-decoration: none; }
+    .usage-setup-steps a:hover { text-decoration: underline; }
+    .usage-setup-steps code,
+    .usage-setup-callout-note code {
+      font-size: 0.72rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--surface) 70%, transparent);
+      border: 1px solid var(--border);
+    }
+    .usage-setup-steps kbd {
+      font-size: 0.68rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: inherit;
+    }
+    .usage-setup-callout-note {
+      margin: 10px 0 0;
+      font-size: 0.72rem;
+      line-height: 1.45;
       color: var(--muted);
-      line-height: 1.5;
+    }
+    .usage-setup-section { margin-bottom: 4px; }
+    .usage-setup-section[hidden] { display: none !important; }
+    .usage-setup-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .usage-setup-section-title {
+      margin: 0 0 10px;
+      font-size: 0.82rem;
+      font-weight: 650;
+      color: var(--text);
+    }
+    .usage-setup-section-head .usage-setup-section-title { margin-bottom: 0; }
+    .usage-setup-section-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .usage-setup-form-section {
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .usage-setup-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
     .usage-setup-field {
       display: grid;
       gap: 6px;
-      margin-bottom: 10px;
     }
     .usage-setup-field label {
-      font-size: 0.72rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-soft);
+    }
+    .usage-setup-optional {
+      font-weight: 500;
       color: var(--muted);
     }
     .usage-setup-field input {
       width: 100%;
+      min-height: 38px;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.78rem;
-      background: var(--surface);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      background: var(--bg-input, var(--surface));
       color: var(--text);
+      transition: border-color 160ms, box-shadow 160ms;
+    }
+    .usage-setup-field input:focus-visible {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
     }
     .usage-setup-actions {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      margin-top: 8px;
+      margin-top: 14px;
     }
     .usage-setup-btn {
+      min-height: 38px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--surface);
       color: var(--text);
-      font-size: 0.76rem;
-      padding: 7px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0 14px;
       cursor: pointer;
+      transition: border-color 160ms, background 160ms, color 160ms;
     }
     .usage-setup-btn.primary {
+      flex: 1 1 140px;
       border-color: var(--accent);
-      background: var(--accent-soft);
-      color: var(--accent);
+      background: var(--accent);
+      color: #fff;
     }
-    .usage-setup-btn:hover { border-color: var(--accent); }
-    .usage-setup-status {
-      margin-top: 8px;
-      font-size: 0.72rem;
+    .usage-setup-btn.primary:hover {
+      border-color: color-mix(in srgb, var(--accent) 85%, #000);
+      background: color-mix(in srgb, var(--accent) 92%, #000);
+    }
+    .usage-setup-btn.ghost {
+      border-color: transparent;
+      background: transparent;
       color: var(--muted);
-      min-height: 1em;
+    }
+    .usage-setup-btn.ghost:hover {
+      color: var(--text);
+      border-color: var(--border);
+      background: var(--bg-soft);
+    }
+    .usage-setup-status {
+      margin-top: 10px;
+      font-size: 0.74rem;
+      line-height: 1.4;
+      color: var(--muted);
+      min-height: 1.2em;
     }
     .usage-modal {
       display: flex; position: fixed; inset: 0; z-index: 120;
@@ -4824,13 +5028,50 @@
       display: flex; flex-direction: column; overflow: hidden;
       box-shadow: 0 28px 64px rgba(0,0,0,0.28);
       padding: 22px 24px;
+      max-height: min(90vh, 720px);
+    }
+    .usage-bubble.usage-panel-setup {
+      width: min(520px, 94vw);
+    }
+    .usage-body {
+      min-width: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-right: 2px;
     }
     .usage-head {
       display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
       margin-bottom: 16px;
+      flex-shrink: 0;
     }
+    .usage-head-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .usage-head-back {
+      align-self: flex-start;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0;
+      cursor: pointer;
+    }
+    .usage-head-back:hover { text-decoration: underline; }
+    .usage-head-back[hidden] { display: none !important; }
+    .usage-head-titles { min-width: 0; }
     .usage-head h3 { font-size: 1.05rem; font-weight: 650; margin: 0; }
-    .usage-body { min-width: 0; }
+    .usage-head-sub {
+      margin: 4px 0 0;
+      font-size: 0.76rem;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .usage-head-sub[hidden] { display: none !important; }
     .model-picker {
       position: relative;
     }
@@ -7440,12 +7681,23 @@
   <div class="usage-modal" id="usage-modal" aria-hidden="true">
     <div class="usage-bubble" id="usage-bubble" role="dialog" aria-labelledby="usage-title">
       <div class="usage-head">
-        <h3 id="usage-title">Cursor 用量</h3>
+        <div class="usage-head-main">
+          <button type="button" class="usage-head-back" id="btn-usage-setup-back" hidden>← 返回用量</button>
+          <div class="usage-head-titles">
+            <h3 id="usage-title">Cursor 用量</h3>
+            <p class="usage-head-sub" id="usage-head-sub" hidden>绑定 Token 或邮箱以拉取 Dashboard 数据</p>
+          </div>
+        </div>
         <button type="button" class="btn-close" id="btn-usage-close" title="关闭" aria-label="关闭">×</button>
       </div>
       <div class="usage-body">
         <div class="usage-stats-panel" id="usage-stats-panel">
           <div class="usage-stats-main" id="usage-stats-main">
+          <div class="usage-account-bar">
+            <span class="usage-account-bar-label">账号</span>
+            <div class="usage-account-chips" id="usage-account-chips" role="group" aria-label="选择 Cursor 账号"></div>
+            <button type="button" class="usage-account-manage" id="btn-usage-manage-accounts">管理账号</button>
+          </div>
           <div class="usage-range-toggle" role="group" aria-label="统计时间范围">
             <button type="button" class="usage-range-option active" data-range="day">本日</button>
             <button type="button" class="usage-range-option" data-range="week">本周</button>
@@ -7498,27 +7750,44 @@
           </div>
         </div>
         <div class="usage-setup" id="usage-setup" hidden>
-          <p class="usage-setup-title">绑定 Cursor 账号</p>
-          <p class="usage-setup-desc">
-            用量数据来自
-            <a href="https://cursor.com/dashboard/usage" target="_blank" rel="noopener noreferrer">cursor.com/dashboard/usage</a>。
-            打开该页面并登录后，在浏览器 DevTools → Network 任意请求中复制
-            <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code> 的值粘贴到下方；
-            若服务端已配置 <code>CURSOR_API_KEY</code>，也可仅填写 Cursor 登录邮箱。
-          </p>
-          <div class="usage-setup-field">
-            <label for="usage-session-token">WorkosCursorSessionToken 或 Cookie</label>
-            <input type="password" id="usage-session-token" autocomplete="off" placeholder="user_… 或 Cookie 整段" />
+          <div class="usage-setup-callout">
+            <p class="usage-setup-callout-title">如何获取凭据</p>
+            <ol class="usage-setup-steps">
+              <li>打开 <a href="https://cursor.com/dashboard/usage" target="_blank" rel="noopener noreferrer">Cursor Dashboard · Usage</a> 并保持登录</li>
+              <li>按 <kbd>F12</kbd> 打开开发者工具 → <strong>Network</strong>，刷新页面后点开任意请求</li>
+              <li>在请求头复制 <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code></li>
+            </ol>
+            <p class="usage-setup-callout-note">服务端已配置 <code>CURSOR_API_KEY</code> 时，可只填写 Cursor 登录邮箱。</p>
           </div>
-          <div class="usage-setup-field">
-            <label for="usage-cursor-email">Cursor 登录邮箱（可选，需 Admin API）</label>
-            <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
-          </div>
-          <div class="usage-setup-actions">
-            <button type="button" class="usage-setup-btn primary" id="btn-usage-save">保存并查询</button>
-            <button type="button" class="usage-setup-btn" id="btn-usage-clear">清除绑定</button>
-          </div>
-          <div class="usage-setup-status" id="usage-setup-status"></div>
+          <section class="usage-setup-section" id="usage-setup-accounts-section" hidden>
+            <div class="usage-setup-section-head">
+              <h4 class="usage-setup-section-title">已绑定</h4>
+              <span class="usage-setup-section-meta" id="usage-account-count"></span>
+            </div>
+            <div class="usage-account-list" id="usage-account-list"></div>
+          </section>
+          <section class="usage-setup-section usage-setup-form-section">
+            <h4 class="usage-setup-section-title" id="usage-setup-form-title">添加账号</h4>
+            <div class="usage-setup-fields">
+              <div class="usage-setup-field">
+                <label for="usage-account-label">显示名称</label>
+                <input type="text" id="usage-account-label" autocomplete="off" placeholder="如：个人、团队 A" />
+              </div>
+              <div class="usage-setup-field">
+                <label for="usage-session-token">Session Token 或 Cookie</label>
+                <input type="password" id="usage-session-token" autocomplete="off" placeholder="user_… 或 Cookie 整段" />
+              </div>
+              <div class="usage-setup-field">
+                <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填 · Admin API</span></label>
+                <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
+              </div>
+            </div>
+            <div class="usage-setup-actions">
+              <button type="button" class="usage-setup-btn primary" id="btn-usage-save">保存并查询</button>
+              <button type="button" class="usage-setup-btn ghost" id="btn-usage-clear">清除绑定</button>
+            </div>
+            <div class="usage-setup-status" id="usage-setup-status"></div>
+          </section>
         </div>
       </div>
     </div>
@@ -7618,6 +7887,6 @@
 <!-- @wa-mobile-overlay-defer-end@ -->
 
   <script src="panel_scripts_boot.js?v=20251126h" defer></script>
-  <script src="chat-app.js?v=20251127m" defer></script>
+  <script src="chat-app.js?v=20251210a" defer></script>
 </body>
 </html>

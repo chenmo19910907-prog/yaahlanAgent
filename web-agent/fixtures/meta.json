@@ -4,14 +4,54 @@
   "projectId": "yaahlan",
   "mcp_count": 6,
   "skills_count": 12,
-  "modules_count": 36,
-  "capabilities_count": 438,
+  "modules_count": 38,
+  "capabilities_count": 441,
   "defaultAgentModel": "composer-2.5",
   "agentModels": [
     {
       "id": "composer-2.5",
       "label": "Composer 2.5（默认）",
       "description": "默认推荐，能力完整"
+    },
+    {
+      "id": "composer-2",
+      "label": "Composer 2",
+      "description": "上一代 Composer"
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "label": "Claude Sonnet 4.5",
+      "description": "均衡速度与质量"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "label": "Claude Opus 4.6",
+      "description": "复杂推理与长文档"
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "label": "GPT-5.3 Codex",
+      "description": "代码与工具调用"
+    },
+    {
+      "id": "gpt-5.4",
+      "label": "GPT-5.4",
+      "description": "通用 GPT"
+    },
+    {
+      "id": "gemini-2.5-flash",
+      "label": "Gemini 2.5 Flash",
+      "description": "轻量快速"
+    },
+    {
+      "id": "grok-4.5",
+      "label": "Grok 4.5",
+      "description": ""
+    },
+    {
+      "id": "kimi-k3",
+      "label": "Kimi K3",
+      "description": "长上下文"
     }
   ],
   "externalAgents": [
