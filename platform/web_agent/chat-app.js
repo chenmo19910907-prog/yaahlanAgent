@@ -1,4 +1,17 @@
     const API = '';
+
+    function webConfirm(message, options) {
+      const dlg = window.WebAgentDialog;
+      if (dlg) return dlg.confirm(message, options);
+      return Promise.resolve(window.confirm(message));
+    }
+    function webAlert(message, options) {
+      const dlg = window.WebAgentDialog;
+      if (dlg) return dlg.alert(message, options);
+      window.alert(message);
+      return Promise.resolve();
+    }
+
     let currentSessionId = '';
     const LEGACY_SESSION_STORAGE_KEY = 'web_agent_session';
     /** @type {{ staffId?: string, displayName?: string, isAdmin?: boolean } | null} */
@@ -1111,7 +1124,7 @@
     async function downloadMessageFile(url, name) {
       const target = (url || '').trim();
       if (!target) {
-        alert('文件链接无效');
+        await webAlert('文件链接无效');
         return;
       }
       try {
@@ -1130,7 +1143,7 @@
         link.remove();
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       } catch (err) {
-        alert(err?.message || '下载失败');
+        await webAlert(err?.message || '下载失败');
       }
     }
 
@@ -1138,13 +1151,13 @@
       const container = document.getElementById('messages');
       if (!container || container.dataset.fileDownloadBound === '1') return;
       container.dataset.fileDownloadBound = '1';
-      container.addEventListener('click', (event) => {
+      container.addEventListener('click', async (event) => {
         const link = event.target.closest('.msg-file-link');
         if (!link) return;
         const url = link.getAttribute('data-download-url') || link.getAttribute('href') || '';
         if (!url || url === '#') {
           event.preventDefault();
-          alert('文件尚未就绪，请稍候刷新页面后重试');
+          await webAlert('文件尚未就绪，请稍候刷新页面后重试');
           return;
         }
         event.preventDefault();
@@ -1595,11 +1608,11 @@
         const bodyEl = msgEl.querySelector('.msg-body');
         const markdown = bodyEl ? getMessageMarkdown(bodyEl) : '';
         if (!markdown) {
-          alert('暂无内容可分享');
+          await webAlert('暂无内容可分享');
           return;
         }
         if (isGuestMode()) {
-          alert('请先登录后再分享消息');
+          await webAlert('请先登录后再分享消息');
           return;
         }
         const question = findPrecedingUserQuestion(msgEl);
@@ -1654,7 +1667,7 @@
       const files = Array.from(fileList || []);
       for (const file of files) {
         if (pendingAttachments.length >= maxAttachments()) {
-          alert(`最多上传 ${maxAttachments()} 个附件`);
+          await webAlert(`最多上传 ${maxAttachments()} 个附件`);
           break;
         }
         if (!isAllowedAttachment(file)) {
@@ -1664,7 +1677,7 @@
         const isImage = isImageFile(file);
         const limit = isImage ? MAX_IMAGE_BYTES : (meta.maxFileBytes || MAX_FILE_BYTES);
         if (file.size > limit) {
-          alert(`文件过大（>${limit / (1024 * 1024)}MB）：${file.name}`);
+          await webAlert(`文件过大（>${limit / (1024 * 1024)}MB）：${file.name}`);
           continue;
         }
         const data_base64 = await readFileAsBase64(file);
@@ -3477,16 +3490,16 @@
       }
     }
 
-    function confirmServiceRestart(target, silent) {
+    async function confirmServiceRestart(target, silent) {
       if (target === 'web_agent') {
-        return window.confirm(
+        return await webConfirm(
           '确定重启 Web Agent？\n\n进行中的 Agent 任务可能被中断，页面可能短暂断开连接。',
         );
       }
       const notifyHint = silent
         ? '已勾选静默：不向钉钉群推送启停通知。'
         : '未勾选静默：将向钉钉群推送启停通知。';
-      return window.confirm(
+      return await webConfirm(
         `确定重启钉钉网关？\n\n${notifyHint}\n进行中的 @ 机器人任务可能受影响。`,
       );
     }
@@ -3498,7 +3511,7 @@
         return;
       }
       const silent = isServiceRestartSilent();
-      if (!confirmServiceRestart(target, silent)) return;
+      if (!(await confirmServiceRestart(target, silent))) return;
       serviceRestartInFlight = true;
       setServiceRestartButtonPhase(target, 'pending');
       syncServiceRestartButtonsDisabled();
@@ -5420,7 +5433,7 @@
             sortSessionsCache();
           }
           renderSessionList();
-          alert(data.error || '操作失败');
+          await webAlert(data.error || '操作失败');
           return;
         }
         const idx = sessionsCache.findIndex(s => s.id === session.id);
@@ -5434,7 +5447,7 @@
           sortSessionsCache();
         }
         renderSessionList();
-        alert('操作失败，请稍后重试');
+        await webAlert('操作失败，请稍后重试');
       } finally {
         sessionPinBusy.delete(session.id);
       }
@@ -5546,7 +5559,7 @@
       try {
         await saveTask;
       } catch (err) {
-        alert(err?.message || '保存失败，请稍后重试');
+        await webAlert(err?.message || '保存失败，请稍后重试');
         if (sessionRenameInputEl) {
           sessionRenameInputEl.disabled = false;
           sessionRenameInputEl.focus();
@@ -5904,12 +5917,12 @@
     async function submitMessageForward() {
       if (forwardSaving) return;
       if (!forwardPendingText) {
-        alert('暂无内容可分享');
+        await webAlert('暂无内容可分享');
         await enqueueForwardModalTransition(() => setForwardModalOpen(false));
         return;
       }
       if (!forwardDraftIds.size) {
-        alert('请至少选择一位接收人或群聊');
+        await webAlert('请至少选择一位接收人或群聊');
         return;
       }
       const recipientStaffIds = [];
@@ -5942,7 +5955,7 @@
           }
           await loadShareableWebUsers({ force: true });
           renderForwardList();
-          alert(data.error || '分享失败');
+          await webAlert(data.error || '分享失败');
           return;
         }
         const prunedGroupIds = Array.isArray(data.pruned_group_ids) ? data.pruned_group_ids : [];
@@ -5959,7 +5972,7 @@
         }
         await enqueueForwardModalTransition(() => setForwardModalOpen(false));
       } catch (_) {
-        alert('分享失败，请稍后重试');
+        await webAlert('分享失败，请稍后重试');
       } finally {
         forwardSaving = false;
         if (confirmBtn) confirmBtn.disabled = false;
@@ -5988,6 +6001,68 @@
       if (filterBtn) filterBtn.hidden = !show;
     }
 
+    function isWebSessionCollaborator(item) {
+      if (!item || item.source !== 'web' || item.open_api_session) return false;
+      if (isGuestMode()) return false;
+      if (isOwnWebSession(item)) return false;
+      return item.is_collaborator === true;
+    }
+
+    function syncLeaveCollaborationVisibility(show) {
+      const leaveBtn = document.getElementById('btn-leave-collaboration');
+      if (leaveBtn) leaveBtn.hidden = !show;
+    }
+
+    function evictSessionFromCache(sessionId) {
+      const sid = String(sessionId || '').trim();
+      if (!sid) return;
+      sessionsCache = sessionsCache.filter((s) => s.id !== sid);
+      sessionsCacheAll = sessionsCacheAll.filter((s) => s.id !== sid);
+      sessionsCacheById.delete(sid);
+      syncSessionListFromCache();
+    }
+
+    let leaveCollaborationSaving = false;
+
+    async function leaveSessionCollaboration() {
+      if (leaveCollaborationSaving || !currentSessionId) return;
+      const item = getSessionFromCache(currentSessionId);
+      if (!isWebSessionCollaborator(item)) return;
+      const title = (item.display_title || item.title || '该对话').trim() || '该对话';
+      if (!await webConfirm(`确定退出共建对话「${title}」？退出后将无法继续查看或发送消息。`)) return;
+      leaveCollaborationSaving = true;
+      const leaveBtn = document.getElementById('btn-leave-collaboration');
+      if (leaveBtn) leaveBtn.disabled = true;
+      const leftSessionId = currentSessionId;
+      try {
+        const res = await fetch(
+          `/api/sessions/${encodeURIComponent(leftSessionId)}/collaborators/self`,
+          { method: 'DELETE' },
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          await webAlert(data.error || '退出共建失败');
+          return;
+        }
+        evictSessionFromCache(leftSessionId);
+        sessionMessagesCache.delete(leftSessionId);
+        if (currentSessionId === leftSessionId) {
+          currentSessionId = '';
+          clearMessagesDomRendered();
+          showEmptyState({ animate: false });
+          await restoreOrCreateInitialSession({ animate: false });
+        }
+        updateDingtalkOwnerBar();
+        renderSessionList();
+      } catch (_) {
+        await webAlert('退出共建失败，请稍后重试');
+      } finally {
+        leaveCollaborationSaving = false;
+        if (leaveBtn) leaveBtn.disabled = false;
+        syncLeaveCollaborationVisibility(isWebSessionCollaborator(getSessionFromCache(currentSessionId)));
+      }
+    }
+
     function buildOwnerBarLabelHtml(kind, owner) {
       let html = `<span class="owner-bar-kind">${escapeHtml(kind)}</span>`;
       html += `<span class="owner-bar-sep"> · </span>`;
@@ -6007,6 +6082,7 @@
         labelEl.innerHTML = buildOwnerBarLabelHtml('钉钉会话', owner);
         if (metaEl) metaEl.textContent = '（仅查看）';
         syncCollaboratorFilterVisibility(false);
+        syncLeaveCollaborationVisibility(false);
       } else if (item?.source === 'web' && owner) {
         bar.hidden = false;
         const collabNames = (item.web_collaborators || [])
@@ -6024,11 +6100,13 @@
         labelEl.innerHTML = buildOwnerBarLabelHtml(webKind, owner);
         if (metaEl) metaEl.textContent = meta;
         syncCollaboratorFilterVisibility(isOwnWebSession(item));
+        syncLeaveCollaborationVisibility(isWebSessionCollaborator(item));
       } else {
         bar.hidden = true;
         labelEl.innerHTML = '';
         if (metaEl) metaEl.textContent = '';
         syncCollaboratorFilterVisibility(false);
+        syncLeaveCollaborationVisibility(false);
       }
     }
 
@@ -6207,7 +6285,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          alert(data.error || '保存失败');
+          await webAlert(data.error || '保存失败');
           return;
         }
         patchSessionCacheEntry(currentSessionId, {
@@ -6225,7 +6303,7 @@
         renderSessionList();
         await setCollaboratorsModalOpen(false);
       } catch (_) {
-        alert('保存失败，请稍后重试');
+        await webAlert('保存失败，请稍后重试');
       } finally {
         collaboratorsSaving = false;
         if (confirmBtn) confirmBtn.disabled = false;
@@ -6762,7 +6840,7 @@
       } catch (err) {
         run.cancelling = false;
         updateInputState();
-        alert(err.message || '中断失败');
+        await webAlert(err.message || '中断失败');
       } finally {
         sessionCancelFlights.delete(sessionId);
         resolveCancelFlight?.();
@@ -10060,9 +10138,9 @@
       return true;
     }
 
-    function fillInputFromMoaRecord({ text, attachments, suggestExternalAgents }) {
+    async function fillInputFromMoaRecord({ text, attachments, suggestExternalAgents }) {
       if (currentSessionReadOnly) {
-        alert('当前会话只读，无法编辑输入框');
+        await webAlert('当前会话只读，无法编辑输入框');
         return false;
       }
       if (Array.isArray(suggestExternalAgents) && suggestExternalAgents.length) {
@@ -11491,6 +11569,9 @@
       if (opening) await closeSettingsModal();
       setMessageBoardOpen(opening);
     });
+    document.getElementById('btn-leave-collaboration')?.addEventListener('click', () => {
+      leaveSessionCollaboration();
+    });
     document.getElementById('btn-session-collaborators')?.addEventListener('click', () => {
       setCollaboratorsModalOpen(true);
     });
@@ -12488,7 +12569,7 @@
       if (openApiLoading) return;
       const hadToken = !!resolveOpenApiTokenPlain()
         || !!document.getElementById('open-api-token-input')?.placeholder?.includes('已生成');
-      if (hadToken && !window.confirm('重新生成将使旧 Token 立即失效，是否继续？')) return;
+      if (hadToken && !await webConfirm('重新生成将使旧 Token 立即失效，是否继续？')) return;
       openApiLoading = true;
       renderOpenApiTokenField();
       try {

@@ -261,6 +261,30 @@ class WebMoaCallLogTests(unittest.TestCase):
             "用户 100301334 调整 CP 等级至 9",
         )
 
+    def test_sing_contest_home_signup_operation_shows_chinese(self) -> None:
+        svc = "/service/vas/external/sing-contest"
+        self.assertEqual(
+            format_operation_display(
+                "sing_home_100207299",
+                method="homePage",
+                params_summary="userId=100207299，lang=en",
+                account_summary="100207299 等 5 个账号",
+                call_count=5,
+                service_url=svc,
+            ),
+            "100207299 等 5 个账号各查询歌唱大赛活动主页",
+        )
+        self.assertEqual(
+            format_operation_display(
+                "_hp_100207299",
+                method="signupInfo",
+                params_summary="userId=100207299，lang=en",
+                account_summary="100207299",
+                service_url=svc,
+            ),
+            "用户 100207299 查询歌唱大赛报名信息",
+        )
+
     def test_account_hint_omits_momo_id(self) -> None:
         payload = {
             "momoId": "df4c6f364f9fcae3",

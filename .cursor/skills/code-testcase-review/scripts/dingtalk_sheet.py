@@ -279,9 +279,21 @@ def _merge_b7_branches(repos: list[dict], b7_branches: list[str]) -> list[dict]:
     return repos
 
 
+def extract_sheet_layout_context(values: list[list]) -> dict:
+    """
+    仅解析表布局（写回禁区、用例起止行），不读取覆盖率行 C/D 或备注中的仓/分支。
+    仓库与分支由 Agent 在读用例后按功能模块推断。
+    """
+    return {
+        "case_start_row": detect_case_start_row(values),
+        "protected_end_row": protected_row_end(values),
+    }
+
+
 def extract_sheet_git_context(values: list[list]) -> dict:
     """
-    汇总拉代码所需信息。
+    汇总拉代码所需信息（遗留：覆盖率 C/D、E 备注）。
+    代码×用例审查工作流已改为 Agent 按功能推断仓/分支；新流程请用 extract_sheet_layout_context。
     返回 {"repos", "requirement_branches", "case_start_row", "protected_end_row"}。
     优先：覆盖率配置行 C/D；其次 E 列备注；B7 C/D 分支补全。
     """
@@ -339,21 +351,21 @@ async def write_range(token: str, op: str, workbook_id: str, sheet_id: str,
 async def mark_fail(token: str, op: str, workbook_id: str, sheet_id: str,
                      row_nums: list[int], reason: str = "") -> None:
     """
-    在指定行的 E 列写入 'fail'，可选在 F 列写原因。
+    在指定行的 O 列写入 'fail'，可选在 P 列写原因。
     """
     import httpx
 
     async with httpx.AsyncClient(timeout=20) as c:
         for row in row_nums:
             if reason:
-                rng = f"E{row}:F{row}"
+                rng = f"O{row}:P{row}"
                 val = [["fail", reason]]
             else:
-                rng = f"E{row}"
+                rng = f"O{row}"
                 val = [["fail"]]
             url = f"{API_BASE}/workbooks/{workbook_id}/sheets/{sheet_id}/ranges/{rng}?operatorId={op}"
             r = await c.put(url, headers=_auth_headers(token), json={"values": val})
-            print(f"  行{row} E列 → fail {'(+ reason)' if reason else ''}，状态 {r.status_code}")
+            print(f"  行{row} O列 → fail {'(+ reason)' if reason else ''}，状态 {r.status_code}")
 
 
 # ── 同步 HTTP（无 httpx 时 Web Agent / 本机 CLI 使用）────────────────────
@@ -430,7 +442,7 @@ def mark_fail_sync(
     items: list[tuple[int, str]],
 ) -> None:
     for row, reason in items:
-        rng = f"E{row}:F{row}" if reason else f"E{row}"
+        rng = f"O{row}:P{row}" if reason else f"O{row}"
         val = [["fail", reason[:450]]] if reason else [["fail"]]
         url = f"{API_BASE}/workbooks/{workbook_id}/sheets/{sheet_id}/ranges/{rng}?operatorId={op}"
         _http_put_sync(url, token, {"values": val})

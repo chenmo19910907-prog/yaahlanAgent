@@ -55,6 +55,9 @@
 | 2026-07-28 | `/yaahlan/trick/cpLoveChest/getCpLoveChestHomepage` | `/service/yaahlan-trick/external/cp-love-chest` | `getCpLoveChestHomepage` | params=`userId`,`cpUserId`；读 `data.currentLoveValue`（15天周期爱意值）；**不是** cp-moa loveValue |
 | 2026-07-28 | （MOA 后门） | `/service/yaahlan/user/cp-moa` | `addCpLoveValue` | params=`userId`,`remoteId`,`value`(long)；**CP 总恩爱值 loveValue**；须已有 CP；**不更新**宝箱 currentLoveValue |
 | 2026-07-28 | （MOA 后门） | `/service/vas/external/cp-stage` | `addCpFerrisWheelValue` | params=`userId1`,`userId2`,`value`(long)；摩天轮活动期周期榜；**不是**宝箱 currentLoveValue |
+| 2026-12-11 | `/yaahlan/activity/singingContest/signupSubmit` | `/service/vas/external/sing-contest` | `signupSubmit` | body：`userId`、`roomId`、`whatsappNumber`、`audios`（JSON 字符串，含 guid/audioFormat/duration）；Tunnel `100414599`（13311111117）报名音频 guid=3269FF4C-CC25-133F-D9D1-503D5862C69220261211；MOA `歌唱大赛-报名提交.json` 代理 ec=200 |
+| 2026-12-11 | `POST /backend/vas/singContest/approveContestant`（yaahlan-admin） | `/service/vas/internal/sing-contest` | `approveContestant` | body：`userId`、`recordId`（待审音频记录）；与后台 CMS 审核通过同源；13311111117 抓包 userId=100414599 recordId=33；须先报名进入待审核；MOA `歌唱大赛-审核通过选手.json` 代理 ec=200 |
+| 2026-12-11 | `POST /backend/vas/singContest/listContestants`（yaahlan-admin） | `/service/vas/internal/sing-contest` | `listContestants` | body：`page`、`size`、`untilTime`（毫秒）；分页查询报名选手；抓包 page=1 size=20 untilTime=1796985350418；MOA `歌唱大赛-报名用户列表.json` 代理 ec=200 totalSize=8 |
 
 ## 待抓包验证（PK 提款机 · 赛况列表 tab）
 

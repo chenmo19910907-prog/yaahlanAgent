@@ -144,6 +144,11 @@ _TECHNICAL_OPERATION_RE = re.compile(
     r")$",
     re.I,
 )
+# Agent 临时 MOA payload（.tmp/sing_home_*、_hp_* 等），不宜作为操作历史标题
+_TEMP_SING_CONTEST_PAYLOAD_RE = re.compile(
+    r"^(?:sing_(?:home|signup)(?:_info)?|sing_contest_home|_hp(?:_verify)?)_\d+$",
+    re.I,
+)
 _METHOD_IN_COMMAND_RE = re.compile(r"--method\s+(\S+)")
 
 
@@ -170,6 +175,8 @@ def _is_technical_operation_label(label: str, *, method: str = "") -> bool:
             return True
         if _METHOD_DOT_SUFFIX_RE.match(s):
             return True
+    if _TEMP_SING_CONTEST_PAYLOAD_RE.match(s):
+        return True
     return False
 
 
@@ -751,12 +758,17 @@ def _operation_subject(
     return f"{batch_n} 个账号"
 
 
+def _is_sing_contest_service(service_url: str) -> bool:
+    return "sing-contest" in (service_url or "").strip()
+
+
 def build_semantic_operation_summary(
     method: str,
     params_summary: str,
     *,
     account_summary: str = "",
     call_count: int = 1,
+    service_url: str = "",
 ) -> str:
     """生成可读操作描述（如「用户 100465989 增加 1 VIP经验值」）。"""
     meth = (method or "").strip()
@@ -866,6 +878,15 @@ def build_semantic_operation_summary(
         if batch_n > 1:
             return f"{subject}各调整 CP 等级至 {level}"
         return f"用户 {uid} 调整 CP 等级至 {level}"
+    if _is_sing_contest_service(service_url):
+        if meth == "homePage" and (uid or batch_n > 1):
+            if batch_n > 1:
+                return f"{subject}各查询歌唱大赛活动主页"
+            return f"用户 {uid} 查询歌唱大赛活动主页"
+        if meth == "signupInfo" and (uid or batch_n > 1):
+            if batch_n > 1:
+                return f"{subject}各查询歌唱大赛报名信息"
+            return f"用户 {uid} 查询歌唱大赛报名信息"
 
     if uid and params.get("num"):
         reg = _method_operation_name(meth)
@@ -884,12 +905,14 @@ def format_operation_display(
     params_summary: str = "",
     account_summary: str = "",
     call_count: int = 1,
+    service_url: str = "",
 ) -> str:
     semantic = build_semantic_operation_summary(
         method,
         params_summary,
         account_summary=account_summary,
         call_count=call_count,
+        service_url=service_url,
     )
     if semantic:
         return semantic
@@ -1580,6 +1603,7 @@ def _refresh_tool_operation_field(entry: dict[str, Any]) -> None:
             params_summary=params_text,
             account_summary=merged_account,
             call_count=batch_total,
+            service_url=str(entry.get("serviceUrl") or ""),
         )
         return
     if source == "admin":
@@ -1766,6 +1790,7 @@ def record_moa_call(
         params_summary=params_summary,
         account_summary=account,
         call_count=1,
+        service_url=service_url,
     )
     moa_interface = format_moa_interface_display(service_url=service_url, method=method)
     record_tool_call(

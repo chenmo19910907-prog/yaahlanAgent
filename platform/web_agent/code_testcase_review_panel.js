@@ -106,7 +106,7 @@
             <p class="guild-pangu-usage-readonly" data-ctr-usage-note></p>
             <label class="guild-pangu-field guild-pangu-field--compact">
               <span>补充说明 <em class="guild-pangu-field-tag">本机保存</em></span>
-              <textarea rows="2" data-ctr-user-note autocomplete="off" placeholder="Sheet 名、范围、指定仓…"></textarea>
+              <textarea rows="2" data-ctr-user-note autocomplete="off" placeholder="Sheet 名、版本分支、功能关键词…"></textarea>
             </label>
           </div>
           <label class="guild-pangu-field guild-pangu-field--primary is-primary-field">
@@ -269,8 +269,9 @@
       lines.push(
         '',
         `Skill：${skill}`,
-        '前置：python3 DevCode/voga_pull_execute.py',
-        '约束：voga-repos 只读；审查先出草案；用户确认写回后再写 E/F',
+        '① 拉代码：python3 DevCode/voga_pull_execute.py（基线）；定仓后 --repo / fe_pull --feature checkout',
+        '② 读用例后按功能模块推断仓/分支（禁止读表内覆盖率行 C/D）',
+        '约束：voga-repos 只读；审查先出草案；用户确认写回后再写 O/P',
         'registry：code_testcase_review',
       );
       return lines.join('\n');

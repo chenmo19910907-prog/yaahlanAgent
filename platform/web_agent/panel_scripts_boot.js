@@ -23,7 +23,7 @@
     'yaha_pangu_panel.js?v=20261125a',
     'yaha_trade_union_entrance_panel.js?v=20261126b',
     'dealer_recharge_auth_panel.js?v=20261124b',
-    'code_testcase_review_panel.js?v=20261110c',
+    'code_testcase_review_panel.js?v=20261211a',
     'code_multilang_review_panel.js?v=20261111b',
     'moa_record_panel.js?v=20260803d',
   ];

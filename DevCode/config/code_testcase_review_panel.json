@@ -1,11 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "category": "开发代码（代码开发中）",
   "registry_id": "code_testcase_review",
   "doc_note": "Agent 按 Skill 串行执行，非一键脚本。",
   "web_usage": {
     "title": "代码×用例交叉审查",
-    "env_hint": "本机 voga-repos + 钉钉用例表 · 代码只读 · 审查后先出草案 · 确认后再写 E/F 与补用例",
+    "env_hint": "本机 voga-repos + 钉钉用例表 · 代码只读 · 审查后先出草案 · 确认后再写 O/P 与补用例",
     "field_help": {
       "sheetUrl": "钉钉 AliDocs 链接（须含 workbookId）",
       "sheetName": "可选；留空由 Agent 列举确认"
@@ -18,24 +18,24 @@
       "doc_index": 0,
       "name": "全流程（①→⑤）",
       "guide_short": "①→⑤ 一次跑完",
-      "usage_note": "读 A–F · B7 覆盖率行 C/D 拉仓 → 比对 → 输出 fail/补用例草案 · 询问是否写回 · 确认后再 mark-fail/append · 写后复核。",
-      "prompt": "读取用例表 <sheetUrl> Sheet：<sheetName>，结合服务端和前端仓库及代码分析哪些不符合用例并整理E标fail、F写原因及末尾补用例草案→先不写表，询问是否写回，用户确认写回后再写表并复核"
-    },
-    {
-      "key": "read_sheet",
-      "doc_index": 1,
-      "name": "① 读用例",
-      "guide_short": "A:E 与备注",
-      "usage_note": "先 sheet-info；覆盖率行 C=仓库 D=分支（可多行）；用例自 case_start_row 起。",
-      "prompt": "读取用例表 <sheetUrl> 准备代码交叉审查"
+      "usage_note": "① voga_pull 基线 → ② 读 A–F + 按功能模块推断仓/分支并 checkout/pull（不读表内 C/D 覆盖率行）→ ③ 比对 → 输出 fail/补用例草案 → 询问是否写回 → 确认后再写表。",
+      "prompt": "拉取开发代码后读取用例表 <sheetUrl> Sheet：<sheetName>，根据用例功能模块自动分析涉及的代码仓库与分支（勿从表内覆盖率行 C/D 读取），checkout 后结合代码分析哪些不符合用例并整理O标fail、P写原因及末尾补用例草案→先不写表，询问是否写回，用户确认写回后再写表并复核"
     },
     {
       "key": "pull_repos",
-      "doc_index": 2,
-      "name": "② 拉代码",
+      "doc_index": 1,
+      "name": "① 拉代码",
       "guide_short": "voga_pull",
-      "usage_note": "python3 DevCode/voga_pull_execute.py（或 --repo）；按 E 列 checkout/pull 至 voga-repos/。禁止 commit/push。",
-      "prompt": "拉取开发代码并按用例表 E 列更新 voga-repos"
+      "usage_note": "python3 DevCode/voga_pull_execute.py 更新九仓基线；读用例定仓后再 --repo / fe_pull --feature 切分支。禁止 commit/push。",
+      "prompt": "拉取开发代码（voga-repos 九仓基线更新）"
+    },
+    {
+      "key": "read_sheet",
+      "doc_index": 2,
+      "name": "② 读用例",
+      "guide_short": "读表+定仓",
+      "usage_note": "sheet-info 仅取布局（case_start_row/保护区）；读 A–F 用例；从 B 列功能模块+关键词在 voga-repos grep / fe_feature_repos 推断仓与分支并 checkout；禁止用覆盖率行 C/D。",
+      "prompt": "读取用例表 <sheetUrl> 并按功能自动分析涉及仓库与分支后 checkout，准备代码交叉审查"
     },
     {
       "key": "cross_check",
@@ -49,8 +49,8 @@
       "key": "mark_fail",
       "doc_index": 4,
       "name": "④ 标注",
-      "guide_short": "E fail",
-      "usage_note": "不符项：草案 E fail + F 原因；不改 A–D；默认不写表，确认后再 mark-fail。",
+      "guide_short": "O fail",
+      "usage_note": "不符项：草案 O fail + P 原因；不改 A–D；默认不写表，确认后再 mark-fail。",
       "prompt": "读取用例结合代码标注fail <sheetUrl>"
     },
     {

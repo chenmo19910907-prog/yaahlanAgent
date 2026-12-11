@@ -24,7 +24,7 @@ sys.path.insert(0, str(SKILL_SCRIPTS))
 
 from dingtalk_sheet import (  # noqa: E402
     detect_case_start_row,
-    extract_sheet_git_context,
+    extract_sheet_layout_context,
     find_last_case_row_from_values,
     find_sheet_id_sync,
     get_token_sync,
@@ -48,7 +48,7 @@ def _resolve_sheet(url: str, sheet: str) -> tuple[str, str, str, str]:
 def cmd_sheet_info(url: str, sheet: str) -> int:
     wb, sid, token, op = _resolve_sheet(url, sheet)
     values = read_range_sync(token, op, wb, sid, "A1:D850")
-    ctx = extract_sheet_git_context(values)
+    ctx = extract_sheet_layout_context(values)
     last = find_last_case_row_from_values(values)
     payload = {
         "workbook_id": wb,
@@ -57,8 +57,9 @@ def cmd_sheet_info(url: str, sheet: str) -> int:
         "protected_end_row": ctx["protected_end_row"],
         "last_case_row": last,
         "append_start_row": max(last + 1, ctx["protected_end_row"] + 1),
-        "repos": ctx["repos"],
-        "requirement_branches": ctx["requirement_branches"],
+        "repo_resolution": "agent_inferred_from_case_modules",
+        "repos": [],
+        "requirement_branches": [],
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0
@@ -108,11 +109,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="代码×用例审查 · 钉钉表 IO")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_info = sub.add_parser("sheet-info", help="解析表布局、仓库分支、补写起始行")
+    p_info = sub.add_parser("sheet-info", help="解析表布局与补写起始行（仓/分支由 Agent 按功能推断）")
     p_info.add_argument("--url", required=True)
     p_info.add_argument("--sheet", required=True)
 
-    p_fail = sub.add_parser("mark-fail", help="批量写 E/F")
+    p_fail = sub.add_parser("mark-fail", help="批量写 O/P")
     p_fail.add_argument("--url", required=True)
     p_fail.add_argument("--sheet", required=True)
     p_fail.add_argument("--items", type=Path, required=True)

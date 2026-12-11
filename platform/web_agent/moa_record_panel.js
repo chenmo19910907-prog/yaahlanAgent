@@ -5,6 +5,13 @@
 (function (global) {
   'use strict';
 
+  function webAlert(message, options) {
+    const dlg = global.WebAgentDialog;
+    if (dlg) return dlg.alert(message, options);
+    global.alert(message);
+    return Promise.resolve();
+  }
+
   const MODES = [
     {
       id: 'screenshot',
@@ -277,10 +284,10 @@
     const nameEl = zone.querySelector('.moa-record-dropzone-name');
     const fieldName = input.name;
 
-    const setFile = (file) => {
+    const setFile = async (file) => {
       if (!file) return;
       if (!(file.type || '').startsWith('image/')) {
-        alert('请上传图片文件（PNG / JPG / WebP）');
+        await webAlert('请上传图片文件（PNG / JPG / WebP）');
         return;
       }
       this._fileMap[fieldName] = file;
@@ -321,7 +328,7 @@
     });
   };
 
-  MoaRecordPanel.prototype.collectFormData = function collectFormData() {
+  MoaRecordPanel.prototype.collectFormData = async function collectFormData() {
     const mode = this.activeMode;
     if (!mode) return null;
     const data = {};
@@ -330,7 +337,7 @@
         const inputEl = this.formFieldsEl?.querySelector(`[name="${field.id}"]`);
         const file = this._fileMap[field.id] || (inputEl?.files && inputEl.files[0]) || null;
         if (field.required && !file) {
-          alert(`请上传${field.label}`);
+          await webAlert(`请上传${field.label}`);
           return null;
         }
         data[field.id] = file;
@@ -339,7 +346,7 @@
       const el = this.formFieldsEl?.querySelector(`[name="${field.id}"]`);
       const value = el ? String(el.value || '').trim() : '';
       if (field.required && !value) {
-        alert(`请填写${field.label}`);
+        await webAlert(`请填写${field.label}`);
         if (el) el.focus();
         return null;
       }
@@ -371,7 +378,7 @@
   MoaRecordPanel.prototype.handleSubmit = async function handleSubmit() {
     const mode = this.activeMode;
     if (!mode) return;
-    const data = this.collectFormData();
+    const data = await this.collectFormData();
     if (!data) return;
     const text = mode.buildPrompt(data);
     if (!text) return;
@@ -386,7 +393,7 @@
       });
       await this.setOpen(false);
     } catch (err) {
-      alert(err.message || '填入输入框失败');
+      await webAlert(err.message || '填入输入框失败');
     } finally {
       if (this.submitEl) this.submitEl.disabled = false;
     }

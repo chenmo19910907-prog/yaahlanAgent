@@ -1,0 +1,42 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "rejectContestant",
+  "header": "",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "value": {
+        "userId": "4824",
+        "recordId": 22,
+        "rejectReason": "作品不符合要求",
+        "operatorUserName": "ops"
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_reject_contestant",
+    "name": "歌唱大赛-审核拒绝选手",
+    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "description": "CMS 审核拒绝选手报名音频（rejectContestant；对齐后台 /backend/vas/singContest/rejectContestant）。须 userId、recordId（=contestant.record_id 且待审）、rejectReason。前置 apply_status=审核中、record 待审。",
+    "prompts": [
+      "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",
+      "rejectContestant 选手 <userId> 音频记录 <recordId> 拒绝原因 <rejectReason>"
+    ]
+  }
+}

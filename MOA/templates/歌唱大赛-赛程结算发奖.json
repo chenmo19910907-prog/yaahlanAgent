@@ -1,0 +1,48 @@
+{
+  "type": "moa",
+  "key": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "cronUpdateStageAndSendPrize",
+  "header": "",
+  "params": [
+    {
+      "title": "参数1",
+      "name": "1",
+      "txt": "8250",
+      "json": "",
+      "type": "string",
+      "value": "8250"
+    },
+    {
+      "title": "参数2",
+      "name": "2",
+      "txt": "",
+      "json": "true",
+      "type": "json",
+      "value": true
+    }
+  ],
+  "settings": {
+    "time": "120000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_cron_update_stage_send_prize",
+    "name": "歌唱大赛-赛程结算发奖",
+    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "description": "定时任务结算上一赛段名次并发奖（cronUpdateStageAndSendPrize；/service/vas/internal/sing-contest）。模板默认两参可直接试跑；会推进赛程/发奖，须确认赛段状态后再调。",
+    "prompts": [
+      "歌唱大赛结算上一赛程名次并发奖",
+      "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
+      "执行歌唱大赛赛程结算 MOA"
+    ]
+  }
+}

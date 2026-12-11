@@ -2214,6 +2214,65 @@
         "执行 园圃-浏览好友农场"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-浏览好友农场.json\n"
+    },
+    {
+      "id": "sing_contest_cron_update_stage_send_prize",
+      "name": "歌唱大赛-赛程结算发奖",
+      "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+      "description": "定时任务结算上一赛段名次并发奖（cronUpdateStageAndSendPrize；/service/vas/internal/sing-contest）。模板默认两参可直接试跑；会推进赛程/发奖，须确认赛段状态后再调。",
+      "prompts": [
+        "歌唱大赛结算上一赛程名次并发奖",
+        "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
+        "执行歌唱大赛赛程结算 MOA"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-赛程结算发奖.json\n"
+    },
+    {
+      "id": "sing_contest_signup_submit",
+      "name": "歌唱大赛-报名提交",
+      "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+      "description": "歌唱比赛报名提交（signupSubmit；HTTP POST /yaahlan/activity/singingContest/signupSubmit → /service/vas/external/sing-contest）。默认 userId=100414599、roomId=69037722（该用户房主房间）、whatsapp=1111111、audios 为 13311111117 报名抓包音频 guid。已报名再调常见 ec=20210111。",
+      "prompts": [
+        "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
+        "signupSubmit 歌唱大赛报名",
+        "13311111117 歌唱大赛报名 MOA"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-报名提交.json\n"
+    },
+    {
+      "id": "sing_contest_approve_contestant",
+      "name": "歌唱大赛-审核通过选手",
+      "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+      "description": "CMS 审核通过选手报名（approveContestant；对齐后台 POST /backend/vas/singContest/approveContestant）。须 userId、recordId（=contestant.record_id 且待审）。前置：报名成功进入待审核，通过后报名完成。默认 userId=100414599、recordId=33（13311111117 抓包）。",
+      "prompts": [
+        "歌唱大赛审核通过 userId=<userId> recordId=<recordId>",
+        "approveContestant 选手 <userId> 音频记录 <recordId> 审核通过",
+        "歌唱大赛报名待审通过后完成报名"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-审核通过选手.json\n"
+    },
+    {
+      "id": "sing_contest_reject_contestant",
+      "name": "歌唱大赛-审核拒绝选手",
+      "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+      "description": "CMS 审核拒绝选手报名音频（rejectContestant；对齐后台 /backend/vas/singContest/rejectContestant）。须 userId、recordId（=contestant.record_id 且待审）、rejectReason。前置 apply_status=审核中、record 待审。",
+      "prompts": [
+        "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",
+        "rejectContestant 选手 <userId> 音频记录 <recordId> 拒绝原因 <rejectReason>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-审核拒绝选手.json\n"
+    },
+    {
+      "id": "sing_contest_list_contestants",
+      "name": "歌唱大赛-报名用户列表",
+      "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+      "description": "CMS 分页查询歌唱比赛报名选手列表（listContestants；对齐后台 POST /backend/vas/singContest/listContestants）。body：page、size、untilTime（活动截止毫秒时间戳，可与 shiftTime 对齐）。默认 page=1 size=20 untilTime=1796985350418（13311111117 抓包）。",
+      "prompts": [
+        "歌唱大赛报名用户列表 page=<page> size=<size>",
+        "listContestants 查询歌唱比赛报名选手 untilTime=<untilTime>",
+        "歌唱大赛 CMS 查看报名列表"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-报名用户列表.json\n"
     }
   ]
 }

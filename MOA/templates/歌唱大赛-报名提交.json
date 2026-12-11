@@ -1,0 +1,49 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/external/sing-contest",
+  "method": "signupSubmit",
+  "header": "{\"userId\":\"100414599\",\"lang\":\"en\",\"appVersion\":\"999\",\"osVersion\":\"16\",\"mmuid\":\"27181982501bd25c7bc2a66e3b9a8ed42c64b4f8\",\"osType\":\"android\",\"roomId\":\"69037722\",\"whatsappNumber\":\"1111111\",\"audios\":\"[{\\\"guid\\\":\\\"3269FF4C-CC25-133F-D9D1-503D5862C69220261211\\\",\\\"audioFormat\\\":\\\"opus\\\",\\\"duration\\\":53}]\"}",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "json": "{\"userId\":\"100414599\",\"lang\":\"en\",\"appVersion\":\"999\",\"osVersion\":\"16\",\"mmuid\":\"27181982501bd25c7bc2a66e3b9a8ed42c64b4f8\",\"osType\":\"android\",\"roomId\":\"69037722\",\"whatsappNumber\":\"1111111\",\"audios\":\"[{\\\"guid\\\":\\\"3269FF4C-CC25-133F-D9D1-503D5862C69220261211\\\",\\\"audioFormat\\\":\\\"opus\\\",\\\"duration\\\":53}]\"}",
+      "value": {
+        "userId": "100414599",
+        "lang": "en",
+        "appVersion": "999",
+        "osVersion": "16",
+        "mmuid": "27181982501bd25c7bc2a66e3b9a8ed42c64b4f8",
+        "osType": "android",
+        "roomId": "69037722",
+        "whatsappNumber": "1111111",
+        "audios": "[{\"guid\":\"3269FF4C-CC25-133F-D9D1-503D5862C69220261211\",\"audioFormat\":\"opus\",\"duration\":53}]"
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_signup_submit",
+    "name": "歌唱大赛-报名提交",
+    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "description": "歌唱比赛报名提交（signupSubmit；HTTP POST /yaahlan/activity/singingContest/signupSubmit → /service/vas/external/sing-contest）。默认 userId=100414599、roomId=69037722（该用户房主房间）、whatsapp=1111111、audios 为 13311111117 报名抓包音频 guid。已报名再调常见 ec=20210111。",
+    "prompts": [
+      "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
+      "signupSubmit 歌唱大赛报名",
+      "13311111117 歌唱大赛报名 MOA"
+    ]
+  }
+}

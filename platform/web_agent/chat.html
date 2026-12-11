@@ -1706,6 +1706,29 @@
       fill: none;
       stroke-width: 2.25;
     }
+    .owner-bar-leave-btn {
+      margin-left: 6px;
+      padding: 0 6px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--owner-bar-meta);
+      font-size: 0.72rem;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+    }
+    .owner-bar-leave-btn[hidden] { display: none; }
+    .owner-bar-leave-btn:hover {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.28);
+      color: #dc2626;
+    }
+    [data-theme="dark"] .owner-bar-leave-btn:hover {
+      color: #f87171;
+    }
     .owner-bar-search {
       display: inline-flex;
       align-items: center;
@@ -6995,6 +7018,7 @@
               <path d="M10 18h4"/>
             </svg>
           </button>
+          <button type="button" class="owner-bar-leave-btn" id="btn-leave-collaboration" title="退出共建" hidden>退出共建</button>
         </div>
         <div class="owner-bar-search" id="owner-bar-search-wrap">
           <input type="search" id="chat-message-search" class="owner-bar-search-input"
@@ -7202,6 +7226,18 @@
       } catch (_) { /* localStorage / DOM */ }
     })();
   </script>
+
+  <div class="catalog-nav-dialog-modal web-app-dialog-modal" id="web-app-dialog-modal" hidden>
+    <div class="catalog-nav-dialog web-app-dialog" role="dialog" aria-modal="true" aria-labelledby="web-app-dialog-title">
+      <h4 id="web-app-dialog-title"></h4>
+      <p class="catalog-nav-dialog-message web-app-dialog-message" id="web-app-dialog-message" hidden></p>
+      <input class="catalog-nav-dialog-input web-app-dialog-input" id="web-app-dialog-input" type="text" autocomplete="off" hidden />
+      <div class="catalog-nav-dialog-actions web-app-dialog-actions">
+        <button type="button" class="cancel" id="web-app-dialog-cancel">取消</button>
+        <button type="button" class="submit" id="web-app-dialog-submit">确定</button>
+      </div>
+    </div>
+  </div>
 
   <div class="catalog-nav-dialog-modal" id="catalog-nav-dialog-modal" hidden>
     <div class="catalog-nav-dialog" role="dialog" aria-modal="true" aria-labelledby="catalog-nav-dialog-title">
@@ -7884,7 +7920,8 @@
 
 <!-- @wa-mobile-overlay-defer-end@ -->
 
+  <script src="web_dialog.js?v=20251211a"></script>
   <script src="panel_scripts_boot.js?v=20251126h" defer></script>
-  <script src="chat-app.js?v=20251210a" defer></script>
+  <script src="chat-app.js?v=20251211a" defer></script>
 </body>
 </html>

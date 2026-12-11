@@ -1,0 +1,42 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "listContestants",
+  "header": "",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "value": {
+        "page": 1,
+        "size": 20,
+        "untilTime": 1796985350418
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_list_contestants",
+    "name": "歌唱大赛-报名用户列表",
+    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "description": "CMS 分页查询歌唱比赛报名选手列表（listContestants；对齐后台 POST /backend/vas/singContest/listContestants）。body：page、size、untilTime（活动截止毫秒时间戳，可与 shiftTime 对齐）。默认 page=1 size=20 untilTime=1796985350418（13311111117 抓包）。",
+    "prompts": [
+      "歌唱大赛报名用户列表 page=<page> size=<size>",
+      "listContestants 查询歌唱比赛报名选手 untilTime=<untilTime>",
+      "歌唱大赛 CMS 查看报名列表"
+    ]
+  }
+}

@@ -73,14 +73,14 @@
       "id": "code_testcase_review",
       "name": "代码×用例交叉审查",
       "category": "开发代码（代码开发中）",
-      "description": "五阶段：读用例（覆盖率行 C/D 拉仓）→ voga-repos/fe H5 → Java/Android/iOS/H5 比对 → 整理 E/F fail 与补用例草案 → 用户确认后 sheet-info/execute 写表",
+      "description": "五阶段：拉代码基线 → 读用例并按功能推断仓/分支（不读表 C/D）→ voga-repos/fe H5 比对 → 整理 O/P fail 与补用例草案 → 用户确认后写表",
       "panel_config": "DevCode/config/code_testcase_review_panel.json",
       "skill": ".cursor/skills/code-testcase-review/SKILL.md",
       "workflow": [
-        {"step": 1, "name": "读用例", "detail": "sheet-info；覆盖率行 C=仓 D=分支；case_start_row；读 A–F"},
-        {"step": 2, "name": "拉代码", "detail": "python3 DevCode/voga_pull_execute.py → voga-repos/；按 E 列 checkout/pull"},
+        {"step": 1, "name": "拉代码", "detail": "python3 DevCode/voga_pull_execute.py 九仓基线；读用例定仓后 --repo / fe_pull --feature checkout"},
+        {"step": 2, "name": "读用例", "detail": "sheet-info 仅布局；读 A–F；按 B 列功能+grep/KB 推断仓与分支；禁止覆盖率行 C/D"},
         {"step": 3, "name": "比对比", "detail": "Biz/Service/Controller·multiLang | Android strings/VM | iOS Localizable/VC | yaahlan-fe i18n/locale；行为清单↔用例"},
-        {"step": 4, "name": "标注", "detail": "不符 → 草案 E fail、F 原因；A–D 只读；默认不写表"},
+        {"step": 4, "name": "标注", "detail": "不符 → 草案 O fail、P 原因；A–D 只读；默认不写表"},
         {"step": 5, "name": "补用例", "detail": "草案 A–D；append_start_row；用户确认写回后再 append-cases；写后 GET"}
       ],
       "prompts": [

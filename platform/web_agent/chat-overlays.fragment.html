@@ -108,6 +108,18 @@
     })();
   </script>
 
+  <div class="catalog-nav-dialog-modal web-app-dialog-modal" id="web-app-dialog-modal" hidden>
+    <div class="catalog-nav-dialog web-app-dialog" role="dialog" aria-modal="true" aria-labelledby="web-app-dialog-title">
+      <h4 id="web-app-dialog-title"></h4>
+      <p class="catalog-nav-dialog-message web-app-dialog-message" id="web-app-dialog-message" hidden></p>
+      <input class="catalog-nav-dialog-input web-app-dialog-input" id="web-app-dialog-input" type="text" autocomplete="off" hidden />
+      <div class="catalog-nav-dialog-actions web-app-dialog-actions">
+        <button type="button" class="cancel" id="web-app-dialog-cancel">取消</button>
+        <button type="button" class="submit" id="web-app-dialog-submit">确定</button>
+      </div>
+    </div>
+  </div>
+
   <div class="catalog-nav-dialog-modal" id="catalog-nav-dialog-modal" hidden>
     <div class="catalog-nav-dialog" role="dialog" aria-modal="true" aria-labelledby="catalog-nav-dialog-title">
       <h4 id="catalog-nav-dialog-title"></h4>

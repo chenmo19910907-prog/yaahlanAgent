@@ -1,0 +1,41 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "approveContestant",
+  "header": "",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "value": {
+        "userId": "100414599",
+        "recordId": 33
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_approve_contestant",
+    "name": "歌唱大赛-审核通过选手",
+    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "description": "CMS 审核通过选手报名（approveContestant；对齐后台 POST /backend/vas/singContest/approveContestant）。须 userId、recordId（=contestant.record_id 且待审）。前置：报名成功进入待审核，通过后报名完成。默认 userId=100414599、recordId=33（13311111117 抓包）。",
+    "prompts": [
+      "歌唱大赛审核通过 userId=<userId> recordId=<recordId>",
+      "approveContestant 选手 <userId> 音频记录 <recordId> 审核通过",
+      "歌唱大赛报名待审通过后完成报名"
+    ]
+  }
+}

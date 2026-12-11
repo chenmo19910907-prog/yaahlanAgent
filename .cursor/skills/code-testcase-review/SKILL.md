@@ -1,6 +1,6 @@
 ---
 name: code-testcase-review
-description: 从钉钉 AliDocs 读取测试用例表格、按 E 列仓库拉取 voga-repos（服务端 Java / Android / iOS / yaahlan-fe H5）并交叉分析代码与用例，E 列标 fail、未覆盖场景末尾补用例。用于「用例覆盖率分析」「代码用例交叉验证」「补充测试用例」「标注fail」「服务端/客户端代码用例比对」。
+description: 从钉钉 AliDocs 读取测试用例表格；先拉 voga-repos 基线，再按用例功能模块自动推断仓库与分支（不读表内覆盖率 C/D），交叉分析 Java/Android/iOS/H5 与用例，O 列标 fail、未覆盖场景末尾补用例。用于「用例覆盖率分析」「代码用例交叉验证」「补充测试用例」「标注fail」「服务端/客户端代码用例比对」。
 ---
 
 # 代码 × 用例交叉审查工作流
@@ -9,10 +9,10 @@ description: 从钉钉 AliDocs 读取测试用例表格、按 E 列仓库拉取 
 
 | 阶段 | 做什么 | 入口与约束 |
 |------|--------|------------|
-| **1 读用例** | AliDocs + Sheet；读 **A–F**；**覆盖率行**（B=覆盖率任务代码质量平台）**C=仓库、D=分支**（可多行）；其次 E 列备注 | `code_testcase_review_execute.py sheet-info` 或 MCP `dingtalk-excel-read` |
-| **2 拉代码** | 本地更新或 clone 至 `voga-repos/` | `python3 DevCode/voga_pull_execute.py`（或 `--repo`）；按 E 列切分支 |
-| **3 比对比** | 按仓扫描（Java；Android strings/VM；iOS Localizable/VC；yaahlan-fe i18n/页面）→ **代码行为清单** ↔ 用例 | 只读代码，**禁止** commit/push |
-| **4 标注** | 与预期不符 → 整理 **E=fail / F=原因**（草案） | **禁止**改 A–D；**默认不写钉钉** |
+| **1 拉代码** | 九仓基线 `git pull` 至 `voga-repos/` | `python3 DevCode/voga_pull_execute.py`；**禁止** commit/push |
+| **2 读用例 + 定仓** | AliDocs + Sheet；**sheet-info 仅布局**；读 **A–F** 用例；**按 B 列功能模块推断仓与分支**并 checkout/pull | `sheet-info` 或 MCP 读表；**禁止**读覆盖率行 **C/D** 或 E 列「仓库：」定仓 |
+| **3 比对比** | 按仓扫描（Java；Android strings/VM；iOS Localizable/VC；yaahlan-fe i18n/页面）→ **代码行为清单** ↔ 用例 | 只读代码 |
+| **4 标注** | 与预期不符 → 整理 **O=fail / P=原因**（草案） | **禁止**改 A–D；**默认不写钉钉** |
 | **5 补用例** | 未覆盖场景 → 整理待追加 **A–D**（草案） | **禁止**用 A 列末行定位；**默认不写钉钉** |
 | **⑥ 写回（须确认）** | 用户明确确认后 → `mark-fail` / `append-cases` → GET 复核 | 未确认 **禁止** 调用写表脚本 |
 
@@ -29,9 +29,25 @@ description: 从钉钉 AliDocs 读取测试用例表格、按 E 列仓库拉取 
 
 ---
 
-## 第一阶段：读取用例文档
+## 第一阶段：拉取开发代码（基线）
 
-### 1.1 获取文档信息
+```bash
+python3 DevCode/voga_pull_execute.py
+```
+
+先更新 `DevCode/config/repos.json` 所列九仓至当前跟踪分支 HEAD；具体需求分支在**读完用例并定仓**后再 `checkout`/`pull`（见 §2.7）。
+
+---
+
+## 第二阶段：读取用例并推断仓库/分支
+
+### 🚫 禁止从表内读取仓/分支
+
+- **不得**用覆盖率配置行（B=覆盖率任务代码质量平台）的 **C/D** 列定仓或定分支。
+- **不得**用 E 列备注里的「仓库：」「分支：」作为拉代码依据（历史表可能过时）。
+- `sheet-info` 仅输出 `case_start_row`、`protected_end_row`、`append_start_row`；`repos` 恒为空，须 Agent 推断。
+
+### 2.1 获取文档信息
 
 向用户确认钉钉文档链接（AliDocs URL），或从上下文中提取 `workbookId`。
 
@@ -40,7 +56,7 @@ URL 格式示例：
 https://alidocs.dingtalk.com/i/nodes/{workbookId}
 ```
 
-### 1.2 获取 Access Token
+### 2.2 获取 Access Token
 
 ```python
 import httpx, asyncio
@@ -59,14 +75,14 @@ async def get_token():
         return d["data"]["token"], d["data"]["operatorId"]
 ```
 
-### 1.3 列举 Sheet 列表，定位目标 Sheet
+### 2.3 列举 Sheet 列表，定位目标 Sheet
 
 ```python
 sheets_url = f"{API_BASE}/workbooks/{WORKBOOK_ID}/sheets?operatorId={op}"
 # 响应中找 name 匹配目标 tab 的 sheetId
 ```
 
-### 1.4 读取用例数据
+### 2.4 读取用例数据
 
 ```python
 # 通常读 A:E 列；E 列为「覆盖率备注/仓库信息」
@@ -76,14 +92,12 @@ read_url = f"{API_BASE}/workbooks/{WORKBOOK_ID}/sheets/{SHEET_ID}/ranges/{range_
 
 **从读取结果中提取：**
 - 现有用例列表（编号、功能模块、步骤、预期结果）
-- 覆盖率备注列中的仓库名称和分支（搜索包含「仓库：」「分支：」的行）
-  - 仓库地址规则：默认 `https://git.wemomo.com/voga/{repo-name}`；**H5** `yaahlan-fe` 为 `https://git.wemomo.com/yaahlan-fe`（见 `DevCode/config/repos.json` → `clone_urls`）
-- **覆盖率配置行**（常见第 7–8 行）：`B=覆盖率任务代码质量平台`，**C=仓库描述**（如 `服务端voga-mts-user，voga-mts-components`）、**D=分支**（服务端一行、H5 `yaahlan-h5-vip` 再一行）。解析：`extract_coverage_platform_repos` / `extract_sheet_git_context`
 - **表头**（常见第 6 行）：`用例编号 / 功能模块 / case步骤描述 / 预期结果`；其下配置行之后为**首条用例行** `case_start_row`
+- **B 列功能模块**汇总去重 → 作为 §2.7 推断仓库的关键词来源
 - **Web Agent 推荐话术**（一次跑全流程）：
-  > 读取用例表 \<URL\> Sheet：\<名\>，结合服务端和前端仓库及代码分析哪些不符合用例并在对应 **E 标 fail、F 写原因** → 末尾补用例；**先输出草案并询问是否写回，确认后再写表**
+  > 读取用例表 \<URL\> Sheet：\<名\>，结合服务端和前端仓库及代码分析哪些不符合用例并在对应 **O 标 fail、P 写原因** → 末尾补用例；**先输出草案并询问是否写回，确认后再写表**
 
-### 1.5 表布局探测（必先执行）
+### 2.5 表布局探测（必先执行）
 
 ```bash
 python3 DevCode/scripts/code_testcase_review_execute.py sheet-info \
@@ -91,67 +105,44 @@ python3 DevCode/scripts/code_testcase_review_execute.py sheet-info \
   --sheet "<Sheet名>"
 ```
 
-输出含：`case_start_row`、`protected_end_row`、`append_start_row`、`repos[]`。  
+输出含：`case_start_row`、`protected_end_row`、`append_start_row`（`repos` 为空，须 §2.7 推断）。  
 **写入禁区**：行 `1 … protected_end_row`（版本信息、表头、覆盖率配置）**不得**写入 A–D。
 
-### 1.6 版本用例表与代码审查列
+### 2.6 版本用例表与代码审查列
 
-- 表头 E/F 可能为「测试组结果」；**代码×用例审查**仍按用户指令写 **E=fail、F=原因**（仅覆盖 E/F，不动 A–D）
+- 表头 O/P 为**代码×用例审查**列（fail / 原因）；写 **O=fail、P=原因**（仅覆盖 O/P，不动 A–D）
 - 大表（数百行）：按**功能模块**分批比对；区分 **新页 / 旧页 / 历史回测** 用例，避免用旧 index 规则误伤新 `yaahlanIndex`
 
 ---
 
-## 第二阶段：拉取开发代码
+### 2.7 按功能推断仓库与分支（读完用例后执行）
 
-仓库清单与本地目录见 `DevCode/config/repos.json`（9 仓：5 服务端 + `voga_android` + `voga_ios` + `voga_ios_modules` + `yaahlan-fe` H5）。
+仓库清单见 `DevCode/config/repos.json`（9 仓 + 独立 H5）。推断顺序：
 
-### 2.1 默认路径（本仓库）
-
-```bash
-# 工作区根目录下
-ls voga-repos/{repo-name}
-python3 DevCode/voga_pull_execute.py
-# 或单仓：python3 DevCode/voga_pull_execute.py --repo {repo-name}
-# 独立 H5 表内仓：python3 DevCode/fe_pull_execute.py --repo yaahlan-h5-vip
-```
-
-Android/iOS 须切到**需求版本分支**（如 `release/x.y.z`），勿仅用 master 审 2.6.x 用例。
-
-### 2.2 按 E 列仓库名切换分支（若备注含分支）
+1. **归类端**：Sheet 名 / B 列模块（如「客户端」「H5」「服务端」）→ 默认涉及 `voga_android`+`voga_ios`(+`voga_ios_modules`)、`yaahlan-fe` 或独立 H5、`voga-mts-*` 服务端。
+2. **关键词**：从 B/C/D 用例文案提取英文类名、配置 key、活动名（如 `SingContest`、`YearEndGala`）→ 在已 pull 的 `voga-repos/*` 内 `rg` 命中数最高的仓为主审仓。
+3. **H5 独立仓**：`testcase-kb/fe_feature_repos.json` 或 `python3 DevCode/fe_pull_execute.py --resolve-only --feature <关键词>`。
+4. **分支**：用户补充说明 / Sheet 名版本号 → `git branch -r` 匹配 `feature/*`、`release/*`；多端同一需求优先同名分支；不确定时向用户确认。
+5. **checkout**（在 §1 基线 pull 之后）：
 
 ```bash
-cd voga-repos/{repo-name}
-git fetch origin
-git checkout {branch-name}
-git pull origin {branch-name} --ff-only
+python3 DevCode/voga_pull_execute.py --repo {repo-name}
+cd voga-repos/{repo-name} && git fetch origin && git checkout {branch} && git pull origin {branch} --ff-only
+python3 DevCode/fe_pull_execute.py --feature {关键词}
+python3 DevCode/fe_pull_execute.py --repo yaahlan-h5-vip
 ```
 
-### 2.3 未 clone 的仓
+回复中须列出 **推断仓/分支清单及依据**（关键词、grep 命中、KB 条目），再进入比对。
 
-```bash
-# clone URL 以 DevCode/devcode/repos.py → clone_url(name) 为准；voga 仓与 yaahlan-fe 不同前缀
-git clone <clone-url> voga-repos/{repo-name}
-cd voga-repos/{repo-name}
-git checkout {branch-name}
-```
+未 clone 的仓：`DevCode/devcode/repos.py` → `clone_url(name)` 后 checkout。
 
-### 2.4 前端独立 H5 仓（汇总表，与九仓清单分离）
-
-钉钉 [前端项目汇总表](https://alidocs.dingtalk.com/i/nodes/kDnRL6jAJM3jk7A7hDK5ve77WyMoPYe1) Sheet **版本**：**H** 项目名、**O** git 仓名、**P** 功能描述。按功能只拉一个仓：
-
-```bash
-python3 DevCode/fe_pull_execute.py --feature VIP
-python3 DevCode/fe_pull_execute.py --resolve-only --feature VIP   # 仅解析
-python3 DevCode/fe_pull_execute.py --repo yaahlan-h5-vip          # 直拉仓名
-```
-
-配置：`DevCode/config/fe_projects_sheet.json`；默认 **SSH** clone（`repos.json` → `fe_clone_base_ssh`），避免无交互 HTTPS 失败。九仓 `voga_pull_execute.py` **不包含**表内各独立 H5 仓。
+Android/iOS 须切到**需求版本分支**（如 `release/x.y.z`），勿仅用 master 审版本用例。
 
 ---
 
 ## 第三阶段：代码 × 用例交叉分析
 
-### 3.0 按仓库类型分流（E 列 / 备注「仓库：」）
+### 3.0 按仓库类型分流（§2.7 定仓结果）
 
 | 类型 | 仓库名（示例） | 扫描侧重 |
 |------|----------------|----------|
@@ -160,7 +151,7 @@ python3 DevCode/fe_pull_execute.py --repo yaahlan-h5-vip          # 直拉仓名
 | iOS | `voga_ios`、`voga_ios_modules` | VC/业务模块、路由、Localizable |
 | Web H5 | 汇总表 **O 列** 仓名（如 `yaahlan-h5-vip`）或单体 `yaahlan-fe` | 独立 H5 用 `fe_pull_execute`；`locales`/`i18n`/`lang` 与页面逻辑 |
 
-同一用例表可含多仓备注：**按行或按模块对应的仓库名**，分别进入对应扫描规则后再汇总 fail / 补用例。
+同一用例表可跨多端：**按 B 列模块映射到 §2.7 中的仓**，分别扫描后再汇总 fail / 补用例。
 
 ### 3.1 定位核心代码（服务端 Java）
 
@@ -213,7 +204,7 @@ python3 DevCode/fe_pull_execute.py --repo yaahlan-h5-vip          # 直拉仓名
 | 情况 | 标记 | 处理 |
 |---|---|---|
 | 代码行为与预期结果一致 | ✅ 通过 | 不处理 |
-| 代码行为 ≠ 用例预期（错误码/逻辑不符） | ❌ 不符 | E 列写 `fail`，F 列可选填原因 |
+| 代码行为 ≠ 用例预期（错误码/逻辑不符） | ❌ 不符 | O 列写 `fail`，P 列可选填原因 |
 | 代码中有但用例未覆盖的场景 | ➕ 缺失 | 整理为新用例追加到 Sheet 末尾 |
 
 **常见 fail 场景（服务端）：**
@@ -236,7 +227,7 @@ python3 DevCode/fe_pull_execute.py --repo yaahlan-h5-vip          # 直拉仓名
 审查完成 **④⑤ 草案** 后：
 
 1. **禁止** 在未获用户确认前执行 `mark-fail` / `append-cases` 或 MCP 写表。
-2. 在回复中输出：**fail 清单**（行号、F 原因摘要）、**待补用例**（模块/步骤/预期）、`append_start_row`（来自 sheet-info）。
+2. 在回复中输出：**fail 清单**（行号、P 原因摘要）、**待补用例**（模块/步骤/预期）、`append_start_row`（来自 sheet-info）。
 3. 将完整草案落盘便于确认后一键写回，例如：
    - `.tmp/code_testcase_review_<workbookId>_<sheet>_fails.json`
    - `.tmp/code_testcase_review_<workbookId>_<sheet>_append.json`
@@ -268,12 +259,12 @@ async def mark_fail(token, op, workbook_id, sheet_id, row_nums: list[int], reaso
                "User-Agent": "Mozilla/5.0"}
     async with httpx.AsyncClient(timeout=20) as c:
         for row in row_nums:
-            # E 列写 fail
-            rng = f"E{row}"
+            # O 列写 fail
+            rng = f"O{row}"
             val = [["fail"]] if not reason else [["fail", reason]]
-            # F 列有备注时用 E{row}:F{row}
+            # P 列有备注时用 O{row}:P{row}
             if reason:
-                rng = f"E{row}:F{row}"
+                rng = f"O{row}:P{row}"
             url = f"{API_BASE}/workbooks/{workbook_id}/sheets/{sheet_id}/ranges/{rng}?operatorId={op}"
             await c.put(url, headers=auth_h, json={"values": val})
             print(f"  行{row} → fail")
@@ -346,18 +337,18 @@ GIT_BASE_URL    = "https://git.wemomo.com/voga"  # yaahlan-fe 等见 repos.json 
 ## 流程快速参考
 
 ```
-读取钉钉文档（Sheet A:E列）
+voga_pull 九仓基线
     ↓
-提取仓库名+分支（覆盖率备注列）
+读取钉钉文档（Sheet A:F）+ sheet-info 布局
     ↓
-本地 git fetch/checkout/pull 或 clone
+按功能模块推断仓/分支（禁止表内 C/D）→ checkout/pull
     ↓
 按仓扫描：Java Biz/Service | Android VM/Activity/strings | iOS VC/Localizable | yaahlan-fe i18n/页面
     ↓
 整理「代码实际行为清单」
     ↓
 逐条比对用例
-    ├── 不符合 → 草案 E fail + F 原因
+    ├── 不符合 → 草案 O fail + P 原因
     └── 未覆盖 → 草案新用例（编号续接）
     ↓
 输出草案 + 询问是否写回（未确认则停止）
@@ -371,7 +362,7 @@ GIT_BASE_URL    = "https://git.wemomo.com/voga"  # yaahlan-fe 等见 repos.json 
 
 ## 注意事项
 
-- **🚫 严禁修改原始测试用例**：已有用例的 A/B/C/D 列（编号、功能模块、步骤、预期结果）**只读，任何情况下不得修改、覆盖或删除**。唯一允许写入的列是 E 列（`fail` 标记）和 F 列（原因备注）
+- **🚫 严禁修改原始测试用例**：已有用例的 A/B/C/D 列（编号、功能模块、步骤、预期结果）**只读，任何情况下不得修改、覆盖或删除**。唯一允许写入的列是 O 列（`fail` 标记）和 P 列（原因备注）
 - **禁止** `git add`、`git commit`、`git push`，只读代码，不提交
 - 补用例**必须**用 `find_last_case_row` / **C、D 列**定位末行；**禁止**仅用 A 列 `find_last_data_row`（会误写到第 7 行覆盖率区）
 - `write_range` / `append-cases` 传入 `protected_end_row`；覆盖表头/配置行须先 **GET 恢复** 再重跑

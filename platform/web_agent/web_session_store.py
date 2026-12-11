@@ -2158,6 +2158,39 @@ class WebSessionStore:
                 self._collaborators_touched.discard(session_id)
         return True, ""
 
+    def leave_web_collaboration(
+        self,
+        session_id: str,
+        *,
+        staff_id: str,
+    ) -> tuple[bool, str]:
+        """共建成员主动退出（从共建列表移除本人）。"""
+        uid = (staff_id or "").strip()
+        if not uid:
+            return False, "missing staff id"
+        with self._exclusive_index():
+            meta = self._sessions.get(session_id)
+            if meta is None:
+                return False, "session not found"
+            if meta.source != "web":
+                return False, "only web sessions support collaborators"
+            if meta.open_api_session:
+                return False, "forbidden"
+            if not meta.is_collaborator(uid):
+                return False, "not a collaborator"
+            meta.web_collaborator_ids = [
+                collab_id
+                for collab_id in meta.web_collaborator_ids
+                if (collab_id or "").strip() and collab_id.strip() != uid
+            ]
+            meta.updated_at = _now_iso()
+            self._collaborators_touched.add(session_id)
+            try:
+                self._save_index()
+            finally:
+                self._collaborators_touched.discard(session_id)
+        return True, ""
+
     def is_read_only_for_viewer(
         self,
         session_id: str,

@@ -182,6 +182,47 @@ class WebSessionOwnerLockTest(unittest.TestCase):
             assert meta is not None
             self.assertEqual(meta.web_collaborator_ids, ["user_c"])
 
+    def test_leave_web_collaboration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = root / "sessions.json"
+            messages_dir = root / "messages"
+            messages_dir.mkdir()
+            sid = "abc123leave0001"
+            index.write_text(
+                json.dumps(
+                    {
+                        sid: {
+                            "title": "共建退出",
+                            "created_at": "2026-07-24T08:00:00+00:00",
+                            "updated_at": "2026-07-24T08:00:00+00:00",
+                            "message_count": 0,
+                            "source": "web",
+                            "dingtalk_key": "",
+                            "dingtalk_label": "",
+                            "dingtalk_owner_id": "",
+                            "web_owner_id": "owner_a",
+                            "web_owner_label": "用户A",
+                            "web_collaborator_ids": ["user_b", "user_c"],
+                        }
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            store = WebSessionStore(index_path=index, messages_dir=messages_dir)
+            ok, err = store.leave_web_collaboration(sid, staff_id="owner_a")
+            self.assertFalse(ok)
+            self.assertEqual(err, "not a collaborator")
+            ok, err = store.leave_web_collaboration(sid, staff_id="user_b")
+            self.assertTrue(ok)
+            self.assertEqual(err, "")
+            meta = store.get_session(sid)
+            assert meta is not None
+            self.assertEqual(meta.web_collaborator_ids, ["user_c"])
+            payload = meta.to_dict(viewer_staff_id="user_b")
+            self.assertNotIn("is_collaborator", payload)
+
     def test_set_web_collaborators_forbidden_for_open_api_session(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

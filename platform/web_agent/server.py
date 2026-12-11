@@ -157,6 +157,7 @@ from web_admin_apply import (  # noqa: E402
     submit_application,
 )
 from web_new_member_notify import spawn_maybe_notify_new_member  # noqa: E402
+from web_collaborator_notify import spawn_notify_collaborator_changes  # noqa: E402
 from web_admin_audit_log import append_admin_audit_entry, list_admin_audit_entries  # noqa: E402
 from web_service_restart import execute_service_restart, format_service_restart_summary  # noqa: E402
 from web_moa_call_log import list_moa_call_entries, list_moa_call_log_operators  # noqa: E402
@@ -4706,6 +4707,12 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 raw_ids = []
             collaborator_ids = [str(item).strip() for item in raw_ids if str(item).strip()]
             store = get_session_store()
+            prior_meta = store.get_session(session_id)
+            before_collab_ids: list[str] = []
+            session_title = ""
+            if prior_meta is not None:
+                before_collab_ids = list(prior_meta.web_collaborator_ids or [])
+                session_title = prior_meta.display_title()
             ok, err = store.set_web_collaborators(
                 session_id,
                 owner_id=viewer.staff_id,
@@ -4717,6 +4724,14 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             meta = store.get_session(session_id)
             if meta is None:
                 return _json_response(self, {"error": "session not found"}, 404)
+            spawn_notify_collaborator_changes(
+                session_id=session_id,
+                session_title=session_title or meta.display_title(),
+                before_ids=before_collab_ids,
+                after_ids=list(meta.web_collaborator_ids or []),
+                operator_staff_id=viewer.staff_id,
+                operator_display_name=viewer.display_name,
+            )
             try:
                 from dingtalk_user_lookup import collect_all_staff_labels
 
@@ -4851,6 +4866,48 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
         m_board = re.match(r"^/api/message-board/([a-f0-9]{32})$", path)
         if m_board:
             return _handle_message_board_delete(self, m_board.group(1))
+
+        m_collab_leave = re.match(
+            rf"^/api/sessions/({SESSION_ID_PATTERN})/collaborators/self$",
+            path,
+        )
+        if m_collab_leave:
+            session_id = m_collab_leave.group(1)
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "unauthorized"}, 401)
+            store = get_session_store()
+            prior_meta = store.get_session(session_id)
+            if prior_meta is None:
+                return _json_response(self, {"error": "session not found"}, 404)
+            before_collab_ids = list(prior_meta.web_collaborator_ids or [])
+            session_title = prior_meta.display_title()
+            ok, err = store.leave_web_collaboration(
+                session_id,
+                staff_id=viewer.staff_id,
+            )
+            if not ok:
+                status = (
+                    403
+                    if err in ("forbidden", "not a collaborator")
+                    else 404
+                    if err == "session not found"
+                    else 400
+                )
+                return _json_response(self, {"error": err or "failed"}, status)
+            meta = store.get_session(session_id)
+            if meta is None:
+                return _json_response(self, {"error": "session not found"}, 404)
+            spawn_notify_collaborator_changes(
+                session_id=session_id,
+                session_title=session_title or meta.display_title(),
+                before_ids=before_collab_ids,
+                after_ids=list(meta.web_collaborator_ids or []),
+                operator_staff_id=viewer.staff_id,
+                operator_display_name=viewer.display_name,
+            )
+            _LITE_SESSIONS_CACHE.clear()
+            return _json_response(self, {"ok": True, "session_id": session_id})
 
         if path == "/api/usage/cursor-session":
             viewer = current_web_user(self)

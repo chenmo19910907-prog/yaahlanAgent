@@ -437,6 +437,7 @@
   }
 
   function openNavTextPrompt(title, defaultValue) {
+    if (window.WebAgentDialog) return window.WebAgentDialog.prompt(title, defaultValue || '');
     const refs = navDialogRefs();
     if (!refs.modal) {
       return Promise.resolve(window.prompt(title, defaultValue || ''));
@@ -538,6 +539,7 @@
   }
 
   function openNavConfirm(message) {
+    if (window.WebAgentDialog) return window.WebAgentDialog.confirm(message);
     const refs = navDialogRefs();
     if (!refs.modal) return Promise.resolve(window.confirm(message));
     return new Promise((resolve) => {
@@ -564,6 +566,7 @@
   }
 
   function openNavAlert(message) {
+    if (window.WebAgentDialog) return window.WebAgentDialog.alert(message);
     const refs = navDialogRefs();
     if (!refs.modal) {
       window.alert(message);
@@ -3225,7 +3228,9 @@
   CatalogPanel.prototype.openPromptEditDialog = function openPromptEditDialog(target) {
     const refs = this.promptEditRefs();
     if (!refs.modal || !refs.textarea) {
-      window.prompt('快捷提示语', target.promptRaw || '');
+      void (window.WebAgentDialog
+        ? window.WebAgentDialog.prompt('快捷提示语', target.promptRaw || '')
+        : Promise.resolve(window.prompt('快捷提示语', target.promptRaw || '')));
       return;
     }
     const isAppend = target.mode === 'append';
@@ -3731,10 +3736,17 @@
       const action = btn.getAttribute('data-action');
       if (action === 'save') saveGuide();
       if (action === 'link' && textarea) {
-        const url = global.prompt('链接 URL', 'https://');
-        if (!url || !String(url).trim()) return;
-        const label = global.prompt('链接文字（可留空则用 URL）', '') || url;
-        this.insertAtTextareaCursor(textarea, `[${String(label).trim()}](${String(url).trim()})`);
+        void (async () => {
+          const dlg = global.WebAgentDialog;
+          const url = dlg
+            ? await dlg.prompt('链接 URL', 'https://')
+            : global.prompt('链接 URL', 'https://');
+          if (!url || !String(url).trim()) return;
+          const label = (dlg
+            ? await dlg.prompt('链接文字（可留空则用 URL）', '')
+            : global.prompt('链接文字（可留空则用 URL）', '')) || url;
+          this.insertAtTextareaCursor(textarea, `[${String(label).trim()}](${String(url).trim()})`);
+        })();
       }
     });
 
