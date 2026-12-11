@@ -4,8 +4,8 @@
   "projectId": "yaahlan",
   "mcp_count": 6,
   "skills_count": 12,
-  "modules_count": 38,
-  "capabilities_count": 441,
+  "modules_count": 39,
+  "capabilities_count": 446,
   "defaultAgentModel": "composer-2.5",
   "agentModels": [
     {

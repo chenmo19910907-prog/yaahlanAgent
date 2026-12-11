@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-10 19:34:58 北京时间",
-  "total_items": 441,
-  "module_count": 38,
+  "generated_at": "2026-12-11 19:15:43 北京时间",
+  "total_items": 446,
+  "module_count": 39,
   "modules": [
     {
       "id": "yaha",
@@ -5749,6 +5749,82 @@
               "source_tag_id": "tunnel",
               "env": "test",
               "registry_id": "mock_case_list"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "歌唱大赛-cms",
+      "label": "歌唱大赛-CMS",
+      "item_count": 5,
+      "categories": [
+        {
+          "name": "歌唱大赛-CMS（vas/internal/sing-contest）",
+          "items": [
+            {
+              "name": "歌唱大赛-审核拒绝选手",
+              "prompts": [
+                "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",
+                "rejectContestant 选手 <userId> 音频记录 <recordId> 拒绝原因 <rejectReason>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_reject_contestant"
+            },
+            {
+              "name": "歌唱大赛-审核通过选手",
+              "prompts": [
+                "歌唱大赛审核通过 userId=<userId> recordId=<recordId>",
+                "approveContestant 选手 <userId> 音频记录 <recordId> 审核通过",
+                "歌唱大赛报名待审通过后完成报名"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_approve_contestant"
+            },
+            {
+              "name": "歌唱大赛-报名提交",
+              "prompts": [
+                "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
+                "signupSubmit 歌唱大赛报名",
+                "13311111117 歌唱大赛报名 MOA"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_signup_submit"
+            },
+            {
+              "name": "歌唱大赛-报名用户列表",
+              "prompts": [
+                "歌唱大赛报名用户列表 page=<page> size=<size>",
+                "listContestants 查询歌唱比赛报名选手 untilTime=<untilTime>",
+                "歌唱大赛 CMS 查看报名列表"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_list_contestants"
+            },
+            {
+              "name": "歌唱大赛-赛程结算发奖",
+              "prompts": [
+                "歌唱大赛结算上一赛程名次并发奖",
+                "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
+                "执行歌唱大赛赛程结算 MOA"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_cron_update_stage_send_prize"
             }
           ]
         }
