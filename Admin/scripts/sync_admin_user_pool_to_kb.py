@@ -56,6 +56,12 @@ from admin.user_list import (  # noqa: E402
     build_query_user_profile_list_body,
     fetch_user_profile_list,
 )
+from admin.user_pool_kb_exclude import (  # noqa: E402
+    excluded_user_ids_from_profiles,
+    filter_user_ids_not_excluded,
+)
+
+_PROFILES_KB_PATH = _KB_ROOT / "admin_user_pool_profiles.json"
 
 
 def _utc_now() -> str:
@@ -260,6 +266,23 @@ def _load_existing_user_ids(path: Path) -> list[str]:
     if not isinstance(raw_ids, list):
         return []
     return [str(uid).strip() for uid in raw_ids if str(uid or "").strip()]
+
+
+def _kb_reserved_user_ids() -> set[str]:
+    return excluded_user_ids_from_profiles(_PROFILES_KB_PATH)
+
+
+def _apply_kb_reserved_blocks(blocked: set[str]) -> None:
+    blocked.update(_kb_reserved_user_ids())
+
+
+def _strip_kb_reserved_user_ids(user_ids: list[str]) -> tuple[list[str], int]:
+    reserved = _kb_reserved_user_ids()
+    if not reserved:
+        return user_ids, 0
+    before = len(user_ids)
+    filtered = filter_user_ids_not_excluded(user_ids, reserved)
+    return filtered, before - len(filtered)
 
 
 def _append_unique(
@@ -1047,6 +1070,9 @@ def _run_split_active_inactive(args: argparse.Namespace) -> int:
         seed_ids.extend(_load_existing_user_ids(KB_PATH))
 
     user_ids, dedupe_removed = dedupe_preserve_order(seed_ids)
+    user_ids, reserved_removed = _strip_kb_reserved_user_ids(user_ids)
+    if reserved_removed:
+        dedupe_removed += reserved_removed
     mmuidv3_list = _load_mmuidv3_list(TEST_DEVICES_PATH) if TEST_DEVICES_PATH.is_file() else []
     if not mmuidv3_list:
         print("test_devices.json 中无可用 mmuidv3", file=sys.stderr)
@@ -1068,6 +1094,7 @@ def _run_split_active_inactive(args: argparse.Namespace) -> int:
         )
 
     seen: set[str] = set(user_ids)
+    seen.update(_kb_reserved_user_ids())
     sources: list[dict[str, Any]] = []
     primary_source = ""
     mdp_login_hint = ""
@@ -1160,6 +1187,9 @@ def _run_split_active_inactive(args: argparse.Namespace) -> int:
 
     user_ids, final_dedupe_removed = dedupe_preserve_order(user_ids)
     dedupe_removed += final_dedupe_removed
+    user_ids, reserved_removed = _strip_kb_reserved_user_ids(user_ids)
+    if reserved_removed:
+        dedupe_removed += reserved_removed
     if not user_ids:
         print("未收集到任何 userId", file=sys.stderr)
         return 1
@@ -1272,6 +1302,10 @@ def main() -> int:
     user_ids, dedupe_removed = dedupe_preserve_order(seed_ids)
     active_removed = 0
     blocked: set[str] = set()
+    _apply_kb_reserved_blocks(blocked)
+    user_ids, reserved_removed = _strip_kb_reserved_user_ids(user_ids)
+    if reserved_removed:
+        dedupe_removed += reserved_removed
     checker: ActivityChecker | None = None
     report_progress = not args.no_progress
 
@@ -1423,6 +1457,9 @@ def main() -> int:
 
     user_ids, final_dedupe_removed = dedupe_preserve_order(user_ids)
     dedupe_removed += final_dedupe_removed
+    user_ids, reserved_removed = _strip_kb_reserved_user_ids(user_ids)
+    if reserved_removed:
+        dedupe_removed += reserved_removed
 
     if len(user_ids) < args.count:
         print(

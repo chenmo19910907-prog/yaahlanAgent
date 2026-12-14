@@ -3238,6 +3238,21 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 pass
             return _json_response(self, payload)
 
+        if path == "/api/usage/accounts-included":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
+            from cursor_usage import list_accounts_included_request_usage
+
+            try:
+                rows = list_accounts_included_request_usage()
+            except Exception as exc:
+                logger.exception("accounts-included")
+                return _json_response(self, {"error": str(exc)}, 500)
+            return _json_response(self, {"accounts": rows})
+
         if path == f"{KEYNOTE_URL_PREFIX}/speech_scripts":
             return self._serve_keynote_file("speech_scripts.html")
 
@@ -4438,7 +4453,13 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             label = body.get("label")
             session_token = body.get("sessionToken")
             cursor_email = body.get("cursorEmail")
-            if session_token is None and cursor_email is None and not account_id:
+            cursor_api_key = body.get("cursorApiKey")
+            if (
+                session_token is None
+                and cursor_email is None
+                and cursor_api_key is None
+                and not account_id
+            ):
                 return _json_response(
                     self,
                     {"error": "请提供 sessionToken 或 cursorEmail"},
@@ -4466,6 +4487,11 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     label=str(label or "") if label is not None else None,
                     session_token=normalized_token if session_token is not None else None,
                     cursor_email=str(cursor_email or "") if cursor_email is not None else None,
+                    cursor_api_key=(
+                        str(cursor_api_key or "").strip()
+                        if cursor_api_key is not None
+                        else None
+                    ),
                     team_id=parsed_team_id if session_token is not None else None,
                     workos_id=parsed_workos_id if session_token is not None else None,
                 )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import os
 import threading
 import time
@@ -13,7 +14,7 @@ import urllib.request
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from analytics_store import (
     BJ,
@@ -39,6 +40,10 @@ except ImportError:
 logger = logging.getLogger("web-agent")
 
 CURSOR_DASHBOARD_EVENTS_URL = "https://cursor.com/api/dashboard/get-filtered-usage-events"
+CURSOR_USAGE_SUMMARY_URL = "https://cursor.com/api/usage-summary"
+CURSOR_USAGE_LEGACY_URL = "https://cursor.com/api/usage"
+CURSOR_AUTH_ME_URL = "https://cursor.com/api/auth/me"
+CURSOR_DASHBOARD_TEAMS_URL = "https://cursor.com/api/dashboard/teams"
 CURSOR_ADMIN_EVENTS_URL = "https://api.cursor.com/teams/filtered-usage-events"
 CURSOR_ORIGIN = "https://cursor.com"
 PAGE_SIZE = 100
@@ -65,6 +70,19 @@ def _env(name: str) -> str:
 
 def _admin_api_available() -> bool:
     return bool(_env("CURSOR_API_KEY"))
+
+
+def _resolve_cursor_api_key(creds: dict[str, str] | None = None) -> str:
+    """账号绑定的 Admin API Key 优先，否则回退环境变量 CURSOR_API_KEY。"""
+    row = creds or {}
+    per_account = str(row.get("cursorApiKey") or "").strip()
+    if per_account:
+        return per_account
+    return _env("CURSOR_API_KEY")
+
+
+def _admin_api_available_for(creds: dict[str, str] | None = None) -> bool:
+    return bool(_resolve_cursor_api_key(creds))
 
 
 def _today_key_bj() -> str:
@@ -511,7 +529,7 @@ def _fetch_admin_usage(
     key = (api_key or "").strip()
     addr = (email or "").strip().lower()
     if not key:
-        raise RuntimeError("服务端未配置 CURSOR_API_KEY")
+        raise RuntimeError("缺少 Cursor Admin API Key（请为该账号绑定或配置 CURSOR_API_KEY）")
     if not addr or "@" not in addr:
         raise RuntimeError("缺少 Cursor 登录邮箱")
 
@@ -558,13 +576,13 @@ def _fetch_admin_usage(
     return {"requests": requests, "tokens": tokens, "daily": dict(daily)}
 
 
-def _resolve_credentials(staff_id: str) -> tuple[str, str, str, str]:
+def _resolve_credentials(staff_id: str) -> tuple[str, str, str, str, str]:
     return _resolve_credentials_for_account(staff_id, account_id="")
 
 
 def _resolve_credentials_for_account(
     daily_scope: str, *, account_id: str = ""
-) -> tuple[str, str, str, str]:
+) -> tuple[str, str, str, str, str]:
     cred_store = get_cursor_usage_store()
     aid = (account_id or "").strip()
     if not aid and (daily_scope or "").startswith("acct_"):
@@ -579,9 +597,10 @@ def _resolve_credentials_for_account(
     cursor_email = (creds["cursorEmail"] or _env("CURSOR_USAGE_EMAIL")).strip().lower()
     team_id = (creds.get("teamId") or _env("CURSOR_TEAM_ID")).strip()
     workos_id = (creds.get("workosId") or "").strip()
+    api_key = _resolve_cursor_api_key(creds)
     if not workos_id and session_token:
         workos_id = _workos_user_id_from_token(session_token)
-    return session_token, cursor_email, team_id, workos_id
+    return session_token, cursor_email, team_id, workos_id, api_key
 
 
 def _daily_cache_day(
@@ -608,7 +627,7 @@ def verify_session_token(
     if _session_token_expired(token):
         raise ValueError("Session Token 已过期，请重新登录 Cursor Dashboard 后复制")
     _http_json(
-        url="https://cursor.com/api/usage-summary",
+        url=CURSOR_USAGE_SUMMARY_URL,
         method="GET",
         headers=_dashboard_headers(
             token,
@@ -618,6 +637,204 @@ def verify_session_token(
         ),
         timeout=20.0,
     )
+
+
+def _usage_float(value: Any) -> float:
+    try:
+        f = float(value)
+        return f if f == f else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def parse_dashboard_included_request_usage(
+    *,
+    summary: dict[str, Any],
+    legacy_usage: dict[str, Any],
+    request_quota_per_seat: float | None = None,
+) -> tuple[int, int] | None:
+    """解析 Cursor 网页 Included-request usage（与 Dashboard 计费周期一致）。"""
+    legacy_bucket = legacy_usage.get("gpt-4")
+    legacy = legacy_bucket if isinstance(legacy_bucket, dict) else {}
+    is_team = summary.get("limitType") == "team"
+    plan_raw = (summary.get("individualUsage") or {}).get("plan")
+    plan = plan_raw if isinstance(plan_raw, dict) else {}
+    plan_used_cents = _usage_float(plan.get("used"))
+
+    used_from_spend = math.ceil(plan_used_cents / 4) if plan_used_cents > 0 else None
+    if is_team and used_from_spend is not None:
+        used = int(used_from_spend)
+    else:
+        used = int(_usage_float(legacy.get("numRequests")))
+
+    if is_team and request_quota_per_seat is not None:
+        limit = int(500 * request_quota_per_seat)
+    else:
+        limit = int(_usage_float(legacy.get("maxRequestUsage")))
+
+    if limit <= 0:
+        return None
+    return used, limit
+
+
+def _workos_user_for_legacy_api(
+    session_token: str,
+    *,
+    team_id: str,
+    workos_id: str,
+) -> str:
+    wid = (workos_id or _workos_user_id_from_token(session_token)).strip()
+    if wid.startswith("user_"):
+        return wid
+    headers = _dashboard_headers(
+        session_token,
+        referer="https://cursor.com/dashboard/usage",
+        team_id=team_id,
+        workos_id=workos_id or wid,
+    )
+    try:
+        me = _http_json(url=CURSOR_AUTH_ME_URL, headers=headers, timeout=20.0)
+    except (CursorAuthError, RuntimeError):
+        return wid
+    sub = str(me.get("sub") or "").strip()
+    return sub if sub.startswith("user_") else wid
+
+
+def _fetch_team_request_quota_per_seat(
+    session_token: str,
+    *,
+    team_id: str,
+    workos_id: str,
+) -> float | None:
+    tid_raw = (team_id or "").strip()
+    if not tid_raw:
+        return None
+    try:
+        team_id_num = int(float(tid_raw))
+    except (TypeError, ValueError):
+        return None
+    headers = _dashboard_headers(
+        session_token,
+        referer="https://cursor.com/dashboard/usage",
+        team_id=team_id,
+        workos_id=workos_id,
+    )
+    try:
+        payload = _http_json(
+            url=CURSOR_DASHBOARD_TEAMS_URL,
+            method="POST",
+            body={"activeOnly": False},
+            headers=headers,
+            timeout=20.0,
+        )
+    except (CursorAuthError, RuntimeError) as exc:
+        logger.debug("Cursor teams 查询失败: %s", exc)
+        return None
+    teams = payload.get("teams")
+    if not isinstance(teams, list):
+        return None
+    for row in teams:
+        if not isinstance(row, dict):
+            continue
+        try:
+            row_id = int(float(row.get("id")))
+        except (TypeError, ValueError):
+            continue
+        if row_id != team_id_num:
+            continue
+        quota = row.get("requestQuotaPerSeat")
+        if isinstance(quota, (int, float)):
+            return float(quota)
+    return None
+
+
+def fetch_dashboard_included_request_usage_pair(
+    *,
+    account_id: str = "",
+    daily_scope: str = "",
+) -> tuple[int, int] | None:
+    """Cursor 网页 Included-request usage（已用, 上限）；无套餐配额或查询失败时返回 None。"""
+    scope = (daily_scope or SHARED_USAGE_SCOPE).strip()
+    session_token, _cursor_email, team_id, workos_id, _api_key = _resolve_credentials_for_account(
+        scope,
+        account_id=account_id,
+    )
+    token = _normalize_session_token(session_token)
+    if not token:
+        return None
+    if _session_token_expired(token):
+        return None
+    headers = _dashboard_headers(
+        token,
+        referer="https://cursor.com/dashboard/usage",
+        team_id=team_id,
+        workos_id=workos_id,
+    )
+    try:
+        summary = _http_json(url=CURSOR_USAGE_SUMMARY_URL, headers=headers, timeout=20.0)
+    except (CursorAuthError, RuntimeError) as exc:
+        logger.debug("Included-request usage-summary 失败: %s", exc)
+        return None
+
+    workos_user = _workos_user_for_legacy_api(
+        token,
+        team_id=team_id,
+        workos_id=workos_id,
+    )
+    if not workos_user:
+        return None
+    legacy_url = f"{CURSOR_USAGE_LEGACY_URL}?user={quote(workos_user, safe='')}"
+    try:
+        legacy_usage = _http_json(url=legacy_url, headers=headers, timeout=20.0)
+    except (CursorAuthError, RuntimeError) as exc:
+        logger.debug("Included-request legacy usage 失败: %s", exc)
+        return None
+
+    quota_per_seat: float | None = None
+    if summary.get("limitType") == "team":
+        quota_per_seat = _fetch_team_request_quota_per_seat(
+            token,
+            team_id=team_id,
+            workos_id=workos_id,
+        )
+
+    parsed = parse_dashboard_included_request_usage(
+        summary=summary,
+        legacy_usage=legacy_usage,
+        request_quota_per_seat=quota_per_seat,
+    )
+    return parsed
+
+
+def fetch_dashboard_included_request_usage(*, account_id: str = "") -> int | None:
+    """Cursor 网页 Included-request usage 已用次数；无套餐配额或查询失败时返回 None。"""
+    parsed = fetch_dashboard_included_request_usage_pair(account_id=account_id)
+    if parsed is None:
+        return None
+    used, _limit = parsed
+    return used
+
+
+def list_accounts_included_request_usage() -> list[dict[str, Any]]:
+    """团队已绑定账号的 Included-request（已用/上限）；查询失败标记 expired。"""
+    cred_store = get_cursor_usage_store()
+    rows: list[dict[str, Any]] = []
+    for acc in cred_store.list_accounts():
+        aid = str(acc["id"])
+        pair = fetch_dashboard_included_request_usage_pair(
+            account_id=aid,
+            daily_scope=usage_account_scope(aid),
+        )
+        entry: dict[str, Any] = {"accountId": aid}
+        if pair is None:
+            entry["includedStatus"] = "expired"
+        else:
+            used, limit = pair
+            entry["includedStatus"] = "ok"
+            entry["includedRequestsUsed"] = used
+            entry["includedRequestsLimit"] = limit
+        rows.append(entry)
+    return rows
 
 
 def dashboard_usage_url(start: datetime, end: datetime) -> str:
@@ -636,11 +853,12 @@ def _resolve_fetch_stats(
     cursor_email: str,
     team_id: str,
     workos_id: str,
+    cursor_api_key: str = "",
     start_ms: int,
     end_ms: int,
 ) -> tuple[dict[str, Any] | None, str, str | None]:
     """返回 (stats, source, auth_error)。"""
-    admin_available = _admin_api_available() and bool(cursor_email)
+    admin_available = bool(cursor_api_key) and bool(cursor_email)
     stats: dict[str, Any] | None = None
     source = "cursor_dashboard"
     auth_error: str | None = None
@@ -665,7 +883,7 @@ def _resolve_fetch_stats(
     if stats is None and admin_available:
         try:
             stats = _fetch_admin_usage(
-                _env("CURSOR_API_KEY"),
+                cursor_api_key,
                 email=cursor_email,
                 start_ms=start_ms,
                 end_ms=end_ms,
@@ -689,6 +907,7 @@ def _fetch_and_cache_days(
     cursor_email: str,
     team_id: str,
     workos_id: str,
+    cursor_api_key: str = "",
 ) -> tuple[str, str | None, dict[str, dict[str, int]]]:
     """拉取缺失自然日；仅历史日写入按日缓存，本日只返回不落库。返回 (source, auth_error, fetched)。"""
     if not day_keys:
@@ -711,6 +930,7 @@ def _fetch_and_cache_days(
                 cursor_email=cursor_email,
                 team_id=team_id,
                 workos_id=workos_id,
+                cursor_api_key=cursor_api_key,
                 start_ms=start_ms,
                 end_ms=end_ms,
             )
@@ -972,12 +1192,12 @@ def _summarize_usage_scope(
     refresh: bool,
     cred_configured: bool,
 ) -> dict[str, Any]:
-    session_token, cursor_email, team_id, workos_id = _resolve_credentials_for_account(
-        scope, account_id=account_id
+    session_token, cursor_email, team_id, workos_id, cursor_api_key = (
+        _resolve_credentials_for_account(scope, account_id=account_id)
     )
     has_env_session = bool(_env("CURSOR_SESSION_TOKEN"))
     has_env_email = bool(_env("CURSOR_USAGE_EMAIL"))
-    admin_available = _admin_api_available() and bool(cursor_email)
+    admin_available = bool(cursor_api_key) and bool(cursor_email)
 
     if not session_token and not admin_available:
         return {
@@ -986,7 +1206,7 @@ def _summarize_usage_scope(
             "setupHint": (
                 "请绑定 Cursor 账号：在 cursor.com/dashboard/usage 登录后，"
                 "复制 Cookie「WorkosCursorSessionToken」；"
-                "或填写 Cursor 登录邮箱（需服务端配置 CURSOR_API_KEY）。"
+                "或填写登录邮箱并绑定与该邮箱对应的 Cursor API Key。"
             ),
         }
 
@@ -1021,6 +1241,7 @@ def _summarize_usage_scope(
                 cursor_email=cursor_email,
                 team_id=team_id,
                 workos_id=workos_id,
+                cursor_api_key=cursor_api_key,
             )
         except RuntimeError as exc:
             return {
@@ -1062,7 +1283,7 @@ def _summarize_usage_scope(
             "needsReauth": True,
             "configured": cred_configured or has_env_session or has_env_email,
             "needsSetup": not (cred_configured or has_env_session or has_env_email),
-            "adminApiAvailable": _admin_api_available(),
+            "adminApiAvailable": admin_available,
         }
 
     requests = 0
@@ -1081,6 +1302,13 @@ def _summarize_usage_scope(
         "needsSetup": False,
         "daily": build_daily_series(start, end, daily_map),
     }
+    if session_token:
+        included = fetch_dashboard_included_request_usage_pair(
+            account_id=account_id,
+            daily_scope=scope,
+        )
+        if included is not None:
+            result["includedRequestsUsed"], result["includedRequestsLimit"] = included
     if account_id:
         result["accountId"] = account_id
     if auth_error:

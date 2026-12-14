@@ -177,35 +177,16 @@ def resolve_bridge_usage_account() -> tuple[str, str, str]:
 
 
 def fetch_account_month_requests(account_id: str) -> int | None:
-    """成功返回本月请求数；失败或不可用时返回 None。"""
-    from cursor_usage import summarize_user_usage
-    from cursor_usage_store import SHARED_USAGE_SCOPE
+    """成功返回 Cursor 网页 Included-request usage 已用次数；失败或不可用时返回 None。"""
+    from cursor_usage import fetch_dashboard_included_request_usage
 
     aid = (account_id or "").strip()
     if not aid:
         return None
     try:
-        summary = summarize_user_usage(
-            SHARED_USAGE_SCOPE,
-            range_key="month",
-            refresh=False,
-            account_id=aid,
-        )
+        return fetch_dashboard_included_request_usage(account_id=aid)
     except Exception as exc:  # noqa: BLE001
-        logger.debug("本月用量查询异常 account=%s: %s", aid, exc)
-        return None
-    if summary.get("error"):
-        logger.debug(
-            "本月用量查询失败 account=%s: %s",
-            aid,
-            summary.get("error"),
-        )
-        return None
-    if summary.get("needsSetup"):
-        return None
-    try:
-        return int(summary.get("requests") or 0)
-    except (TypeError, ValueError):
+        logger.debug("Included-request 用量查询异常 account=%s: %s", aid, exc)
         return None
 
 
@@ -233,7 +214,7 @@ def build_threshold_alert_message(
         f"账号：{name}\n"
         f"{email_line}"
         f"统计月：{month_key}\n"
-        f"本月请求：{requests} 次（阈值 {threshold}）\n"
+        f"Included-request：{requests} 次（阈值 {threshold}）\n"
         f"请及时关注 Cursor 用量。"
     )
 

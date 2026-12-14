@@ -565,6 +565,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--diamond-num", type=int, help="发放钻石数量")
     parser.add_argument("--diamond-query-user-id", help="查询用户钻石余额 userId（queryUserAccount）")
     parser.add_argument(
+        "--sing-contest-signup-user-id",
+        help="歌唱大赛报名 signupSubmit userId（对齐 100079102 抓包字段）",
+    )
+    parser.add_argument(
+        "--sing-contest-signup-room-id",
+        help="歌唱大赛报名 roomId（须为 userId 房主房间）",
+    )
+    parser.add_argument("--sing-contest-signup-whatsapp", default="1111111", help="whatsappNumber（默认 1111111）")
+    parser.add_argument(
+        "--sing-contest-signup-audio-guid",
+        help="报名音频 guid（默认 Tunnel 100079102 共用 opus guid）",
+    )
+    parser.add_argument("--sing-contest-signup-mmuid", help="可选覆盖 mmuid")
+    parser.add_argument(
         "--guild-device-mmuidv3",
         help="设备 mmuid 或 mmuidv3（getAnchorByMmuidv3Record）",
     )

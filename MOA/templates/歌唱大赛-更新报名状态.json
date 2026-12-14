@@ -1,0 +1,48 @@
+{
+  "type": "moa",
+  "key": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "testUpdateApplyStatus",
+  "header": "",
+  "params": [
+    {
+      "title": "userId",
+      "name": "1",
+      "txt": "100272639",
+      "json": "",
+      "type": "string",
+      "value": "100272639"
+    },
+    {
+      "title": "报名状态 applyStatus",
+      "name": "2",
+      "txt": "2",
+      "json": "",
+      "type": "int",
+      "value": "2"
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_test_update_apply_status",
+    "name": "歌唱大赛-更新报名状态",
+    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "description": "测试环境强制更新歌唱大赛报名状态（testUpdateApplyStatus；/service/vas/internal/sing-contest）。params[0]=userId string；params[1]=applyStatus int：0 未报名、1 待审核、2 报名成功、3 报名失败、4 取消参赛资格。MOA 控制台 list 模式两参；第二参须选 int 类型。",
+    "prompts": [
+      "歌唱大赛更新报名状态 userId=<userId> applyStatus=<0|1|2|3|4>",
+      "testUpdateApplyStatus 用户 <userId> 报名状态改为 <applyStatus>",
+      "歌唱大赛造数 报名成功 status=2 userId=<userId>"
+    ]
+  }
+}

@@ -33,6 +33,7 @@ sys.path.insert(0, str(admin_module_dir()))
 
 from admin.client import http_post_json  # noqa: E402
 from admin.config import defaults  # noqa: E402
+from admin.user_pool_kb_exclude import is_kb_excluded_phone, is_kb_excluded_phone_sort  # noqa: E402
 from admin.env import load_local_env  # noqa: E402
 from admin.user import parse_user_detail_summary  # noqa: E402
 
@@ -560,6 +561,8 @@ def main() -> int:
             str(detail.get("phone") or ""),
             str(detail.get("areaCode") or ""),
         )
+        if is_kb_excluded_phone_sort(phone_sort) or is_kb_excluded_phone(phone_display):
+            continue
         family_name = _query_family_name(uid)
         guild_name = str(detail.get("guildName") or "").strip()
         if not guild_name and detail.get("guildId"):

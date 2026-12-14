@@ -119,6 +119,7 @@ from .params import (
     set_room_dismiss_params,
     intimate_id_for_users,
     set_intimate_buddy_change_params,
+    set_sing_contest_signup_submit_params,
 )
 from .time_utils import resolve_expire_ms, resolve_family_fund_week_key, resolve_family_fund_week_key_with_offset
 from .user_area import describe_user_area, normalize_user_area
@@ -2498,6 +2499,37 @@ def _op_activity_mock_gift(args: argparse.Namespace, payload: dict[str, Any]) ->
     )
 
 
+def _op_sing_contest_signup_submit(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    if not args.sing_contest_signup_user_id:
+        raise ValueError("歌唱大赛报名须提供 --sing-contest-signup-user-id")
+    if args.sing_contest_signup_room_id is None or str(args.sing_contest_signup_room_id).strip() == "":
+        raise ValueError("歌唱大赛报名须提供 --sing-contest-signup-room-id（用户房主房间）")
+    from .sing_contest_risk import release_activity_risk_before_signup
+
+    black_ok, account_ok = release_activity_risk_before_signup(args.sing_contest_signup_user_id)
+    if not black_ok:
+        raise RuntimeError(
+            f"歌唱大赛报名前活动风控解除失败（black）userId={args.sing_contest_signup_user_id}"
+        )
+    if not account_ok:
+        raise RuntimeError(
+            f"歌唱大赛报名前账号活动风控加白失败（white）userId={args.sing_contest_signup_user_id}"
+        )
+    set_sing_contest_signup_submit_params(
+        payload,
+        user_id=args.sing_contest_signup_user_id,
+        room_id=args.sing_contest_signup_room_id,
+        whatsapp_number=getattr(args, "sing_contest_signup_whatsapp", None),
+        audio_guid=getattr(args, "sing_contest_signup_audio_guid", None),
+        mmuid=getattr(args, "sing_contest_signup_mmuid", None),
+    )
+    print(
+        f"歌唱大赛报名 signupSubmit userId={args.sing_contest_signup_user_id} "
+        f"roomId={args.sing_contest_signup_room_id}",
+        file=sys.stderr,
+    )
+
+
 # (predicate, handler) — 按优先级匹配首个操作
 OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = [
     (lambda a: _intimate_buddy_change_apply_mode(a), _op_intimate_buddy_change_apply),
@@ -2618,6 +2650,7 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: _family_add_mode(a), _op_family_exp),
     (lambda a: a.noble_user_id is not None, _op_noble),
     (lambda a: a.vip_user_id is not None, _op_vip),
+    (lambda a: a.sing_contest_signup_user_id is not None, _op_sing_contest_signup_submit),
 ]
 
 

@@ -32,6 +32,7 @@ def _empty_cred_row() -> dict[str, str]:
         "label": "",
         "sessionToken": "",
         "cursorEmail": "",
+        "cursorApiKey": "",
         "teamId": "",
         "workosId": "",
         "updatedAt": "",
@@ -73,6 +74,7 @@ class CursorUsageCredentialStore:
             "label": str(item.get("label") or "").strip(),
             "sessionToken": str(item.get("sessionToken") or "").strip(),
             "cursorEmail": str(item.get("cursorEmail") or "").strip(),
+            "cursorApiKey": str(item.get("cursorApiKey") or "").strip(),
             "teamId": str(item.get("teamId") or "").strip(),
             "workosId": str(item.get("workosId") or "").strip(),
             "updatedAt": str(item.get("updatedAt") or "").strip(),
@@ -187,6 +189,7 @@ class CursorUsageCredentialStore:
                     "cursorEmail": (row.get("cursorEmail") or "").strip(),
                     "hasSessionToken": bool(row.get("sessionToken")),
                     "hasCursorEmail": bool(row.get("cursorEmail")),
+                    "hasCursorApiKey": bool(row.get("cursorApiKey")),
                     "updatedAt": row.get("updatedAt") or None,
                 }
             )
@@ -256,11 +259,13 @@ class CursorUsageCredentialStore:
         label: str | None = None,
         session_token: str | None = None,
         cursor_email: str | None = None,
+        cursor_api_key: str | None = None,
         team_id: str | None = None,
         workos_id: str | None = None,
     ) -> dict[str, Any]:
         token = (session_token or "").strip() if session_token is not None else None
         email = (cursor_email or "").strip().lower() if cursor_email is not None else None
+        api_key = (cursor_api_key or "").strip() if cursor_api_key is not None else None
         team = (team_id or "").strip() if team_id is not None else None
         workos = (workos_id or "").strip() if workos_id is not None else None
         label_val = (label or "").strip() if label is not None else None
@@ -281,6 +286,8 @@ class CursorUsageCredentialStore:
                 next_row["sessionToken"] = token
             if email is not None:
                 next_row["cursorEmail"] = email
+            if api_key is not None:
+                next_row["cursorApiKey"] = api_key
             if team is not None:
                 next_row["teamId"] = team
             if workos is not None:

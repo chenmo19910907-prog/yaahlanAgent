@@ -34,6 +34,8 @@
     let usageAccountPick = new Set();
     /** @type {Array<{ id: string, label: string }>} */
     let usageAccounts = [];
+    /** @type {Record<string, { status: 'loading'|'ok'|'expired', used?: number, limit?: number }>} */
+    let usageAccountIncludedById = {};
     /** 绑定页正在编辑的账号 id；空表示新增 */
     let usageSetupAccountId = '';
     let usageSetupAllowBack = false;
@@ -14653,12 +14655,70 @@
       if (setupPanel) setupPanel.hidden = !showSetup;
       if (!showSetup) usageSetupAccountId = '';
       syncUsageSetupChrome();
+      if (showSetup) void refreshUsageAccountIncluded();
     }
 
     async function loadUsageCredentialStatus() {
       const res = await fetch('/api/usage/cursor-session');
       if (!res.ok) return { configured: false };
       return res.json();
+    }
+
+    function usageAccountIncludedHtml(accountId) {
+      const rawId = String(accountId || '').trim();
+      const info = usageAccountIncludedById[rawId];
+      if (!info || info.status === 'loading') {
+        return '<span class="usage-account-list-included is-loading">Included-request: …</span>';
+      }
+      if (info.status === 'expired') {
+        return '<span class="usage-account-list-included is-expired">Included-request: 已过期</span>';
+      }
+      const used = Number(info.used);
+      const limit = Number(info.limit);
+      const text = Number.isFinite(used) && Number.isFinite(limit)
+        ? `Included-request: ${used} / ${limit}`
+        : 'Included-request: 已过期';
+      const expired = text.endsWith('已过期');
+      return `<span class="usage-account-list-included${expired ? ' is-expired' : ''}">${escapeHtml(text)}</span>`;
+    }
+
+    async function refreshUsageAccountIncluded() {
+      if (!userIsWebSuperAdmin(currentAuthUser) || !usageAccounts.length) return;
+      usageAccounts.forEach((row) => {
+        const id = String(row.id || '').trim();
+        if (id) usageAccountIncludedById[id] = { status: 'loading' };
+      });
+      renderUsageAccountList();
+      try {
+        const res = await fetch('/api/usage/accounts-included');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || '查询失败');
+        const seen = new Set();
+        for (const row of Array.isArray(data.accounts) ? data.accounts : []) {
+          const id = String(row.accountId || '').trim();
+          if (!id) continue;
+          seen.add(id);
+          if (row.includedStatus === 'ok') {
+            usageAccountIncludedById[id] = {
+              status: 'ok',
+              used: Number(row.includedRequestsUsed),
+              limit: Number(row.includedRequestsLimit),
+            };
+          } else {
+            usageAccountIncludedById[id] = { status: 'expired' };
+          }
+        }
+        usageAccounts.forEach((acc) => {
+          const id = String(acc.id || '').trim();
+          if (id && !seen.has(id)) usageAccountIncludedById[id] = { status: 'expired' };
+        });
+      } catch {
+        usageAccounts.forEach((acc) => {
+          const id = String(acc.id || '').trim();
+          if (id) usageAccountIncludedById[id] = { status: 'expired' };
+        });
+      }
+      renderUsageAccountList();
     }
 
     function renderUsageAccountList() {
@@ -14676,14 +14736,19 @@
       if (countEl) countEl.textContent = `${usageAccounts.length} 个`;
       listEl.innerHTML = usageAccounts.map((row) => {
         const id = escapeHtml(row.id || '');
+        const rawId = String(row.id || '').trim();
         const rawLabel = row.label || row.id || '';
         const label = escapeHtml(rawLabel);
         const initial = escapeHtml(avatarInitialFromLabel(rawLabel));
         const editing = usageSetupAccountId && usageSetupAccountId === (row.id || '');
+        const includedLine = usageAccountIncludedHtml(rawId);
         return (
           `<div class="usage-account-list-item${editing ? ' is-editing' : ''}">`
           + `<span class="usage-account-list-avatar" aria-hidden="true">${initial}</span>`
+          + `<div class="usage-account-list-meta">`
           + `<span class="usage-account-list-label" title="${label}">${label}</span>`
+          + includedLine
+          + `</div>`
           + `<div class="usage-account-list-actions">`
           + `<button type="button" class="usage-account-list-edit" data-account-id="${id}">编辑</button>`
           + `<button type="button" class="usage-account-list-del" data-account-id="${id}">删除</button>`
@@ -14703,6 +14768,7 @@
       const labelInput = document.getElementById('usage-account-label');
       const tokenInput = document.getElementById('usage-session-token');
       const emailInput = document.getElementById('usage-cursor-email');
+      const apiKeyInput = document.getElementById('usage-cursor-api-key');
       const row = usageAccounts.find((item) => item.id === usageSetupAccountId);
       if (labelInput) labelInput.value = row?.label || '';
       if (tokenInput) {
@@ -14711,10 +14777,15 @@
           : '';
       }
       if (emailInput) emailInput.value = row?.cursorEmail || '';
+      if (apiKeyInput) {
+        apiKeyInput.value = usageSetupAccountId && row?.hasCursorApiKey
+          ? USAGE_SESSION_TOKEN_MASK
+          : '';
+      }
       const statusEl = document.getElementById('usage-setup-status');
       if (statusEl) {
         statusEl.textContent = usageSetupAccountId
-          ? '更换 Token 后再保存；未改 Token 则保留原凭据'
+          ? '更换 Token / API Key 后再保存；未改则保留原凭据'
           : '';
       }
       renderUsageAccountList();
@@ -14725,9 +14796,11 @@
       usageSetupAccountId = '';
       const tokenInput = document.getElementById('usage-session-token');
       const emailInput = document.getElementById('usage-cursor-email');
+      const apiKeyInput = document.getElementById('usage-cursor-api-key');
       const labelInput = document.getElementById('usage-account-label');
       if (tokenInput) tokenInput.value = '';
       if (emailInput) emailInput.value = '';
+      if (apiKeyInput) apiKeyInput.value = '';
       if (labelInput) labelInput.value = '';
       const statusEl = document.getElementById('usage-setup-status');
       if (statusEl) statusEl.textContent = '';
@@ -14738,9 +14811,12 @@
       const statusEl = document.getElementById('usage-setup-status');
       const tokenInput = document.getElementById('usage-session-token');
       const emailInput = document.getElementById('usage-cursor-email');
+      const apiKeyInput = document.getElementById('usage-cursor-api-key');
       const labelInput = document.getElementById('usage-account-label');
       const rawToken = (tokenInput?.value || '').trim();
       const sessionToken = rawToken === USAGE_SESSION_TOKEN_MASK ? '' : rawToken;
+      const rawApiKey = (apiKeyInput?.value || '').trim();
+      const cursorApiKey = rawApiKey === USAGE_SESSION_TOKEN_MASK ? '' : rawApiKey;
       const cursorEmail = (emailInput?.value || '').trim();
       const label = (labelInput?.value || '').trim();
       if (!sessionToken && !cursorEmail && !usageSetupAccountId) {
@@ -14754,6 +14830,7 @@
         if (label) payload.label = label;
         if (sessionToken) payload.sessionToken = sessionToken;
         if (cursorEmail) payload.cursorEmail = cursorEmail;
+        if (cursorApiKey) payload.cursorApiKey = cursorApiKey;
         const res = await fetch('/api/usage/cursor-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -14762,6 +14839,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || '保存失败');
         if (tokenInput) tokenInput.value = '';
+        if (apiKeyInput) apiKeyInput.value = '';
         const savedId = (data.accountId || usageSetupAccountId || '').trim();
         if (savedId) usageAccountPick = new Set([savedId]);
         usageSetupAccountId = '';
@@ -14794,9 +14872,11 @@
         if (!res.ok) throw new Error(data.error || '清除失败');
         const tokenInput = document.getElementById('usage-session-token');
         const emailInput = document.getElementById('usage-cursor-email');
+        const apiKeyInput = document.getElementById('usage-cursor-api-key');
         const labelInput = document.getElementById('usage-account-label');
         if (tokenInput) tokenInput.value = '';
         if (emailInput) emailInput.value = '';
+        if (apiKeyInput) apiKeyInput.value = '';
         if (labelInput) labelInput.value = '';
         usageSetupAccountId = '';
         if (delId && usageAccountPick.has(delId)) {
@@ -14806,6 +14886,7 @@
           normalizeUsageAccountPick();
         }
         await refreshUsageAccounts();
+        void refreshUsageAccountIncluded();
         if (statusEl) statusEl.textContent = '已删除该账号';
         if (!usageAccounts.length) {
           setUsagePanelMode('setup');
@@ -15004,6 +15085,10 @@
         void clearUsageCredentials();
       });
       document.getElementById('usage-session-token')?.addEventListener('focus', (ev) => {
+        const el = ev.target;
+        if (el && el.value === USAGE_SESSION_TOKEN_MASK) el.value = '';
+      });
+      document.getElementById('usage-cursor-api-key')?.addEventListener('focus', (ev) => {
         const el = ev.target;
         if (el && el.value === USAGE_SESSION_TOKEN_MASK) el.value = '';
       });

@@ -672,7 +672,7 @@
               <li>按 <kbd>F12</kbd> 打开开发者工具 → <strong>Network</strong>，刷新页面后点开任意请求</li>
               <li>在请求头复制 <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code></li>
             </ol>
-            <p class="usage-setup-callout-note">服务端已配置 <code>CURSOR_API_KEY</code> 时，可只填写 Cursor 登录邮箱。</p>
+            <p class="usage-setup-callout-note">无 Session Token 时，请填写<strong>登录邮箱</strong>并绑定<strong>该邮箱对应的 Cursor API Key</strong>（与 Cursor 设置中一致）；未绑定时回退服务端 <code>CURSOR_API_KEY</code>。</p>
           </div>
           <section class="usage-setup-section" id="usage-setup-accounts-section" hidden>
             <div class="usage-setup-section-head">
@@ -695,6 +695,10 @@
               <div class="usage-setup-field">
                 <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填 · Admin API</span></label>
                 <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
+              </div>
+              <div class="usage-setup-field">
+                <label for="usage-cursor-api-key">Cursor API Key <span class="usage-setup-optional">选填 · 与登录邮箱对应</span></label>
+                <input type="password" id="usage-cursor-api-key" autocomplete="off" placeholder="cursor_… 或 key_…" />
               </div>
             </div>
             <div class="usage-setup-actions">

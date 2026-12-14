@@ -2552,3 +2552,78 @@ def set_intimate_buddy_change_params(
     if isinstance(settings, dict):
         settings["headerType"] = "TXT"
     payload["params"] = [json_param(body)]
+
+
+SING_CONTEST_SIGNUP_DEFAULT_AUDIO_GUID = "3269FF4C-CC25-133F-D9D1-503D5862C69220261211"
+
+
+def sing_contest_signup_defaults() -> dict[str, str]:
+    """对齐 Tunnel 100079102 signupSubmit 抓包（房主 roomId=50861924）。"""
+    return {
+        "userId": "100079102",
+        "roomId": "50861924",
+        "whatsappNumber": "1111111",
+        "lang": "en",
+        "appVersion": "999",
+        "osVersion": "16",
+        "mmuid": "27181982501bd25c7bc2a66e3b9a8ed42c64b4f8",
+        "osType": "android",
+        "area": "MENA",
+    }
+
+
+def _sing_contest_signup_audios_json(guid: str, *, duration: int = 53) -> str:
+    return json.dumps(
+        [{"guid": guid, "audioFormat": "opus", "duration": duration}],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def set_sing_contest_signup_submit_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    room_id: str,
+    whatsapp_number: str | None = None,
+    audio_guid: str | None = None,
+    mmuid: str | None = None,
+) -> None:
+    user_id = str(user_id).strip()
+    room_id = str(room_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    if not room_id:
+        raise ValueError("room_id 不能为空（须为报名用户房主房间）")
+
+    defaults = sing_contest_signup_defaults()
+    guid = str(audio_guid or SING_CONTEST_SIGNUP_DEFAULT_AUDIO_GUID).strip()
+    body: dict[str, Any] = {
+        "userId": user_id,
+        "lang": defaults["lang"],
+        "appVersion": defaults["appVersion"],
+        "osVersion": defaults["osVersion"],
+        "mmuid": str(mmuid or defaults["mmuid"]).strip(),
+        "osType": defaults["osType"],
+        "roomId": room_id,
+        "whatsappNumber": str(whatsapp_number or defaults["whatsappNumber"]).strip(),
+        "audios": _sing_contest_signup_audios_json(guid),
+        "area": defaults["area"],
+    }
+    header_s = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+    payload["url"] = "/service/vas/external/sing-contest"
+    payload["method"] = "signupSubmit"
+    payload["header"] = header_s
+    settings = payload.setdefault("settings", {})
+    if isinstance(settings, dict):
+        settings["headerType"] = "TXT"
+    payload["params"] = [
+        {
+            "title": "req",
+            "name": "1",
+            "txt": "",
+            "json": header_s,
+            "type": "json",
+            "value": body,
+        }
+    ]
