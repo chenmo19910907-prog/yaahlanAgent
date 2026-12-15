@@ -156,6 +156,18 @@ def _next_agent_deadline(
     return waive_agent_timeout_deadline(deadline, user_key)
 
 
+def _load_web_agent_usage_delta():
+    try:
+        if str(WEB_AGENT_DIR) not in sys.path:
+            sys.path.insert(0, str(WEB_AGENT_DIR))
+        import cursor_usage_run_delta as mod  # noqa: WPS433
+
+        return mod
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("dingtalk-gateway").debug("用量差值模块未加载: %s", exc)
+        return None
+
+
 def _spawn_cursor_usage_threshold_check() -> None:
     """思考增量时检查桥接 Cursor 账号本月用量（节流、失败静默）。"""
     try:
@@ -184,13 +196,31 @@ def _consume_run_stream(
     card_compact: bool = False,
     web_stream: bool = False,
     render_min_interval_s: float = 2.0,
-) -> AgentStreamRenderer:
+) -> tuple[AgentStreamRenderer, Any]:
     """消费 run.events()，节流回调 on_render；结束后 run.wait() 可取终态。"""
     renderer = AgentStreamRenderer(show_thinking=show_thinking)
+    usage_mod = _load_web_agent_usage_delta() if show_thinking else None
+    usage_tracker = None
+    if usage_mod is not None:
+        usage_tracker = usage_mod.maybe_create_usage_tracker()
+        if usage_tracker is not None:
+            usage_tracker.start()
+    thinking_end_marked = False
     deadline = time.monotonic() + timeout_s if timeout_s > 0 else None
     rendered = False
     seen_tool_steps: set[str] = set()
     last_render_at = 0.0
+
+    def _mark_thinking_end_if_needed() -> None:
+        nonlocal thinking_end_marked
+        if thinking_end_marked or usage_tracker is None:
+            return
+        thinking_end_marked = True
+        usage_tracker.mark_thinking_end()
+
+    def _apply_usage_to_stream(md: str, process: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+        # Included 用量仅在最终回复尾注展示，思考流/钉钉流中不插入
+        return md, process
 
     def _emit_status_phase(hint: str) -> bool:
         text = (hint or "").strip()
@@ -224,8 +254,10 @@ def _consume_run_stream(
             and now - last_render_at < render_min_interval_s
         ):
             return
+        proc: dict[str, Any] | None = renderer.web_process_payload() if web_stream else None
+        md, proc = _apply_usage_to_stream(md, proc)
         if web_stream:
-            on_render(md, renderer.web_process_payload())
+            on_render(md, proc)
         else:
             on_render(md)
         last_render_at = now
@@ -284,6 +316,8 @@ def _consume_run_stream(
                 utype = getattr(update, "type", "") if not isinstance(update, Mapping) else str(update.get("type") or "")
                 if utype in ("tool-call-started", "tool-call-completed"):
                     force_render = True
+                    if utype == "tool-call-started":
+                        _mark_thinking_end_if_needed()
 
             sdk_message = event.sdk_message
             if sdk_message is not None:
@@ -297,6 +331,7 @@ def _consume_run_stream(
                     chunk = assistant_text_chunk(sdk_message)
                     if renderer.update_answer(chunk):
                         changed = True
+                        _mark_thinking_end_if_needed()
                 elif msg_type == "status":
                     status = str(getattr(sdk_message, "status", "") or "")
                     if status in ("running", "in_progress", "IN_PROGRESS"):
@@ -323,6 +358,7 @@ def _consume_run_stream(
                         if renderer.append_tool_step(name):
                             changed = True
                             force_render = True
+                            _mark_thinking_end_if_needed()
 
             if changed:
                 _maybe_render(force=force_render)
@@ -335,7 +371,9 @@ def _consume_run_stream(
 
     if on_render and not rendered:
         _maybe_render(force=True)
-    return renderer
+    if usage_tracker is not None:
+        usage_tracker.finish_run()
+    return renderer, usage_tracker
 
 
 def _finalize_run_result(result, *, session: TaskSession | None) -> str:
@@ -635,8 +673,9 @@ def _run_agent_prompt_impl(
             if session:
                 session.register_run(agent, run)
                 session.check_cancelled()
+            usage_tracker = None
             if stream:
-                renderer = _consume_run_stream(
+                renderer, usage_tracker = _consume_run_stream(
                     run,
                     timeout_s=float(timeout_s),
                     session=session,
@@ -668,6 +707,10 @@ def _run_agent_prompt_impl(
                 process_md = renderer.process_summary_markdown()
                 if process_md:
                     final_text = append_process_summary(final_text, process_md)
+            if usage_tracker is not None:
+                footer = usage_tracker.footer_for_answer()
+                if footer and footer not in final_text:
+                    final_text = final_text.rstrip() + footer
             last_error = None
             break
         except TaskInterrupted:

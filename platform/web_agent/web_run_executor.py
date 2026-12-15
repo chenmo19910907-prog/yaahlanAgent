@@ -191,37 +191,13 @@ def is_run_thread_alive(run_id: str) -> bool:
     return thread is not None and thread.is_alive()
 
 
-def _python_can_import_cursor_sdk(python: Path) -> bool:
-    try:
-        proc = subprocess.run(
-            [str(python), "-c", "import cursor_sdk"],
-            capture_output=True,
-            timeout=5,
-            check=False,
-        )
-        return proc.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 def _resolve_python_executable() -> str:
     global _PYTHON_EXECUTABLE
     if _PYTHON_EXECUTABLE:
         return _PYTHON_EXECUTABLE
-    candidates = (
-        GATEWAY_DIR / ".venv" / "bin" / "python3",
-        REPO_ROOT / ".venv" / "bin" / "python3",
-    )
-    fallback: str | None = None
-    for path in candidates:
-        if not path.is_file() or not os.access(path, os.X_OK):
-            continue
-        resolved = str(path)
-        if _python_can_import_cursor_sdk(path):
-            _PYTHON_EXECUTABLE = resolved
-            return resolved
-        fallback = fallback or resolved
-    _PYTHON_EXECUTABLE = fallback or sys.executable
+    from web_agent_worker_python import resolve_worker_python_executable
+
+    _PYTHON_EXECUTABLE = resolve_worker_python_executable()
     return _PYTHON_EXECUTABLE
 
 

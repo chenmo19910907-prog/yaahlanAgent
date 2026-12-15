@@ -889,13 +889,14 @@
       if (isEmpty) return !!container.querySelector('.empty-state');
       if (container.querySelector('.empty-state')) return false;
       if (countLoadedMessageElements(container) !== msgs.length) return false;
+      if (!messagesDomShowsMessageList(sid, msgs)) return false;
       return messagesDomStreamingOk(sid);
     }
 
     function ensureMessagesDomPaintedFromCache(sessionId, loadSeq, restoreFromBottom, paintOpts = {}) {
       const sid = String(sessionId || '').trim();
-      if (!sid || sid !== currentSessionId || messagesDomHasConversation()) return false;
       const live = sessionMessagesCache.get(sid);
+      if (!sid || sid !== currentSessionId || messagesDomShowsMessageList(sid, live)) return false;
       if (!live?.length) return false;
       const seq = loadSeq ?? activeSessionLoadSeq;
       if (!sessionMessagesRenderAllowed(sid, seq)) return false;
@@ -910,8 +911,8 @@
     /** 主区空白但缓存有消息时强制同步重绘（刷新后偶现空白兜底） */
     function repaintEmptyMessagesFromCache(sessionId) {
       const sid = String(sessionId || '').trim();
-      if (!sid || sid !== currentSessionId || messagesDomHasConversation()) return false;
       const live = sessionMessagesCache.get(sid);
+      if (!sid || sid !== currentSessionId || messagesDomShowsMessageList(sid, live)) return false;
       if (!live?.length) return false;
       const scrollState = resolveMessagesScrollState(sid);
       renderLoadedMessages(sid, live, scrollState.fromBottom, {
@@ -8311,6 +8312,21 @@
       return !!container?.querySelector('.msg, .empty-state');
     }
 
+    /** 主区已展示本会话消息列表（非空态占位）；与 messagesDomHasConversation 区分空态/加载占位。 */
+    function messagesDomShowsMessageList(sessionId, msgs) {
+      const sid = String(sessionId || '').trim();
+      const container = getMessagesEl();
+      if (!container || sid !== currentSessionId) return false;
+      const list = Array.isArray(msgs) ? msgs : [];
+      if (!list.length) {
+        return !!container.querySelector('.empty-state') && !container.querySelector('.msg');
+      }
+      if (!messagesDomMatchesSession(sid)) return false;
+      if (container.querySelector('.empty-state')) return false;
+      if (countLoadedMessageElements(container) !== list.length) return false;
+      return !!container.querySelector('.msg');
+    }
+
     let switchSessionLoadingActive = false;
 
     function beginSessionMessagesLoading(opts = {}) {
@@ -9080,13 +9096,7 @@
         ) {
           return false;
         }
-        if (sessionId === currentSessionId && !messagesDomHasConversation()) {
-          return false;
-        }
-        if (sessionId === currentSessionId && !messagesDomMatchesSession(sessionId)) {
-          return false;
-        }
-        if (sessionId === currentSessionId && countLoadedMessageElements() !== merged.length) {
+        if (sessionId === currentSessionId && !messagesDomShowsMessageList(sessionId, merged)) {
           return false;
         }
         if (sessionId === currentSessionId) {
@@ -9126,6 +9136,9 @@
       }
       updateScrollToBottomBtn();
       updateLoadOlderButton(sessionId);
+      if (sessionId === currentSessionId && !messagesDomShowsMessageList(sessionId, merged)) {
+        return false;
+      }
       return true;
     }
 
@@ -9171,10 +9184,17 @@
       rememberSessionMessages(sessionId, merged, mergedMeta);
       if (sessionId !== currentSessionId) return true;
 
-      if (trySyncTailMessages(sessionId, merged, incoming, mergedMeta, restoreFromBottom, scrollPinnedIntent)) {
+      if (!trySyncTailMessages(sessionId, merged, incoming, mergedMeta, restoreFromBottom, scrollPinnedIntent)) {
+        return false;
+      }
+      if (messagesDomShowsMessageList(sessionId, merged)) {
         return true;
       }
-      return false;
+      if (prefix.length) {
+        prependLoadedMessages(sessionId, prefix);
+        updateMessagesDomFingerprint(sessionId, merged, mergedMeta);
+      }
+      return messagesDomShowsMessageList(sessionId, merged);
     }
 
     async function loadMessages(opts = {}) {
@@ -9188,7 +9208,12 @@
       }
       const refetch = !!opts.force;
       const repaint = !!opts.repaint;
-      const deferPaintUntilFetch = refetch && repaint;
+      const cachedEarly = sessionMessagesCache.get(sessionId);
+      const deferPaintUntilFetch = !!(
+        refetch
+        && repaint
+        && messagesDomShowsMessageList(sessionId, cachedEarly)
+      );
       if (refetch) {
         sessionMessagesEtags.delete(sessionId);
       }
@@ -9364,7 +9389,13 @@
           return;
         }
         rememberSessionMessages(sessionId, msgs, pageMeta);
-        renderLoadedMessages(sessionId, msgs, restoreFromBottom, paintOpts);
+        const paintMsgs = sessionMessagesCache.get(sessionId) || msgs;
+        const paintMeta = sessionMessagesMeta(sessionId) || pageMeta;
+        if (!messagesDomShowsMessageList(sessionId, paintMsgs)) {
+          renderLoadedMessages(sessionId, paintMsgs, restoreFromBottom, paintOpts);
+        } else {
+          syncMessagesViewChrome(sessionId, restoreFromBottom, { touchScroll: false });
+        }
       } finally {
         if (pendingScrollToTimestamp && sessionId === currentSessionId) {
           void fulfillPendingScrollToTimestamp();
@@ -9373,7 +9404,8 @@
         if (cachedForPoll?.length) {
           syncDeferredRestartFollowupPoll(sessionId, cachedForPoll);
         }
-        if (sessionId === currentSessionId && !messagesDomHasConversation()) {
+        const cachedTail = sessionMessagesCache.get(sessionId);
+        if (sessionId === currentSessionId && !messagesDomShowsMessageList(sessionId, cachedTail)) {
           const scrollState = resolveMessagesScrollState(sessionId);
           ensureMessagesDomPaintedFromCache(
             sessionId,
@@ -9383,7 +9415,10 @@
           );
           repaintEmptyMessagesFromCache(sessionId);
         }
-        if (sessionId === currentSessionId && !messagesDomHasConversation()) {
+        if (
+          sessionId === currentSessionId
+          && !messagesDomShowsMessageList(sessionId, sessionMessagesCache.get(sessionId))
+        ) {
           endSessionMessagesLoading();
         }
       }

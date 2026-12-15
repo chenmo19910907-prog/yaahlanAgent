@@ -1,0 +1,48 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/external/sing-contest",
+  "method": "getAllContestants",
+  "header": "{\"userId\":\"100465989\",\"lang\":\"en\",\"appVersion\":\"999\",\"area\":\"MENA\",\"stage\":\"sea\",\"lastOffset\":\"\",\"votedContestants\":0,\"pageSize\":20}",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "json": "{\"userId\":\"100465989\",\"lang\":\"en\",\"appVersion\":\"999\",\"area\":\"MENA\",\"stage\":\"sea\",\"lastOffset\":\"\",\"votedContestants\":0,\"pageSize\":20}",
+      "value": {
+        "userId": "100465989",
+        "lang": "en",
+        "appVersion": "999",
+        "area": "MENA",
+        "stage": "sea",
+        "lastOffset": "",
+        "votedContestants": 0,
+        "pageSize": 20
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_get_all_contestants",
+    "name": "歌唱大赛-参赛选手榜",
+    "category": "歌唱比赛",
+    "description": "H5 活动页参赛选手榜（getAllContestants；HTTP POST /yaahlan/activity/singContest/getAllContestants → /service/vas/external/sing-contest）。body：stage、lastOffset、votedContestants、keyword、pageSize。未传 stage 时脚本先 homePage 取 currentStage。对齐 H5 打开榜单 userId=100465989、当前赛段 sea（MOA 实测 ec=200）。",
+    "prompts": [
+      "歌唱大赛 userId=<userId> 查看当前赛段选手列表",
+      "getAllContestants 歌唱大赛参赛选手榜 stage=<stage>",
+      "100465989 歌唱大赛 H5 选手榜"
+    ]
+  }
+}

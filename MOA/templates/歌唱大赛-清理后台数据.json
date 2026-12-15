@@ -1,0 +1,31 @@
+{
+  "type": "moa",
+  "key": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "testClearAllData",
+  "header": "",
+  "params": [],
+  "settings": {
+    "time": "120000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_test_clear_all_data",
+    "name": "歌唱大赛-清理后台数据",
+    "category": "歌唱比赛",
+    "description": "测试环境清理歌唱大赛后台业务数据（testClearAllData；/service/vas/internal/sing-contest）。**无参**（勿传 list 中 string 占位，否则会 wrong number of arguments）。切换 MSE activityConfig.SingContest 的 dataVersion 并发布成功后须自动调用。",
+    "prompts": [
+      "歌唱大赛清理后台数据",
+      "testClearAllData 歌唱大赛清数据",
+      "切换歌唱大赛版本后清理后台"
+    ]
+  }
+}

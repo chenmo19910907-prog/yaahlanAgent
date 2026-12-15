@@ -39,7 +39,7 @@
   "_registry": {
     "id": "sing_contest_signup_submit",
     "name": "歌唱大赛-报名提交",
-    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "category": "歌唱比赛",
     "description": "歌唱比赛报名提交（signupSubmit；HTTP POST /yaahlan/activity/singingContest/signupSubmit → /service/vas/external/sing-contest）。调用前自动解除活动风控：Risk release-activity-risk（black）+ release-activity-account-risk（white）。默认对齐 Tunnel 100079102：userId=100079102、roomId=50861924（房主房间）、whatsapp=1111111、audios 为抓包 opus guid。批量改参：--sing-contest-signup-user-id / --sing-contest-signup-room-id。已报名再调常见 ec=20210111。",
     "prompts": [
       "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",

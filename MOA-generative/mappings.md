@@ -55,6 +55,7 @@
 | 2026-07-28 | `/yaahlan/trick/cpLoveChest/getCpLoveChestHomepage` | `/service/yaahlan-trick/external/cp-love-chest` | `getCpLoveChestHomepage` | params=`userId`,`cpUserId`；读 `data.currentLoveValue`（15天周期爱意值）；**不是** cp-moa loveValue |
 | 2026-07-28 | （MOA 后门） | `/service/yaahlan/user/cp-moa` | `addCpLoveValue` | params=`userId`,`remoteId`,`value`(long)；**CP 总恩爱值 loveValue**；须已有 CP；**不更新**宝箱 currentLoveValue |
 | 2026-07-28 | （MOA 后门） | `/service/vas/external/cp-stage` | `addCpFerrisWheelValue` | params=`userId1`,`userId2`,`value`(long)；摩天轮活动期周期榜；**不是**宝箱 currentLoveValue |
+| 2026-12-14 | `/yaahlan/activity/singContest/getAllContestants` | `/service/vas/external/sing-contest` | `getAllContestants` | body：`userId`、`stage`（赛段 type）、`lastOffset`、`votedContestants`、`keyword`、`pageSize`；H5 榜单；userId=100465989 打开活动页、当前赛段 sea；MOA 实测 ec=200；`MOA/scripts/sing_contest_list_stage_contestants.py` |
 | 2026-12-11 | `/yaahlan/activity/singingContest/signupSubmit` | `/service/vas/external/sing-contest` | `signupSubmit` | body：`userId`、`roomId`、`whatsappNumber`、`audios`（JSON 字符串，含 guid/audioFormat/duration）；Tunnel `100079102` roomId=50861924 报名成功抓包；音频 guid=3269FF4C-CC25-133F-D9D1-503D5862C69220261211；MOA `歌唱大赛-报名提交.json` + `--sing-contest-signup-user-id` / `--sing-contest-signup-room-id` |
 | 2026-12-11 | `POST /backend/vas/singContest/approveContestant`（yaahlan-admin） | `/service/vas/internal/sing-contest` | `approveContestant` | body：`userId`、`recordId`（待审音频记录）；与后台 CMS 审核通过同源；13311111117 抓包 userId=100414599 recordId=33；须先报名进入待审核；MOA `歌唱大赛-审核通过选手.json` 代理 ec=200 |
 | 2026-12-11 | `POST /backend/vas/singContest/listContestants`（yaahlan-admin） | `/service/vas/internal/sing-contest` | `listContestants` | body：`page`、`size`、`untilTime`（毫秒）；分页查询报名选手；抓包 page=1 size=20 untilTime=1796985350418；MOA `歌唱大赛-报名用户列表.json` 代理 ec=200 totalSize=8 |
@@ -89,6 +90,7 @@
 | `/yaahlan/feed-list/listUserFeed` | 个人动态列表（取 contentId） |
 | `/yaahlan/feed-list/listFollowFeedV2` | 关注流动态列表 |
 | `/yaahlan/v2/gift/send`（`ext.intimate_invite_gift=1`） | **发起**亲密申请：用 `Gift/gift_execute.py --intimate-invite`，不走生成式 MOA |
+| `/yaahlan/v2/gift/send`（chatroom，sender=receivers=self，`productId`∈`activityConfig.SingContest.giftIds`） | **歌唱大赛投票礼自投**：`Gift/scripts/sing_contest_self_vote_gift.py`（默认 `2005063271`，**1 礼 = 1 票**；100465989 room `38826842` 抓包对齐） |
 | `/yaahlan/trick/cpLoveChest/getCpLoveChestHomepage` | 打开 CP 爱意宝箱主页；读 `data.currentLoveValue`（15天周期爱意值；**≠** cp-moa loveValue） |
 | `/yaahlan/components/wallet/diamondHistory` | 钱包钻石记录页；读 `data.list[]`（`diamondDiff`/`desc`/`rechargeMethod`/`createTime`） |
 | `/yaahlan/userProfile/nameplatePageData` | 铭牌页；读 `unlockedNameplates`/`lockedNameplates` 或 MOA `getNameplateInfoList`；**Tunnel → MOA → 缓存**（`form_nameplate_page.py`） |

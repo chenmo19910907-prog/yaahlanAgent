@@ -1074,6 +1074,119 @@
       ]
     },
     {
+      "kind": "folder",
+      "id": "nav-sing-contest",
+      "label": "歌唱比赛",
+      "children": [
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "mse",
+          "registryId": "sing_contest_mse_get_config",
+          "label": "歌唱比赛-读取主配置"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "mse",
+          "registryId": "sing_contest_mse_share_link",
+          "label": "歌唱比赛-MSE控制台链接"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "mse",
+          "registryId": "sing_contest_mse_switch_data_version",
+          "label": "歌唱比赛-切换比赛版本"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_test_clear_all_data",
+          "label": "歌唱大赛-清理后台数据"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "mse",
+          "registryId": "sing_contest_mse_get_shift_time",
+          "label": "歌唱比赛-读取时间偏移"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "mse",
+          "registryId": "sing_contest_mse_shift_time_publish",
+          "label": "歌唱比赛-调时间偏移并发布"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "mse",
+          "registryId": "sing_contest_mse_set_schedule_publish",
+          "label": "歌唱比赛-改赛程并发布"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_cron_update_stage_send_prize",
+          "label": "歌唱大赛-赛程结算发奖"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_signup_submit",
+          "label": "歌唱大赛-报名提交"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_list_contestants",
+          "label": "歌唱大赛-报名用户列表"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_approve_contestant",
+          "label": "歌唱大赛-审核通过选手"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_reject_contestant",
+          "label": "歌唱大赛-审核拒绝选手"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_test_update_apply_status",
+          "label": "歌唱大赛-更新报名状态"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "moa",
+          "registryId": "sing_contest_get_all_contestants",
+          "label": "歌唱大赛-参赛选手榜"
+        },
+        {
+          "kind": "cap",
+          "moduleId": "歌唱比赛",
+          "sourceId": "gift",
+          "registryId": "sing_contest_self_vote_gift",
+          "label": "歌唱大赛-房间内自投投票礼"
+        }
+      ],
+      "subfolder": true
+    },
+    {
       "kind": "module",
       "moduleId": "动态",
       "children": [

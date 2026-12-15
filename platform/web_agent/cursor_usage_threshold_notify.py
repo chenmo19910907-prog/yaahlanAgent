@@ -113,6 +113,42 @@ def _claim_monthly_notify(account_id: str, month_key: str) -> bool:
         return True
 
 
+def _release_monthly_notify(account_id: str, month_key: str) -> None:
+    key = _notified_store_key(account_id, month_key)
+    with _exclusive_store():
+        notified = _load_notified_unlocked()
+        if key not in notified:
+            return
+        del notified[key]
+        _save_notified_unlocked(notified)
+
+
+def clear_monthly_notify_markers(
+    *,
+    account_id: str | None = None,
+    month_key: str | None = None,
+) -> int:
+    """清除已提醒标记；返回删除的 key 数量。"""
+    mk = (month_key or _month_key_bj()).strip()
+    aid = (account_id or "").strip()
+    with _exclusive_store():
+        notified = _load_notified_unlocked()
+        if aid:
+            key = _notified_store_key(aid, mk)
+            if key not in notified:
+                return 0
+            del notified[key]
+            _save_notified_unlocked(notified)
+            return 1
+        prefix = f":{mk}"
+        doomed = [k for k in notified if k.endswith(prefix)]
+        for k in doomed:
+            del notified[k]
+        if doomed:
+            _save_notified_unlocked(notified)
+        return len(doomed)
+
+
 def _extract_me_email(me: Any) -> str:
     if me is None:
         return ""
@@ -260,6 +296,15 @@ def maybe_notify_usage_threshold(
         threshold=threshold,
     )
     admins = _notify_super_admins(text)
+    if admins <= 0:
+        _release_monthly_notify(aid, mk)
+        logger.warning(
+            "Cursor 用量超阈值提醒发送失败，已回滚本月标记 account=%s month=%s requests=%s",
+            aid,
+            mk,
+            requests,
+        )
+        return False
     logger.info(
         "Cursor 用量超阈值已提醒 account=%s month=%s requests=%s admins=%s",
         aid,
@@ -267,7 +312,7 @@ def maybe_notify_usage_threshold(
         requests,
         admins,
     )
-    return admins > 0
+    return True
 
 
 def _should_query_account(account_id: str) -> bool:

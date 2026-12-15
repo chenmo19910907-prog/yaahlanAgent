@@ -55,6 +55,16 @@
         "name_space": "Application"
       },
       {
+        "pattern": "SingContest",
+        "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+        "name_space": "Application"
+      },
+      {
+        "pattern": "shiftTime.sing-contest",
+        "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+        "name_space": "Application"
+      },
+      {
         "pattern": "familyPk",
         "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
         "name_space": "voga-common"

@@ -113,6 +113,9 @@ def send_robot_private_text(staff_id: str, text: str, *, client: Any | None = No
     """供测试 patch 的钉钉私聊发送入口。"""
     if str(GATEWAY_DIR) not in sys.path:
         sys.path.insert(0, str(GATEWAY_DIR))
+    from web_agent_worker_python import prepend_gateway_site_packages
+
+    prepend_gateway_site_packages()
     from dingtalk_private_message import send_robot_private_text as _send  # noqa: WPS433
 
     _send(staff_id, text, client=client)

@@ -37,8 +37,15 @@ def _spawn_one_shot_from_daemon(run_id: str) -> None:
         env = merge_worker_env()
     except (ImportError, OSError, ValueError):
         pass
+    from web_agent_worker_python import resolve_worker_python_executable
+
     subprocess.Popen(
-        [sys.executable, str(WEB_AGENT_DIR / "run_worker.py"), "--run-id", run_id],
+        [
+            resolve_worker_python_executable(),
+            str(WEB_AGENT_DIR / "run_worker.py"),
+            "--run-id",
+            run_id,
+        ],
         cwd=str(REPO_ROOT),
         env=env,
         stdout=log_fp,

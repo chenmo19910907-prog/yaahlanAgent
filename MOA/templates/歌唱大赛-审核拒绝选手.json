@@ -32,7 +32,7 @@
   "_registry": {
     "id": "sing_contest_reject_contestant",
     "name": "歌唱大赛-审核拒绝选手",
-    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "category": "歌唱比赛",
     "description": "CMS 审核拒绝选手报名音频（rejectContestant；对齐后台 /backend/vas/singContest/rejectContestant）。须 userId、recordId（=contestant.record_id 且待审）、rejectReason。前置 apply_status=审核中、record 待审。",
     "prompts": [
       "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",

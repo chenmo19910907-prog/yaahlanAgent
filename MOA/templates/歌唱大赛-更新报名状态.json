@@ -37,7 +37,7 @@
   "_registry": {
     "id": "sing_contest_test_update_apply_status",
     "name": "歌唱大赛-更新报名状态",
-    "category": "歌唱大赛-CMS（vas/internal/sing-contest）",
+    "category": "歌唱比赛",
     "description": "测试环境强制更新歌唱大赛报名状态（testUpdateApplyStatus；/service/vas/internal/sing-contest）。params[0]=userId string；params[1]=applyStatus int：0 未报名、1 待审核、2 报名成功、3 报名失败、4 取消参赛资格。MOA 控制台 list 模式两参；第二参须选 int 类型。",
     "prompts": [
       "歌唱大赛更新报名状态 userId=<userId> applyStatus=<0|1|2|3|4>",

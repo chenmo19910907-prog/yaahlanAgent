@@ -80,6 +80,18 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
         self.assertFalse(ok)
         mock_admin.assert_not_called()
 
+    def test_send_failure_unclaims_monthly_marker(self) -> None:
+        with patch.object(notify, "_notify_super_admins", return_value=0):
+            ok = notify.maybe_notify_usage_threshold(
+                account_id="default",
+                label="陈墨",
+                requests=500,
+                month_key="2026-12",
+            )
+        self.assertFalse(ok)
+        data = json.loads(notify.NOTIFIED_PATH.read_text(encoding="utf-8"))
+        self.assertNotIn("default:2026-12", data.get("notified", {}))
+
     def test_resolve_account_by_bridge_email(self) -> None:
         fake_rows = [
             {"id": "default", "label": "陈墨"},
