@@ -2311,6 +2311,30 @@
         "100465989 歌唱大赛 H5 选手榜"
       ],
       "command": "python3 MOA/scripts/sing_contest_list_stage_contestants.py \\\n  --user-id <userId>\n"
+    },
+    {
+      "id": "room_enter_room",
+      "name": "房间-进房",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "测试环境用户进入语音房（enterRoom，对齐 /yaahlan/room/enter/enterRoom）。body 需 userId、roomId。申请上麦前须再调「房间-进房基础信息」enterRoomBasicInfo。MOA 100383113 roomId=33991370 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 进入房间 <roomId>",
+        "房间 <roomId> 进房 userId <userId>",
+        "执行 房间-进房"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-进房.json \\\n  --room-enter-room-user-id \\\n  <userId> \\\n  --room-enter-room-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "room_enter_room_basic_info",
+      "name": "房间-进房基础信息",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "进房第二步（enterRoomBasicInfo）。须在 enterRoom 之后调用，再申请上麦（applySeat）前 heartbeat.inRoomStatus 方为 1。MOA roomId=33991370 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 进房基础信息 房间 <roomId>",
+        "房间 <roomId> enterRoomBasicInfo userId <userId>",
+        "执行 房间-进房基础信息"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-进房基础信息.json \\\n  --room-enter-basic-user-id \\\n  <userId> \\\n  --room-enter-basic-room-id \\\n  <roomId>\n"
     }
   ]
 }

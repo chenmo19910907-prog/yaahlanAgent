@@ -34,6 +34,22 @@ class CursorUsageRunDeltaTests(unittest.TestCase):
         out = delta.inject_usage_into_web_markdown(md, "Included-request（思考前）：1/500")
         self.assertEqual(out, md.replace("### 思考中\n\n", "### 思考中\n\nIncluded-request（思考前）：1/500\n\n"))
 
+    def test_inject_card_compact_and_process_summary(self) -> None:
+        lines = "Included-request（思考前）：1/500\nIncluded-request（思考后）：3/500（+2）"
+        card = delta.inject_usage_into_card_compact_markdown(
+            "思考中…",
+            lines,
+            line_break="\n\n---\n\n",
+        )
+        self.assertIn("Included-request（思考前）", card)
+        self.assertIn("思考中…", card)
+        summary = delta.inject_usage_into_process_summary(
+            "### 思考过程\n\n先查 MSE",
+            lines,
+        )
+        self.assertIn("Included-request（思考后）", summary)
+        self.assertIn("先查 MSE", summary)
+
     def test_footer_zero_delta_hidden(self) -> None:
         tracker = delta.RunIncludedUsageTracker()
         with tracker._lock:

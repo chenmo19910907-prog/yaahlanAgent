@@ -218,9 +218,6 @@ def _consume_run_stream(
         thinking_end_marked = True
         usage_tracker.mark_thinking_end()
 
-    def _apply_usage_to_stream(md: str, process: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
-        # Included 用量仅在最终回复尾注展示，思考流/钉钉流中不插入
-        return md, process
 
     def _emit_status_phase(hint: str) -> bool:
         text = (hint or "").strip()
@@ -243,8 +240,6 @@ def _consume_run_stream(
         if not on_render:
             return
         md = _render_markdown()
-        if card_compact and not web_stream and not md:
-            return
         now = time.monotonic()
         # Web 流式：每次增量都下推，避免思考区长时间冻结在首帧。
         if (
@@ -255,7 +250,8 @@ def _consume_run_stream(
         ):
             return
         proc: dict[str, Any] | None = renderer.web_process_payload() if web_stream else None
-        md, proc = _apply_usage_to_stream(md, proc)
+        if card_compact and not web_stream and not (md or "").strip():
+            return
         if web_stream:
             on_render(md, proc)
         else:

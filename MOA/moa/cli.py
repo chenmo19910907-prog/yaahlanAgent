@@ -845,6 +845,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--room-create-os", default="android", help="房间创建：os/osType（默认 android）")
     parser.add_argument("--room-create-country", default="B1", help="房间创建：country（默认 B1）")
 
+    parser.add_argument("--room-enter-room-user-id", help="房间进房：userId（enterRoom）")
+    parser.add_argument("--room-enter-room-room-id", help="房间进房：roomId")
+    parser.add_argument("--room-enter-room-area", default="MENA", help="房间进房：area（默认 MENA）")
+    parser.add_argument("--room-enter-room-lang", default="en", help="房间进房：lang（默认 en）")
+    parser.add_argument("--room-enter-room-os", default="android", help="房间进房：os/osType（默认 android）")
+    parser.add_argument("--room-enter-room-country", default="B1", help="房间进房：country（默认 B1）")
+
+    parser.add_argument("--room-enter-basic-user-id", help="房间进房基础信息：userId（enterRoomBasicInfo）")
+    parser.add_argument("--room-enter-basic-room-id", help="房间进房基础信息：roomId")
+    parser.add_argument("--room-enter-basic-area", default="MENA", help="房间进房基础信息：area（默认 MENA）")
+    parser.add_argument("--room-enter-basic-lang", default="en", help="房间进房基础信息：lang（默认 en）")
+    parser.add_argument("--room-enter-basic-os", default="android", help="房间进房基础信息：os/osType（默认 android）")
+    parser.add_argument("--room-enter-basic-country", default="B1", help="房间进房基础信息：country（默认 B1）")
+
     parser.add_argument("--room-leave-room-user-id", help="房间退房：userId（leaveRoom）")
     parser.add_argument("--room-leave-room-room-id", help="房间退房：roomId")
     parser.add_argument("--room-leave-room-area", default="MENA", help="房间退房：area（默认 MENA）")

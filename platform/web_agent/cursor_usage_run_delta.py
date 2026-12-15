@@ -247,3 +247,34 @@ def inject_usage_into_dingtalk_markdown(markdown: str, usage_lines: str) -> str:
         quoted = "\n".join(f"> {line}" for line in extra.splitlines())
         return markdown.replace(needle, f"{needle}{quoted}\n\n", 1)
     return markdown
+
+
+def inject_usage_into_card_compact_markdown(markdown: str, usage_lines: str, *, line_break: str) -> str:
+    """钉钉流式卡片（单行紧凑）在正文前插入用量行。"""
+    extra = (usage_lines or "").strip()
+    if not extra:
+        return markdown or ""
+    usage_block = line_break.join(line for line in extra.splitlines() if line.strip())
+    if not usage_block:
+        return markdown or ""
+    body = (markdown or "").strip()
+    if not body:
+        return usage_block
+    if usage_block in body:
+        return body
+    return f"{usage_block}{line_break}{body}"
+
+
+def inject_usage_into_process_summary(process_md: str, usage_lines: str) -> str:
+    """详细模式终稿「思考过程」附录顶部插入 Included 行。"""
+    extra = (usage_lines or "").strip()
+    if not extra:
+        return process_md or ""
+    if not (process_md or "").strip():
+        return f"### 用量\n\n{extra}"
+    needle = "### 思考过程\n\n"
+    if needle in process_md and extra not in process_md:
+        return process_md.replace(needle, f"{needle}{extra}\n\n", 1)
+    if extra in process_md:
+        return process_md
+    return f"### 用量\n\n{extra}\n\n{process_md}"

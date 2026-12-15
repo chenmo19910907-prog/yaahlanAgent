@@ -114,6 +114,8 @@ from .params import (
     set_room_kick_out_remove_params,
     set_room_blacklist_remove_params,
     set_room_clear_room_msg_params,
+    set_room_enter_room_basic_info_params,
+    set_room_enter_room_params,
     set_room_leave_room_params,
     set_room_leave_seat_params,
     set_room_dismiss_params,
@@ -1687,6 +1689,50 @@ def _op_room_create(args: argparse.Namespace, payload: dict[str, Any]) -> None:
     )
 
 
+def _room_enter_room_mode(args: argparse.Namespace) -> bool:
+    return getattr(args, "room_enter_room_user_id", None) is not None or getattr(
+        args, "room_enter_room_room_id", None
+    ) is not None
+
+
+def _op_room_enter_room(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(args.room_enter_room_user_id or "").strip()
+    room_id = str(args.room_enter_room_room_id or "").strip()
+    if not user_id or not room_id:
+        raise ValueError("进房须提供 --room-enter-room-user-id、--room-enter-room-room-id")
+    set_room_enter_room_params(
+        payload,
+        user_id,
+        room_id,
+        lang=str(args.room_enter_room_lang or "en"),
+        area=str(args.room_enter_room_area or "MENA"),
+        os_name=str(args.room_enter_room_os or "android"),
+        country=str(args.room_enter_room_country or "B1"),
+    )
+
+
+def _room_enter_basic_mode(args: argparse.Namespace) -> bool:
+    return getattr(args, "room_enter_basic_user_id", None) is not None or getattr(
+        args, "room_enter_basic_room_id", None
+    ) is not None
+
+
+def _op_room_enter_basic(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(args.room_enter_basic_user_id or "").strip()
+    room_id = str(args.room_enter_basic_room_id or "").strip()
+    if not user_id or not room_id:
+        raise ValueError("进房基础信息须提供 --room-enter-basic-user-id、--room-enter-basic-room-id")
+    set_room_enter_room_basic_info_params(
+        payload,
+        user_id,
+        room_id,
+        lang=str(args.room_enter_basic_lang or "en"),
+        area=str(args.room_enter_basic_area or "MENA"),
+        os_name=str(args.room_enter_basic_os or "android"),
+        country=str(args.room_enter_basic_country or "B1"),
+    )
+
+
 def _room_leave_room_mode(args: argparse.Namespace) -> bool:
     return getattr(args, "room_leave_room_user_id", None) is not None or getattr(
         args, "room_leave_room_room_id", None
@@ -2637,6 +2683,8 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: _room_red_packet_send_mode(a), _op_room_red_packet_send),
     (lambda a: _room_red_packet_claim_mode(a), _op_room_red_packet_claim),
     (lambda a: _room_create_mode(a), _op_room_create),
+    (lambda a: _room_enter_room_mode(a), _op_room_enter_room),
+    (lambda a: _room_enter_basic_mode(a), _op_room_enter_basic),
     (lambda a: _room_leave_room_mode(a), _op_room_leave_room),
     (lambda a: _room_close_status_mode(a), _op_room_close_status),
     (lambda a: _room_kick_out_list_mode(a), _op_room_kick_out_list),

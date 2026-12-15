@@ -1870,8 +1870,7 @@ def set_room_create_params(
     payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
 
 
-def set_room_leave_room_params(
-    payload: dict[str, Any],
+def _room_behave_enter_body(
     user_id: str,
     room_id: str,
     *,
@@ -1879,14 +1878,14 @@ def set_room_leave_room_params(
     area: str = "MENA",
     os_name: str = "android",
     country: str = "B1",
-) -> None:
+) -> dict[str, Any]:
     uid = str(user_id).strip()
     rid = str(room_id).strip()
     if not uid:
         raise ValueError("userId 不能为空")
     if not rid:
         raise ValueError("roomId 不能为空")
-    body: dict[str, Any] = {
+    return {
         "userId": uid,
         "roomId": rid,
         "lang": str(lang or "en").strip() or "en",
@@ -1897,6 +1896,59 @@ def set_room_leave_room_params(
         "channelKey": "primary",
         "country": str(country or "B1").strip() or "B1",
     }
+
+
+def set_room_enter_room_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    body = _room_behave_enter_body(
+        user_id, room_id, lang=lang, area=area, os_name=os_name, country=country
+    )
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "enterRoom"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_enter_room_basic_info_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    body = _room_behave_enter_body(
+        user_id, room_id, lang=lang, area=area, os_name=os_name, country=country
+    )
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "enterRoomBasicInfo"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_leave_room_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    body = _room_behave_enter_body(
+        user_id, room_id, lang=lang, area=area, os_name=os_name, country=country
+    )
     payload["url"] = "/service/room/external/room-behave-stage"
     payload["method"] = "leaveRoom"
     payload["params"] = [json_param(body)]

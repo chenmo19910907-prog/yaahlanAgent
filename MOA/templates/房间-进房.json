@@ -1,0 +1,56 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": 20000,
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/room/external/room-behave-stage",
+  "method": "enterRoom",
+  "header": "{\"userId\":\"100383113\",\"roomId\":\"33991370\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"userId\":\"100383113\",\"roomId\":\"33991370\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+      "type": "json",
+      "value": {
+        "userId": "100383113",
+        "roomId": "33991370",
+        "lang": "en",
+        "area": "MENA",
+        "appId": "2005",
+        "os": "android",
+        "osType": "android",
+        "channelKey": "primary",
+        "country": "B1"
+      }
+    }
+  ],
+  "_meta": {
+    "serviceAgentRef": "room-behave-stage.enterRoom",
+    "tunnelAlign": "/yaahlan/room/enter/enterRoom",
+    "tunnelRef": "generative 试跑 userId=100383113 roomId=33991370 ec=200（2026-12-15）"
+  },
+  "_registry": {
+    "id": "room_enter_room",
+    "name": "房间-进房",
+    "category": "房间-行为（room/external/room-behave-stage）",
+    "description": "测试环境用户进入语音房（enterRoom，对齐 /yaahlan/room/enter/enterRoom）。body 需 userId、roomId。申请上麦前须再调「房间-进房基础信息」enterRoomBasicInfo。MOA 100383113 roomId=33991370 实测 ec=200。",
+    "prompts": [
+      "用户 <userId> 进入房间 <roomId>",
+      "房间 <roomId> 进房 userId <userId>",
+      "执行 房间-进房"
+    ],
+    "cli": "--room-enter-room-user-id <userId> --room-enter-room-room-id <roomId>"
+  }
+}
