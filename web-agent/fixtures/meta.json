@@ -5,7 +5,7 @@
   "mcp_count": 6,
   "skills_count": 12,
   "modules_count": 39,
-  "capabilities_count": 456,
+  "capabilities_count": 458,
   "defaultAgentModel": "composer-2.5",
   "agentModels": [
     {

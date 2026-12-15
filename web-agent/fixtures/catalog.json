@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-15 16:24:19 北京时间",
-  "total_items": 456,
+  "generated_at": "2026-12-15 18:07:12 北京时间",
+  "total_items": 458,
   "module_count": 39,
   "modules": [
     {
@@ -739,7 +739,7 @@
     {
       "id": "房间",
       "label": "房间",
-      "item_count": 50,
+      "item_count": 52,
       "categories": [
         {
           "name": "全服榜单（room/external/room-admin-handle）",
@@ -1100,6 +1100,32 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "room_kick_user"
+            },
+            {
+              "name": "房间-进房",
+              "prompts": [
+                "用户 <userId> 进入房间 <roomId>",
+                "房间 <roomId> 进房 userId <userId>",
+                "执行 房间-进房"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "room_enter_room"
+            },
+            {
+              "name": "房间-进房基础信息",
+              "prompts": [
+                "用户 <userId> 进房基础信息 房间 <roomId>",
+                "房间 <roomId> enterRoomBasicInfo userId <userId>",
+                "执行 房间-进房基础信息"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "room_enter_room_basic_info"
             },
             {
               "name": "房间-退出房间",
