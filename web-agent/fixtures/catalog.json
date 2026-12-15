@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-14 18:03:34 北京时间",
-  "total_items": 447,
+  "generated_at": "2026-12-15 16:19:07 北京时间",
+  "total_items": 456,
   "module_count": 39,
   "modules": [
     {
@@ -3003,6 +3003,206 @@
       ]
     },
     {
+      "id": "歌唱比赛",
+      "label": "歌唱比赛",
+      "item_count": 15,
+      "categories": [
+        {
+          "name": "歌唱比赛",
+          "items": [
+            {
+              "name": "歌唱大赛-参赛选手榜",
+              "prompts": [
+                "歌唱大赛 userId=<userId> 查看当前赛段选手列表",
+                "getAllContestants 歌唱大赛参赛选手榜 stage=<stage>",
+                "100465989 歌唱大赛 H5 选手榜"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_get_all_contestants"
+            },
+            {
+              "name": "歌唱大赛-审核拒绝选手",
+              "prompts": [
+                "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",
+                "rejectContestant 选手 <userId> 音频记录 <recordId> 拒绝原因 <rejectReason>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_reject_contestant"
+            },
+            {
+              "name": "歌唱大赛-审核通过选手",
+              "prompts": [
+                "歌唱大赛审核通过 userId=<userId> recordId=<recordId>",
+                "approveContestant 选手 <userId> 音频记录 <recordId> 审核通过",
+                "歌唱大赛将报名待审用户全部审核通过"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_approve_contestant"
+            },
+            {
+              "name": "歌唱大赛-报名提交",
+              "prompts": [
+                "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
+                "signupSubmit 歌唱大赛报名",
+                "100079102 歌唱大赛报名 MOA",
+                "歌唱大赛报名<数量>个用户"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_signup_submit"
+            },
+            {
+              "name": "歌唱大赛-报名用户列表",
+              "prompts": [
+                "歌唱大赛报名用户列表 page=<page> size=<size>",
+                "listContestants 查询歌唱比赛报名选手 untilTime=<untilTime>",
+                "歌唱大赛 CMS 查看报名列表"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_list_contestants"
+            },
+            {
+              "name": "歌唱大赛-更新报名状态",
+              "prompts": [
+                "歌唱大赛更新报名状态 userId=<userId> applyStatus=<0|1|2|3|4>",
+                "testUpdateApplyStatus 用户 <userId> 报名状态改为 <applyStatus>",
+                "歌唱大赛造数 报名成功 status=2 userId=<userId>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_test_update_apply_status"
+            },
+            {
+              "name": "歌唱大赛-清理后台数据",
+              "prompts": [
+                "歌唱大赛清理后台数据",
+                "testClearAllData 歌唱大赛清数据",
+                "切换歌唱大赛版本后清理后台"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_test_clear_all_data"
+            },
+            {
+              "name": "歌唱大赛-赛程结算发奖",
+              "prompts": [
+                "结算当前赛段",
+                "歌唱大赛结算上一赛程名次并发奖",
+                "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
+                "执行歌唱大赛赛程结算 MOA"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_cron_update_stage_send_prize"
+            },
+            {
+              "name": "歌唱比赛-MSE控制台链接",
+              "prompts": [
+                "歌唱比赛 SingContest MSE 分享链接"
+              ],
+              "source": "MSE配置",
+              "source_id": "mse",
+              "source_tag_id": "mse",
+              "env": "test",
+              "registry_id": "sing_contest_mse_share_link"
+            },
+            {
+              "name": "歌唱比赛-切换比赛版本",
+              "prompts": [
+                "歌唱比赛切换比赛版本 dataVersion=<dataVersion>",
+                "切换歌唱大赛 dataVersion 并发布"
+              ],
+              "source": "MSE配置",
+              "source_id": "mse",
+              "source_tag_id": "mse",
+              "env": "test",
+              "registry_id": "sing_contest_mse_switch_data_version"
+            },
+            {
+              "name": "歌唱比赛-改赛程并发布",
+              "prompts": [
+                "歌唱比赛改赛程 <key>=<value> 并发布",
+                "将当前时间调整为<赛程阶段>赛段"
+              ],
+              "source": "MSE配置",
+              "source_id": "mse",
+              "source_tag_id": "mse",
+              "env": "test",
+              "registry_id": "sing_contest_mse_set_schedule_publish"
+            },
+            {
+              "name": "歌唱比赛-读取主配置",
+              "prompts": [
+                "歌唱比赛读取 MSE 主配置 SingContest",
+                "查看 activityConfig.SingContest"
+              ],
+              "source": "MSE配置",
+              "source_id": "mse",
+              "source_tag_id": "mse",
+              "env": "test",
+              "registry_id": "sing_contest_mse_get_config"
+            },
+            {
+              "name": "歌唱比赛-读取时间偏移",
+              "prompts": [
+                "歌唱比赛读取 shiftTime sing-contest"
+              ],
+              "source": "MSE配置",
+              "source_id": "mse",
+              "source_tag_id": "mse",
+              "env": "test",
+              "registry_id": "sing_contest_mse_get_shift_time"
+            },
+            {
+              "name": "歌唱比赛-调时间偏移并发布",
+              "prompts": [
+                "歌唱比赛调时间偏移 <key>=<value> 发布",
+                "shiftTime.sing-contest whiteUsers=<userIds> fixedTimeSec=<sec> 发布"
+              ],
+              "source": "MSE配置",
+              "source_id": "mse",
+              "source_tag_id": "mse",
+              "env": "test",
+              "registry_id": "sing_contest_mse_shift_time_publish"
+            },
+            {
+              "name": "歌唱大赛-房间内自投投票礼",
+              "prompts": [
+                "歌唱大赛 <userId|userId> 房间内自投投票礼 <num|票数> 票",
+                "SingContest 用户 <userId> 自己给自己送投票礼物增加 <num> 票",
+                "100465989 房间内自投 1 个投票礼加 1 票"
+              ],
+              "source": "Stage送礼",
+              "source_id": "gift",
+              "source_tag_id": "gift",
+              "env": "test",
+              "registry_id": "sing_contest_self_vote_gift"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "动态",
       "label": "动态",
       "item_count": 6,
@@ -5681,95 +5881,6 @@
               "source_tag_id": "log",
               "env": "test",
               "registry_id": "discover_phrase_hours"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "歌唱大赛-cms",
-      "label": "歌唱大赛-CMS",
-      "item_count": 6,
-      "categories": [
-        {
-          "name": "歌唱大赛-CMS（vas/internal/sing-contest）",
-          "items": [
-            {
-              "name": "歌唱大赛-审核拒绝选手",
-              "prompts": [
-                "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",
-                "rejectContestant 选手 <userId> 音频记录 <recordId> 拒绝原因 <rejectReason>"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "sing_contest_reject_contestant"
-            },
-            {
-              "name": "歌唱大赛-审核通过选手",
-              "prompts": [
-                "歌唱大赛审核通过 userId=<userId> recordId=<recordId>",
-                "approveContestant 选手 <userId> 音频记录 <recordId> 审核通过",
-                "歌唱大赛报名待审通过后完成报名"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "sing_contest_approve_contestant"
-            },
-            {
-              "name": "歌唱大赛-报名提交",
-              "prompts": [
-                "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
-                "signupSubmit 歌唱大赛报名",
-                "100079102 歌唱大赛报名 MOA"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "sing_contest_signup_submit"
-            },
-            {
-              "name": "歌唱大赛-报名用户列表",
-              "prompts": [
-                "歌唱大赛报名用户列表 page=<page> size=<size>",
-                "listContestants 查询歌唱比赛报名选手 untilTime=<untilTime>",
-                "歌唱大赛 CMS 查看报名列表"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "sing_contest_list_contestants"
-            },
-            {
-              "name": "歌唱大赛-更新报名状态",
-              "prompts": [
-                "歌唱大赛更新报名状态 userId=<userId> applyStatus=<0|1|2|3|4>",
-                "testUpdateApplyStatus 用户 <userId> 报名状态改为 <applyStatus>",
-                "歌唱大赛造数 报名成功 status=2 userId=<userId>"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "sing_contest_test_update_apply_status"
-            },
-            {
-              "name": "歌唱大赛-赛程结算发奖",
-              "prompts": [
-                "歌唱大赛结算上一赛程名次并发奖",
-                "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
-                "执行歌唱大赛赛程结算 MOA"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "sing_contest_cron_update_stage_send_prize"
             }
           ]
         }
