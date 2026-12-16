@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <script src="demo-fixtures.js?v=20261215100712"></script>
-  <script src="demo-api.js?v=20261215100712"></script>
+  <script src="demo-fixtures.js?v=20261216120547"></script>
+  <script src="demo-api.js?v=20261216120547"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -4331,6 +4331,11 @@
       cursor: pointer;
     }
     .usage-account-manage:hover { border-color: var(--accent); }
+    #usage-cursor-api-key.usage-credential-masked {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
     .usage-account-list {
       display: flex;
       flex-direction: column;
@@ -4399,6 +4404,7 @@
       align-items: center;
       gap: 6px;
     }
+    .usage-account-list-switch,
     .usage-account-list-edit,
     .usage-account-list-del {
       min-height: 28px;
@@ -4410,6 +4416,22 @@
       font-weight: 600;
       cursor: pointer;
       transition: border-color 160ms, color 160ms, background 160ms;
+    }
+    .usage-account-list-switch:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .usage-account-list-switch { color: var(--text-soft); }
+    .usage-account-list-switch:not(:disabled):hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .usage-account-list-switch.is-active {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      cursor: default;
     }
     .usage-account-list-edit { color: var(--accent); }
     .usage-account-list-edit:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -7949,6 +7971,6 @@
 
   <script src="web_dialog.js?v=20251211a"></script>
   <script src="panel_scripts_boot.js?v=20251126h" defer></script>
-  <script src="chat-app.js?v=20251214b" defer></script>
+  <script src="chat-app.js?v=20251215a" defer></script>
 </body>
 </html>

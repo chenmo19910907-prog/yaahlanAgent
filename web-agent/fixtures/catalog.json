@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-15 18:07:12 北京时间",
-  "total_items": 458,
+  "generated_at": "2026-12-16 20:05:47 北京时间",
+  "total_items": 460,
   "module_count": 39,
   "modules": [
     {
@@ -3031,7 +3031,7 @@
     {
       "id": "歌唱比赛",
       "label": "歌唱比赛",
-      "item_count": 15,
+      "item_count": 17,
       "categories": [
         {
           "name": "歌唱比赛",
@@ -3073,6 +3073,32 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "sing_contest_approve_contestant"
+            },
+            {
+              "name": "歌唱大赛-投票弹窗投一票",
+              "prompts": [
+                "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+                "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId>",
+                "100465989 在投票弹窗给 100079102 投 1 票"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_popup_cast_vote"
+            },
+            {
+              "name": "歌唱大赛-投票弹窗投一票",
+              "prompts": [
+                "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+                "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId> voteNum=<voteNum>",
+                "100465989 在投票弹窗给 100079102 投 1 票"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_popup_cast_vote_2"
             },
             {
               "name": "歌唱大赛-报名提交",
@@ -3131,8 +3157,6 @@
               "name": "歌唱大赛-赛程结算发奖",
               "prompts": [
                 "结算当前赛段",
-                "歌唱大赛结算上一赛程名次并发奖",
-                "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
                 "执行歌唱大赛赛程结算 MOA"
               ],
               "source": "MOA",
@@ -3167,7 +3191,6 @@
             {
               "name": "歌唱比赛-改赛程并发布",
               "prompts": [
-                "歌唱比赛改赛程 <key>=<value> 并发布",
                 "将当前时间调整为<赛程阶段>赛段"
               ],
               "source": "MSE配置",

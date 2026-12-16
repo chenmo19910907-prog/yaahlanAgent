@@ -5,9 +5,14 @@
   "mcp_count": 6,
   "skills_count": 12,
   "modules_count": 39,
-  "capabilities_count": 458,
+  "capabilities_count": 460,
   "defaultAgentModel": "composer-2.5",
   "agentModels": [
+    {
+      "id": "auto",
+      "label": "Auto",
+      "description": "Cursor Agent Router，按轮次自动选模型"
+    },
     {
       "id": "composer-2.5",
       "label": "Composer 2.5（默认）",

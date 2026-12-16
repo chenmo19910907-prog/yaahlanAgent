@@ -14,6 +14,7 @@
   "sync_dingtalk_chat": true,
   "defaultAgentModel": "composer-2.5",
   "agentModels": [
+    { "id": "auto", "label": "Auto", "description": "Cursor Agent Router，按轮次自动选模型" },
     { "id": "composer-2.5", "label": "Composer 2.5（默认）", "description": "默认推荐，能力完整" },
     { "id": "composer-2", "label": "Composer 2", "description": "上一代 Composer" },
     { "id": "claude-sonnet-4-5", "label": "Claude Sonnet 4.5", "description": "均衡速度与质量" },
