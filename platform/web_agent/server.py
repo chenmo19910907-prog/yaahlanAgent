@@ -4494,6 +4494,30 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 return _json_response(self, {"error": str(exc)}, 400)
             return _json_response(self, {"ok": True, **status})
 
+        if path == "/api/usage/switch-api-key":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            account_id = str(body.get("accountId") or "").strip()
+            if not account_id:
+                return _json_response(self, {"error": "请提供 accountId"}, 400)
+            try:
+                from cursor_usage_api_key_switch import manual_switch_cursor_api_key
+
+                result = manual_switch_cursor_api_key(account_id)
+            except ValueError as exc:
+                return _json_response(self, {"error": str(exc)}, 400)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("switch-api-key")
+                return _json_response(self, {"error": str(exc)}, 500)
+            return _json_response(self, {"ok": True, **result})
+
         if path == "/api/bookmarks":
             try:
                 body = _read_json_body(self)

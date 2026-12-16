@@ -26,7 +26,7 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
         self._orig_threshold = notify.THRESHOLD
         notify.NOTIFIED_PATH = self.tmp / "notified.json"
         notify.LOCK_PATH = self.tmp / "notified.lock"
-        notify.THRESHOLD = 450
+        notify.THRESHOLD = 400
 
     def tearDown(self) -> None:
         notify.NOTIFIED_PATH = self._orig_notified
@@ -39,11 +39,11 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
             account_id="default",
             label="陈墨",
             email="chen@example.com",
-            requests=451,
+            requests=401,
             month_key="2026-12",
-            threshold=450,
+            threshold=400,
         )
-        self.assertIn("451", text)
+        self.assertIn("401", text)
         self.assertIn("陈墨", text)
         self.assertIn("2026-12", text)
         self.assertNotIn("default", text)
@@ -74,7 +74,7 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
         with patch.object(notify, "_notify_super_admins") as mock_admin:
             ok = notify.maybe_notify_usage_threshold(
                 account_id="default",
-                requests=450,
+                requests=400,
                 month_key="2026-12",
             )
         self.assertFalse(ok)
@@ -116,6 +116,41 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
         self.assertEqual(aid, "afb302a5")
         self.assertEqual(label, "丁亮")
         self.assertEqual(email, "ding@corp.com")
+
+    def test_resolve_account_by_active_api_key(self) -> None:
+        fake_rows = [
+            {"id": "default", "label": "陈墨"},
+            {"id": "3af9e16d", "label": "刘娜"},
+        ]
+        shared_key = "k-shared-runner"
+
+        class FakeStore:
+            def list_accounts(self):
+                return fake_rows
+
+            def get_account_credentials(self, account_id: str):
+                if account_id == "3af9e16d":
+                    return {
+                        "cursorEmail": "liu@corp.com",
+                        "cursorApiKey": shared_key,
+                        "sessionToken": "t",
+                    }
+                return {
+                    "cursorEmail": "chen@corp.com",
+                    "cursorApiKey": shared_key,
+                    "sessionToken": "t",
+                }
+
+        with patch.dict(os.environ, {"CURSOR_API_KEY": shared_key}, clear=False):
+            with patch.object(notify, "bridge_login_email", return_value=""):
+                with patch(
+                    "cursor_usage_store.get_cursor_usage_store",
+                    return_value=FakeStore(),
+                ):
+                    aid, label, email = notify.resolve_bridge_usage_account()
+        self.assertEqual(aid, "3af9e16d")
+        self.assertEqual(label, "刘娜")
+        self.assertEqual(email, "liu@corp.com")
 
 
 if __name__ == "__main__":

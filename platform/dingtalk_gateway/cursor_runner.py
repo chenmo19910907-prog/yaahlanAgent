@@ -490,6 +490,14 @@ def run_agent_prompt(
         raise ValueError("prompt 与附图不能同时为空")
 
     inject_scripts_path()
+    try:
+        if str(WEB_AGENT_DIR) not in sys.path:
+            sys.path.insert(0, str(WEB_AGENT_DIR))
+        from cursor_usage_api_key_switch import maybe_auto_switch_cursor_api_key
+
+        maybe_auto_switch_cursor_api_key()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Agent 运行前 API Key 轮换跳过: %s", exc)
     api_key = require_env("CURSOR_API_KEY")
     workdir = cwd or repo_cwd()
     if not Path(workdir).is_dir():

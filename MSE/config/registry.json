@@ -190,7 +190,6 @@
       "category": "歌唱比赛",
       "description": "按 dot path 修改 activityConfig.SingContest 并发布。示例：homePage.currentStage=sea、stages.sea.startTime=<毫秒>、stages.advance80to40.endTime=<毫秒>、status=1。",
       "prompts": [
-        "歌唱比赛改赛程 <key>=<value> 并发布",
         "将当前时间调整为<赛程阶段>赛段"
       ],
       "command": "python3 MSE/mse_execute.py \\\n  --namespace Application \\\n  --config-key activityConfig.SingContest \\\n  --set <key>=<value> \\\n  --publish\n"

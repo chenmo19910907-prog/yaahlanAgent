@@ -240,3 +240,58 @@ def normalize_request_list(payload: dict[str, Any]) -> list[dict[str, Any]]:
     if isinstance(raw_list, list):
         return [item for item in raw_list if isinstance(item, dict)]
     return []
+
+
+def parse_tunnel_browser_url(url: str) -> dict[str, str]:
+    """解析浏览器单条详情链接中的 _id / req_time / g_appid / g_env。"""
+    parsed = urllib.parse.urlparse(url.strip())
+    if not parsed.netloc or "tunnel" not in parsed.netloc:
+        raise ValueError(f"不是 Tunnel 链接: {url}")
+    request_id = parsed.path.rstrip("/").split("/")[-1]
+    if not request_id:
+        raise ValueError(f"链接中缺少 request _id: {url}")
+    qs = urllib.parse.parse_qs(parsed.query)
+    req_time = (qs.get("req_time") or [""])[0].strip()
+    g_appid = (qs.get("g_appid") or ["All"])[0].strip() or "All"
+    g_env = (qs.get("g_env") or ["alpha"])[0].strip() or "alpha"
+    return {
+        "requestId": request_id,
+        "reqTime": req_time,
+        "gAppid": g_appid,
+        "gEnv": g_env,
+    }
+
+
+def fetch_request_by_browser_url(
+    url: str,
+    *,
+    momoid: str,
+    base_url: str | None = None,
+    window_sec: int = 120,
+    auto_refresh: bool = True,
+) -> dict[str, Any]:
+    """按 tunnel.wemomo.com/request/<id>?req_time=... 拉列表并匹配单条。"""
+    meta = parse_tunnel_browser_url(url)
+    request_id = meta["requestId"]
+    if meta["reqTime"].isdigit():
+        start_time = max(0, int(meta["reqTime"]) - int(window_sec))
+    else:
+        start_time = int(__import__("time").time()) - 3600
+    resolved_base = (base_url or os.environ.get("TUNNEL_BASE_URL", "https://tunnel.wemomo.com")).strip()
+    payload = list_requests(
+        base_url=resolved_base,
+        momoid=str(momoid).strip(),
+        start_time=start_time,
+        g_appid=meta["gAppid"],
+        g_env=meta["gEnv"],
+        auto_refresh=auto_refresh,
+    )
+    if not tunnel_success(payload.get("ec")):
+        raise RuntimeError(f"Tunnel ec={payload.get('ec')} em={payload.get('em')}")
+    items = normalize_request_list(payload)
+    matched = next((x for x in items if x.get("_id") == request_id), None)
+    if not matched:
+        raise RuntimeError(
+            f"列表中未找到 _id={request_id}（momoid={momoid} start_time={start_time}）"
+        )
+    return matched

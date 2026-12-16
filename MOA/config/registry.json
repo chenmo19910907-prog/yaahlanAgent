@@ -2234,8 +2234,6 @@
       "description": "定时任务结算上一赛段名次并发奖（cronUpdateStageAndSendPrize；/service/vas/internal/sing-contest）。模板默认两参可直接试跑；会推进赛程/发奖，须确认赛段状态后再调。",
       "prompts": [
         "结算当前赛段",
-        "歌唱大赛结算上一赛程名次并发奖",
-        "cronUpdateStageAndSendPrize 歌唱大赛赛程结算",
         "执行歌唱大赛赛程结算 MOA"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-赛程结算发奖.json\n"
@@ -2313,6 +2311,18 @@
       "command": "python3 MOA/scripts/sing_contest_list_stage_contestants.py \\\n  --user-id <userId>\n"
     },
     {
+      "id": "sing_contest_popup_cast_vote",
+      "name": "歌唱大赛-投票弹窗投一票",
+      "category": "歌唱比赛",
+      "description": "H5 投票半屏弹窗投票（castVote + 可选 votePreview）。HTTP POST /yaahlan/activity/singContest/castVote → /service/vas/external/sing-contest。body：userId、remoteUserId（选手）、stage、voteNum。votePreview 预检用 targetUserId。对齐 100465989 决赛弹窗给 100079102 投 1 票（MOA ec=200）。",
+      "prompts": [
+        "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+        "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId>",
+        "100465989 在投票弹窗给 100079102 投 1 票"
+      ],
+      "command": "python3 MOA/scripts/sing_contest_popup_vote.py \\\n  --voter-user-id <voterUserId> \\\n  --contestant-user-id <contestantUserId> \\\n  --vote-num <voteNum>\n"
+    },
+    {
       "id": "room_enter_room",
       "name": "房间-进房",
       "category": "房间-行为（room/external/room-behave-stage）",
@@ -2335,6 +2345,18 @@
         "执行 房间-进房基础信息"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-进房基础信息.json \\\n  --room-enter-basic-user-id \\\n  <userId> \\\n  --room-enter-basic-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "sing_contest_popup_cast_vote_2",
+      "name": "歌唱大赛-投票弹窗投一票",
+      "category": "歌唱比赛",
+      "description": "H5 投票半屏弹窗投票（castVote + 可选 votePreview）。HTTP POST /yaahlan/activity/singContest/castVote → /service/vas/external/sing-contest。body：userId、remoteUserId（选手）、stage、voteNum、lang/appVersion/area。votePreview 预检用 targetUserId（非 remoteUserId）。对齐 100465989 决赛弹窗给 100079102 投 1 票（MOA 实测 ec=200）；Tunnel 若 401 以 MOA 为准。",
+      "prompts": [
+        "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+        "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId> voteNum=<voteNum>",
+        "100465989 在投票弹窗给 100079102 投 1 票"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-投票弹窗投一票.json\n"
     }
   ]
 }

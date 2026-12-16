@@ -29,7 +29,42 @@
     /** @type {AbortController | null} */
     let usageLoadAbortController = null;
     const USAGE_ACCOUNT_LS_KEY = 'web_agent_usage_account_id';
-    const USAGE_SESSION_TOKEN_MASK = '*******';
+    const USAGE_SESSION_TOKEN_MASK = '*********';
+
+    function isUsageMaskedCredentialValue(val) {
+      const v = String(val || '').trim();
+      return v === USAGE_SESSION_TOKEN_MASK || v === '*******';
+    }
+
+    function setUsageApiKeyFieldState(hasStoredKey) {
+      const el = document.getElementById('usage-cursor-api-key');
+      if (!el) return;
+      if (hasStoredKey) {
+        el.type = 'text';
+        el.readOnly = true;
+        el.value = USAGE_SESSION_TOKEN_MASK;
+        el.classList.add('usage-credential-masked');
+        el.setAttribute('aria-label', 'Cursor API Key 已保存');
+      } else {
+        el.type = 'password';
+        el.readOnly = false;
+        el.value = '';
+        el.classList.remove('usage-credential-masked');
+        el.removeAttribute('aria-label');
+      }
+    }
+
+    function clearUsageApiKeyMaskForEdit() {
+      const el = document.getElementById('usage-cursor-api-key');
+      if (!el) return;
+      if (el.readOnly || isUsageMaskedCredentialValue(el.value)) {
+        el.type = 'password';
+        el.readOnly = false;
+        el.value = '';
+        el.classList.remove('usage-credential-masked');
+        el.removeAttribute('aria-label');
+      }
+    }
     /** @type {Set<string>} */
     let usageAccountPick = new Set();
     /** @type {Array<{ id: string, label: string }>} */
@@ -39,6 +74,8 @@
     /** 绑定页正在编辑的账号 id；空表示新增 */
     let usageSetupAccountId = '';
     let usageSetupAllowBack = false;
+    /** 当前桥接 CURSOR_API_KEY 对应的用量账号 id */
+    let usageBridgeAccountId = '';
     let otpAuthEnabled = true;
     /** @type {Map<string, { eventSource: EventSource, runId: string, runToken: string, cancelling?: boolean, failed?: boolean, status: { ack: string, lifecycle: string, phase: string, batch: string, external: string, elapsed: string }, shellEl: HTMLElement | null, sentDraft?: { text: string, images: typeof pendingImages } }>} */
     const activeRuns = new Map();
@@ -3661,6 +3698,7 @@
     }
 
     const DEFAULT_AGENT_MODELS = [
+      { id: 'auto', label: 'Auto', description: 'Cursor Agent Router，按轮次自动选模型' },
       { id: 'composer-2.5', label: 'Composer 2.5（默认）', description: '默认推荐，能力完整' },
       { id: 'composer-2.5-fast', label: 'Composer 2.5 Fast', description: '更快，适合轻量问答' },
       { id: 'composer-2', label: 'Composer 2', description: '上一代 Composer' },
@@ -10480,7 +10518,11 @@
 
     function applyUsageAccountPickDefault(credentialStatus) {
       const known = new Set(usageAccounts.map((row) => row.id).filter(Boolean));
-      const bridgeId = String(credentialStatus?.bridgeAccountId || '').trim();
+      const bridgeId = String(
+        credentialStatus?.bridgeAccountId
+        || credentialStatus?.apiKeyAccountId
+        || '',
+      ).trim();
       if (bridgeId && known.has(bridgeId)) {
         usageAccountPick = new Set([bridgeId]);
       } else {
@@ -10491,9 +10533,15 @@
       persistUsageAccountPick();
     }
 
+    function applyUsageBridgeAccountFromStatus(data) {
+      const id = String(data?.bridgeAccountId || data?.apiKeyAccountId || '').trim();
+      if (id) usageBridgeAccountId = id;
+    }
+
     async function refreshUsageAccounts(options = {}) {
       const data = await loadUsageCredentialStatus();
       usageAccounts = Array.isArray(data?.accounts) ? data.accounts : [];
+      applyUsageBridgeAccountFromStatus(data);
       if (!options.skipNormalizePick) {
         normalizeUsageAccountPick();
         renderUsageAccountChips();
@@ -14693,6 +14741,16 @@
       if (showSetup) void refreshUsageAccountIncluded();
     }
 
+    /** 用户从用量页点「管理账号」进入 setup，后台用量请求完成时不应切回 stats */
+    function isUsageManageAccountsViewActive() {
+      const setupPanel = document.getElementById('usage-setup');
+      return Boolean(setupPanel && !setupPanel.hidden && usageSetupAllowBack);
+    }
+
+    function applyUsageStatsPanelModeUnlessManagingAccounts() {
+      if (!isUsageManageAccountsViewActive()) setUsagePanelMode('stats');
+    }
+
     async function loadUsageCredentialStatus() {
       const res = await fetch('/api/usage/cursor-session');
       if (!res.ok) return { configured: false };
@@ -14777,6 +14835,11 @@
         const initial = escapeHtml(avatarInitialFromLabel(rawLabel));
         const editing = usageSetupAccountId && usageSetupAccountId === (row.id || '');
         const includedLine = usageAccountIncludedHtml(rawId);
+        const hasApiKey = Boolean(row.hasCursorApiKey);
+        const isBridgeKey = rawId && rawId === usageBridgeAccountId;
+        const switchDisabled = !hasApiKey ? ' disabled' : '';
+        const switchActiveCls = isBridgeKey ? ' is-active' : '';
+        const switchLabel = isBridgeKey ? '当前 Key' : '切换 Key';
         return (
           `<div class="usage-account-list-item${editing ? ' is-editing' : ''}">`
           + `<span class="usage-account-list-avatar" aria-hidden="true">${initial}</span>`
@@ -14785,12 +14848,48 @@
           + includedLine
           + `</div>`
           + `<div class="usage-account-list-actions">`
+          + `<button type="button" class="usage-account-list-switch${switchActiveCls}" data-account-id="${id}"${switchDisabled} title="${hasApiKey ? '使用此账号的 API Key 作为桥接 Key' : '请先配置 API Key'}">${switchLabel}</button>`
           + `<button type="button" class="usage-account-list-edit" data-account-id="${id}">编辑</button>`
           + `<button type="button" class="usage-account-list-del" data-account-id="${id}">删除</button>`
           + `</div>`
           + `</div>`
         );
       }).join('');
+    }
+
+    async function switchUsageBridgeApiKey(accountId) {
+      const id = (accountId || '').trim();
+      if (!id) return;
+      if (!userIsWebSuperAdmin(currentAuthUser)) {
+        showWebToast('仅超管可切换 API Key', { error: true });
+        return;
+      }
+      const row = usageAccounts.find((item) => item.id === id);
+      if (row && !row.hasCursorApiKey) {
+        showWebToast('该账号未配置 API Key', { error: true });
+        return;
+      }
+      try {
+        const res = await fetch('/api/usage/switch-api-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accountId: id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showWebToast(data.error || '切换失败', { error: true });
+          return;
+        }
+        usageBridgeAccountId = String(data.accountId || id).trim();
+        const label = data.label || row?.label || id;
+        showWebToast(
+          data.alreadyActive ? `已是当前 Key：${label}` : `已切换至 ${label} 的 API Key`,
+        );
+        renderUsageAccountList();
+        applyUsageAccountPickDefault({ bridgeAccountId: usageBridgeAccountId });
+      } catch {
+        showWebToast('切换失败', { error: true });
+      }
     }
 
     function openUsageSetupForAccount(accountId, options = {}) {
@@ -14812,11 +14911,7 @@
           : '';
       }
       if (emailInput) emailInput.value = row?.cursorEmail || '';
-      if (apiKeyInput) {
-        apiKeyInput.value = usageSetupAccountId && row?.hasCursorApiKey
-          ? USAGE_SESSION_TOKEN_MASK
-          : '';
-      }
+      setUsageApiKeyFieldState(Boolean(usageSetupAccountId && row?.hasCursorApiKey));
       const statusEl = document.getElementById('usage-setup-status');
       if (statusEl) {
         statusEl.textContent = usageSetupAccountId
@@ -14835,7 +14930,7 @@
       const labelInput = document.getElementById('usage-account-label');
       if (tokenInput) tokenInput.value = '';
       if (emailInput) emailInput.value = '';
-      if (apiKeyInput) apiKeyInput.value = '';
+      setUsageApiKeyFieldState(false);
       if (labelInput) labelInput.value = '';
       const statusEl = document.getElementById('usage-setup-status');
       if (statusEl) statusEl.textContent = '';
@@ -14849,9 +14944,9 @@
       const apiKeyInput = document.getElementById('usage-cursor-api-key');
       const labelInput = document.getElementById('usage-account-label');
       const rawToken = (tokenInput?.value || '').trim();
-      const sessionToken = rawToken === USAGE_SESSION_TOKEN_MASK ? '' : rawToken;
+      const sessionToken = isUsageMaskedCredentialValue(rawToken) ? '' : rawToken;
       const rawApiKey = (apiKeyInput?.value || '').trim();
-      const cursorApiKey = rawApiKey === USAGE_SESSION_TOKEN_MASK ? '' : rawApiKey;
+      const cursorApiKey = isUsageMaskedCredentialValue(rawApiKey) ? '' : rawApiKey;
       const cursorEmail = (emailInput?.value || '').trim();
       const label = (labelInput?.value || '').trim();
       if (!sessionToken && !cursorEmail && !usageSetupAccountId) {
@@ -14874,7 +14969,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || '保存失败');
         if (tokenInput) tokenInput.value = '';
-        if (apiKeyInput) apiKeyInput.value = '';
+        setUsageApiKeyFieldState(false);
         const savedId = (data.accountId || usageSetupAccountId || '').trim();
         if (savedId) usageAccountPick = new Set([savedId]);
         usageSetupAccountId = '';
@@ -14911,7 +15006,7 @@
         const labelInput = document.getElementById('usage-account-label');
         if (tokenInput) tokenInput.value = '';
         if (emailInput) emailInput.value = '';
-        if (apiKeyInput) apiKeyInput.value = '';
+        setUsageApiKeyFieldState(false);
         if (labelInput) labelInput.value = '';
         usageSetupAccountId = '';
         if (delId && usageAccountPick.has(delId)) {
@@ -14949,7 +15044,7 @@
           }
           return;
         }
-        setUsagePanelMode('stats');
+        applyUsageStatsPanelModeUnlessManagingAccounts();
         if (requestsEl) requestsEl.textContent = '—';
         if (tokensEl) tokensEl.textContent = '—';
         renderUsageStatsHint();
@@ -14967,7 +15062,7 @@
         }
         return;
       }
-      setUsagePanelMode('stats');
+      applyUsageStatsPanelModeUnlessManagingAccounts();
       if (requestsEl) requestsEl.textContent = formatUsageNumber(data.requests);
       if (tokensEl) tokensEl.textContent = formatUsageNumber(data.tokens);
       renderUsageStatsHint(data.dashboardUrl);
@@ -15097,14 +15192,31 @@
       document.getElementById('btn-usage-manage-accounts')?.addEventListener('click', () => {
         if (!userIsWebSuperAdmin(currentAuthUser)) return;
         openUsageSetupForAccount('', { allowBack: true });
+        void refreshUsageAccounts({ skipNormalizePick: true }).then(() => {
+          renderUsageAccountList();
+        });
       });
       document.getElementById('btn-usage-setup-back')?.addEventListener('click', () => {
         leaveUsageSetupToStats();
       });
       document.getElementById('usage-account-list')?.addEventListener('click', (ev) => {
+        const switchBtn = ev.target.closest('.usage-account-list-switch');
+        if (switchBtn) {
+          if (switchBtn.disabled) return;
+          void switchUsageBridgeApiKey(switchBtn.dataset.accountId || '');
+          return;
+        }
         const editBtn = ev.target.closest('.usage-account-list-edit');
         if (editBtn) {
-          openUsageSetupForAccount(editBtn.dataset.accountId || '');
+          const accountId = editBtn.dataset.accountId || '';
+          openUsageSetupForAccount(accountId, { allowBack: usageSetupAllowBack });
+          void refreshUsageAccounts({ skipNormalizePick: true }).then(() => {
+            if (usageSetupAccountId === accountId) {
+              openUsageSetupForAccount(accountId, { allowBack: usageSetupAllowBack });
+            } else {
+              renderUsageAccountList();
+            }
+          });
           return;
         }
         const delBtn = ev.target.closest('.usage-account-list-del');
@@ -15121,11 +15233,10 @@
       });
       document.getElementById('usage-session-token')?.addEventListener('focus', (ev) => {
         const el = ev.target;
-        if (el && el.value === USAGE_SESSION_TOKEN_MASK) el.value = '';
+        if (el && isUsageMaskedCredentialValue(el.value)) el.value = '';
       });
-      document.getElementById('usage-cursor-api-key')?.addEventListener('focus', (ev) => {
-        const el = ev.target;
-        if (el && el.value === USAGE_SESSION_TOKEN_MASK) el.value = '';
+      document.getElementById('usage-cursor-api-key')?.addEventListener('focus', () => {
+        clearUsageApiKeyMaskForEdit();
       });
     }
 

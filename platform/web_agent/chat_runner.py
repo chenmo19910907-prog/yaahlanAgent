@@ -129,6 +129,12 @@ def run_web_chat(
 
     store = get_session_store()
     user_key = store.user_key(session_id)
+    try:
+        from cursor_usage_api_key_switch import maybe_auto_switch_cursor_api_key
+
+        maybe_auto_switch_cursor_api_key()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("发消息前 API Key 轮换跳过: %s", exc)
     ensure_bridge(on_phase=on_phase, user_key=user_key)
     if session_ctrl:
         session_ctrl.check_cancelled()

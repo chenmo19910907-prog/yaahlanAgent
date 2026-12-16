@@ -22,7 +22,7 @@ NOTIFIED_PATH = DATA_DIR / "cursor_usage_threshold_notified.json"
 LOCK_PATH = DATA_DIR / ".cursor_usage_threshold_notified.lock"
 
 BJ = ZoneInfo("Asia/Shanghai")
-DEFAULT_THRESHOLD = 450
+DEFAULT_THRESHOLD = 400
 _QUERY_COOLDOWN_S = 600.0
 
 _thread_lock = threading.Lock()
@@ -182,9 +182,41 @@ def bridge_login_email(*, force_refresh: bool = False) -> str:
     return email
 
 
+def _resolve_account_by_active_api_key(
+    store: Any,
+    accounts: list[dict[str, Any]],
+) -> tuple[str, str, str] | None:
+    """将当前进程 CURSOR_API_KEY 映射到存了相同 Key 的用量账号。"""
+    from cursor_usage_store import DEFAULT_ACCOUNT_ID
+
+    active_key = os.environ.get("CURSOR_API_KEY", "").strip()
+    if not active_key:
+        return None
+    matched: list[tuple[str, dict[str, Any], dict[str, str]]] = []
+    for row in accounts:
+        aid = str(row.get("id") or "").strip()
+        if not aid:
+            continue
+        creds = store.get_account_credentials(aid)
+        stored = (creds.get("cursorApiKey") or "").strip()
+        if stored and stored == active_key:
+            matched.append((aid, row, creds))
+    if not matched:
+        return None
+    pick = matched[0]
+    if len(matched) > 1:
+        non_default = [item for item in matched if item[0] != DEFAULT_ACCOUNT_ID]
+        if non_default:
+            pick = non_default[0]
+    aid, row, creds = pick
+    email = (creds.get("cursorEmail") or "").strip().lower()
+    label = str(row.get("label") or email or aid).strip()
+    return aid, label, email
+
+
 def resolve_bridge_usage_account() -> tuple[str, str, str]:
     """
-    将桥接 Cursor 登录邮箱映射到用量库账号。
+    将桥接 Cursor 登录邮箱或当前 CURSOR_API_KEY 映射到用量库账号。
     返回 (account_id, label, email)；无匹配时回退首个已配置账号。
     """
     from cursor_usage_store import DEFAULT_ACCOUNT_ID, get_cursor_usage_store
@@ -202,6 +234,9 @@ def resolve_bridge_usage_account() -> tuple[str, str, str]:
             if cred_email and cred_email == login_email:
                 label = str(row.get("label") or cred_email).strip()
                 return aid, label, login_email
+    by_key = _resolve_account_by_active_api_key(store, accounts)
+    if by_key:
+        return by_key
     if accounts:
         row = accounts[0]
         aid = str(row.get("id") or DEFAULT_ACCOUNT_ID).strip() or DEFAULT_ACCOUNT_ID
@@ -350,17 +385,25 @@ def _check_once() -> None:
     if not _should_query_account(account_id):
         return
     try:
-        if already_notified_this_month(account_id):
-            return
         requests = fetch_account_month_requests(account_id)
         if requests is None:
             return
-        maybe_notify_usage_threshold(
-            account_id=account_id,
-            label=label,
-            email=email,
-            requests=requests,
-        )
+        if not already_notified_this_month(account_id):
+            maybe_notify_usage_threshold(
+                account_id=account_id,
+                label=label,
+                email=email,
+                requests=requests,
+            )
+        try:
+            from cursor_usage_api_key_switch import maybe_auto_switch_cursor_api_key
+
+            maybe_auto_switch_cursor_api_key(
+                current_account_id=account_id,
+                current_usage=requests,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("思考时 API Key 轮换未执行: %s", exc)
     finally:
         _finish_query_account(account_id)
 

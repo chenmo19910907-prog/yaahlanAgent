@@ -50,3 +50,30 @@ def require_env(name: str) -> str:
             f"缺少环境变量 {name}，请在 {ENV_LOCAL} 配置（可参考 .env.example）"
         )
     return value
+
+
+def update_env_local(name: str, value: str) -> None:
+    """更新 .env.local 中的单项并同步到 os.environ。"""
+    key = (name or "").strip()
+    if not key:
+        raise ValueError("环境变量名不能为空")
+    val = str(value)
+    ENV_LOCAL.parent.mkdir(parents=True, exist_ok=True)
+    lines: list[str] = []
+    replaced = False
+    if ENV_LOCAL.is_file():
+        for raw_line in ENV_LOCAL.read_text(encoding="utf-8").splitlines():
+            stripped = raw_line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                existing_key, _, _ = stripped.partition("=")
+                if existing_key.strip() == key:
+                    lines.append(f"{key}={val}")
+                    replaced = True
+                    continue
+            lines.append(raw_line.rstrip())
+    if not replaced:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.append(f"{key}={val}")
+    ENV_LOCAL.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.environ[key] = val.strip().strip("'\"")

@@ -167,6 +167,7 @@ class CursorUsageCredentialStore:
             users[SHARED_USAGE_SCOPE] = {
                 "sessionToken": shared.get("sessionToken", ""),
                 "cursorEmail": shared.get("cursorEmail", ""),
+                "cursorApiKey": shared.get("cursorApiKey", ""),
                 "teamId": shared.get("teamId", ""),
                 "workosId": shared.get("workosId", ""),
                 "updatedAt": shared.get("updatedAt", ""),

@@ -1391,6 +1391,9 @@ def main() -> int:
     args = build_parser().parse_args()
     if getattr(args, "online_env", False):
         load_online_env(base_dir)
+        phone = str(getattr(args, "user_list_phone", None) or "").strip()
+        if phone and not str(getattr(args, "user_list_area_code", None) or "").strip():
+            args.user_list_area_code = "966"
     try:
         if getattr(args, "online_env", False) and not (
             args.query_user_id is not None
