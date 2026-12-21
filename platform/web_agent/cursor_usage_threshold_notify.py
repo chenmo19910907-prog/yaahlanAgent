@@ -1,4 +1,4 @@
-"""Agent 思考时检查 Cursor 桥接账号本月用量，超阈值每月每账号提醒超管一次。"""
+"""Agent 思考时检查桥接用量并在需要时轮换 API Key；仅在切换 Key 时钉钉提醒超管。"""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ LOCK_PATH = DATA_DIR / ".cursor_usage_threshold_notified.lock"
 BJ = ZoneInfo("Asia/Shanghai")
 DEFAULT_THRESHOLD = 400
 _QUERY_COOLDOWN_S = 600.0
+_BULK_CHECK_ACCOUNT_KEY = "__bulk_usage_alert_switch__"
 
 _thread_lock = threading.Lock()
 _me_email_cache: tuple[str, float] = ("", 0.0)
@@ -223,6 +224,9 @@ def resolve_bridge_usage_account() -> tuple[str, str, str]:
 
     store = get_cursor_usage_store()
     accounts = store.list_accounts()
+    by_key = _resolve_account_by_active_api_key(store, accounts)
+    if by_key:
+        return by_key
     login_email = bridge_login_email()
     if login_email:
         for row in accounts:
@@ -234,9 +238,6 @@ def resolve_bridge_usage_account() -> tuple[str, str, str]:
             if cred_email and cred_email == login_email:
                 label = str(row.get("label") or cred_email).strip()
                 return aid, label, login_email
-    by_key = _resolve_account_by_active_api_key(store, accounts)
-    if by_key:
-        return by_key
     if accounts:
         row = accounts[0]
         aid = str(row.get("id") or DEFAULT_ACCOUNT_ID).strip() or DEFAULT_ACCOUNT_ID
@@ -269,25 +270,62 @@ def usage_account_public_name(*, label: str, account_id: str = "") -> str:
     return "未知账号"
 
 
-def build_threshold_alert_message(
+def build_api_key_switch_alert_message(
     *,
-    account_id: str,
-    label: str,
-    email: str,
-    requests: int,
-    month_key: str,
-    threshold: int,
+    from_label: str,
+    from_usage: int | None,
+    to_label: str,
+    to_usage: int | None,
+    month_key: str | None = None,
 ) -> str:
-    name = usage_account_public_name(label=label, account_id=account_id)
-    email_line = f"邮箱：{email.strip()}\n" if (email or "").strip() else ""
+    mk = month_key or _month_key_bj()
+    prev_name = usage_account_public_name(label=from_label)
+    next_name = usage_account_public_name(label=to_label)
+    prev_req = f"{from_usage} 次" if from_usage is not None else "未能获取"
+    next_req = f"{to_usage} 次" if to_usage is not None else "未能获取"
     return (
-        f"【Cursor 用量提醒】\n\n"
-        f"账号：{name}\n"
-        f"{email_line}"
-        f"统计月：{month_key}\n"
-        f"Included-request：{requests} 次（阈值 {threshold}）\n"
-        f"请及时关注 Cursor 用量。"
+        f"【Cursor API Key 切换】\n\n"
+        f"上个账号：{prev_name}，本月 Included-request：{prev_req}\n"
+        f"当前账号：{next_name}，本月 Included-request：{next_req}\n"
+        f"统计月：{mk}"
     )
+
+
+def notify_api_key_switch(
+    *,
+    from_label: str,
+    from_usage: int | None,
+    to_label: str,
+    to_usage: int | None,
+    month_key: str | None = None,
+) -> bool:
+    """切换桥接 API Key 后通知超管；返回 True 表示至少成功私聊一位超管。"""
+    if _disabled():
+        return False
+    text = build_api_key_switch_alert_message(
+        from_label=from_label,
+        from_usage=from_usage,
+        to_label=to_label,
+        to_usage=to_usage,
+        month_key=month_key,
+    )
+    admins = _notify_super_admins(text)
+    if admins <= 0:
+        logger.warning(
+            "Cursor API Key 切换提醒发送失败 from=%s to=%s",
+            from_label,
+            to_label,
+        )
+        return False
+    logger.info(
+        "Cursor API Key 切换已提醒 from=%s(%s) to=%s(%s) admins=%s",
+        from_label,
+        from_usage,
+        to_label,
+        to_usage,
+        admins,
+    )
+    return True
 
 
 def _notify_super_admins(text: str) -> int:
@@ -304,50 +342,6 @@ def _notify_super_admins(text: str) -> int:
         except Exception as exc:  # noqa: BLE001
             logger.warning("用量提醒私聊超管失败 admin=%s…: %s", admin_id[:12], exc)
     return sent
-
-
-def maybe_notify_usage_threshold(
-    *,
-    account_id: str,
-    label: str = "",
-    email: str = "",
-    requests: int,
-    month_key: str | None = None,
-    threshold: int = THRESHOLD,
-) -> bool:
-    """超阈值且本月未提醒时发送；返回 True 表示已发送。"""
-    mk = month_key or _month_key_bj()
-    aid = (account_id or "").strip()
-    if not aid or requests <= threshold:
-        return False
-    if not _claim_monthly_notify(aid, mk):
-        return False
-    text = build_threshold_alert_message(
-        account_id=aid,
-        label=label,
-        email=email,
-        requests=requests,
-        month_key=mk,
-        threshold=threshold,
-    )
-    admins = _notify_super_admins(text)
-    if admins <= 0:
-        _release_monthly_notify(aid, mk)
-        logger.warning(
-            "Cursor 用量超阈值提醒发送失败，已回滚本月标记 account=%s month=%s requests=%s",
-            aid,
-            mk,
-            requests,
-        )
-        return False
-    logger.info(
-        "Cursor 用量超阈值已提醒 account=%s month=%s requests=%s admins=%s",
-        aid,
-        mk,
-        requests,
-        admins,
-    )
-    return True
 
 
 def _should_query_account(account_id: str) -> bool:
@@ -374,45 +368,53 @@ def _finish_query_account(account_id: str) -> None:
         _inflight_accounts.discard(aid)
 
 
-def _check_once() -> None:
-    if _disabled():
-        return
-    try:
-        account_id, label, email = resolve_bridge_usage_account()
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("解析桥接用量账号失败: %s", exc)
-        return
-    if not _should_query_account(account_id):
-        return
-    try:
-        requests = fetch_account_month_requests(account_id)
-        if requests is None:
-            return
-        if not already_notified_this_month(account_id):
-            maybe_notify_usage_threshold(
-                account_id=account_id,
-                label=label,
-                email=email,
-                requests=requests,
-            )
-        try:
-            from cursor_usage_api_key_switch import maybe_auto_switch_cursor_api_key
+def _usage_rows_to_map(rows: list[Any]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        aid = str(row.get("accountId") or "").strip()
+        if aid:
+            out[aid] = row
+    return out
 
+
+def run_usage_alerts_and_maybe_switch_api_key() -> None:
+    """一次拉全账号 Included-request，按需轮换桥接 Key（切换成功时钉钉提醒）。"""
+    if not _should_query_account(_BULK_CHECK_ACCOUNT_KEY):
+        return
+    try:
+        from cursor_usage import list_accounts_included_request_usage
+        from cursor_usage_api_key_switch import _included_used, maybe_auto_switch_cursor_api_key
+
+        usage_by_id = _usage_rows_to_map(list_accounts_included_request_usage())
+        if not usage_by_id:
+            return
+
+        try:
+            bridge_id, _, _ = resolve_bridge_usage_account()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("解析桥接用量账号失败: %s", exc)
+            return
+        bridge_used = _included_used(usage_by_id.get(bridge_id))
+        try:
             maybe_auto_switch_cursor_api_key(
-                current_account_id=account_id,
-                current_usage=requests,
+                current_account_id=bridge_id,
+                current_usage=bridge_used,
+                usage_by_id=usage_by_id,
             )
         except Exception as exc:  # noqa: BLE001
-            logger.debug("思考时 API Key 轮换未执行: %s", exc)
+            logger.debug("用量检查后 API Key 轮换未执行: %s", exc)
     finally:
-        _finish_query_account(account_id)
+        _finish_query_account(_BULK_CHECK_ACCOUNT_KEY)
+
+
+def _check_once() -> None:
+    run_usage_alerts_and_maybe_switch_api_key()
 
 
 def spawn_maybe_check_on_thinking() -> None:
     """思考流中触发；失败静默，不阻塞 Agent。"""
-    if _disabled():
-        return
-
     def work() -> None:
         try:
             _check_once()

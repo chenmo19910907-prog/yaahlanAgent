@@ -284,6 +284,7 @@ def _consume_run_stream(
     )
     heartbeat_thread.start()
 
+    stream_interrupt: TaskInterrupted | None = None
     try:
         for event in run.events():
             if session:
@@ -361,6 +362,8 @@ def _consume_run_stream(
 
             if event.done and event.result is not None and event.result_is_full:
                 break
+    except TaskInterrupted as exc:
+        stream_interrupt = exc
     finally:
         stop_heartbeat.set()
         heartbeat_thread.join(timeout=0.2)
@@ -369,6 +372,16 @@ def _consume_run_stream(
         _maybe_render(force=True)
     if usage_tracker is not None:
         usage_tracker.finish_run()
+    if stream_interrupt is not None:
+        usage_footer = str(getattr(stream_interrupt, "usage_footer", "") or "")
+        if not usage_footer and usage_tracker is not None:
+            try:
+                usage_footer = usage_tracker.footer_for_answer(wait_s=12.0)
+            except Exception:  # noqa: BLE001
+                usage_footer = ""
+        if usage_footer and not str(getattr(stream_interrupt, "usage_footer", "") or ""):
+            raise TaskInterrupted(usage_footer=usage_footer) from stream_interrupt
+        raise stream_interrupt
     return renderer, usage_tracker
 
 
@@ -482,6 +495,7 @@ def run_agent_prompt(
     render_min_interval_s: float = 2.0,
     include_process_in_final: bool = False,
     reply_mode: str | None = None,
+    skip_api_key_switch: bool = False,
 ) -> str:
     """运行本地 Agent，返回 assistant 最终文本。支持附图（最多 5 张）与链接上下文。"""
     text = prompt.strip()
@@ -490,14 +504,15 @@ def run_agent_prompt(
         raise ValueError("prompt 与附图不能同时为空")
 
     inject_scripts_path()
-    try:
-        if str(WEB_AGENT_DIR) not in sys.path:
-            sys.path.insert(0, str(WEB_AGENT_DIR))
-        from cursor_usage_api_key_switch import maybe_auto_switch_cursor_api_key
+    if not skip_api_key_switch:
+        try:
+            if str(WEB_AGENT_DIR) not in sys.path:
+                sys.path.insert(0, str(WEB_AGENT_DIR))
+            from cursor_usage_threshold_notify import run_usage_alerts_and_maybe_switch_api_key
 
-        maybe_auto_switch_cursor_api_key()
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("Agent 运行前 API Key 轮换跳过: %s", exc)
+            run_usage_alerts_and_maybe_switch_api_key()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Agent 运行前用量提醒/Key 轮换跳过: %s", exc)
     api_key = require_env("CURSOR_API_KEY")
     workdir = cwd or repo_cwd()
     if not Path(workdir).is_dir():
@@ -717,12 +732,20 @@ def _run_agent_prompt_impl(
                     final_text = final_text.rstrip() + footer
             last_error = None
             break
-        except TaskInterrupted:
+        except TaskInterrupted as interrupt_exc:
             interrupted = True
             keep_agent_open = False
             safe_cancel_run(active_run)
             if use_pool and pool is not None and user_key:
                 pool.invalidate(user_key)
+            usage_footer = str(getattr(interrupt_exc, "usage_footer", "") or "")
+            if not usage_footer and usage_tracker is not None:
+                try:
+                    usage_footer = usage_tracker.footer_for_answer(wait_s=12.0)
+                except Exception:  # noqa: BLE001
+                    usage_footer = ""
+            if usage_footer and not str(getattr(interrupt_exc, "usage_footer", "") or ""):
+                raise TaskInterrupted(usage_footer=usage_footer) from interrupt_exc
             raise
         except Exception as exc:
             last_error = exc
@@ -790,6 +813,7 @@ def run_agent_prompt_streaming(
     on_phase: Callable[[str], None] | None = None,
     on_terminal: Callable[[str], None] | None = None,
     reply_mode: str | None = None,
+    skip_api_key_switch: bool = False,
 ) -> str:
     """流式运行 Agent：thinking/text/tool 事件经 on_render 推送，返回最终文本。"""
     from agent_stream_card import DEFAULT_MIN_INTERVAL_S, WEB_STREAM_RENDER_INTERVAL_S
@@ -823,6 +847,7 @@ def run_agent_prompt_streaming(
         ),
         include_process_in_final=include_process_in_final,
         reply_mode=reply_mode,
+        skip_api_key_switch=skip_api_key_switch,
     )
 
 

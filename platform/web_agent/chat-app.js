@@ -144,8 +144,10 @@
         requestAnimationFrame(fn);
       }
     }
-    /** 用户未手动上滑时，流式更新才跟随滚到底；执行完成后强制滚到底 */
+    /** 用户未手动上滑时，流式更新才跟随滚到底；浏览历史时思考结束不得拽回最新一页 */
     let messagesPinnedToBottom = true;
+    /** 思考完成后用户若不在最新消息，回到底部按钮闪烁；查看最新后解除 */
+    let scrollToBottomUnreadBlink = false;
     let meta = {};
     let catalogPanel = null;
     let catalogPanelInitPromise = null;
@@ -313,6 +315,7 @@
         }
       }
       pendingScrollToTimestamp = scrollToTimestamp;
+      if (switchedSession) scrollToBottomUnreadBlink = false;
       currentSessionId = sessionId;
       /* 同会话 force 刷新勿递增序号，避免进行中的 loadMessages 被误判 stale 后留白 */
       if (needsSessionTransitionUi || scrollToTimestamp || !prevSessionId) {
@@ -847,14 +850,24 @@
       return count;
     }
 
+    /** 仅看「最后一条 user 之后」的 assistant，避免同文连发时误命中上一轮回复。 */
     function assistantContentAlreadyInDom(content) {
       const md = String(content || '').trim();
       if (!md) return false;
       const container = getMessagesEl();
       if (!container) return false;
-      const assistants = container.querySelectorAll('.msg.assistant');
-      for (let i = assistants.length - 1; i >= 0; i -= 1) {
-        const bodyEl = assistants[i].querySelector('.msg-body');
+      const nodes = [...container.querySelectorAll('.msg')];
+      let lastUserIdx = -1;
+      for (let i = nodes.length - 1; i >= 0; i -= 1) {
+        if (nodes[i].classList.contains('user')) {
+          lastUserIdx = i;
+          break;
+        }
+      }
+      const start = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+      for (let i = start; i < nodes.length; i += 1) {
+        if (!nodes[i].classList.contains('assistant')) continue;
+        const bodyEl = nodes[i].querySelector('.msg-body');
         if (getMessageMarkdown(bodyEl) === md) return true;
       }
       return false;
@@ -2960,6 +2973,7 @@
       attachTerminalFromDoneEvent(shellEl, sid, terminalMeta);
       ensureAssistantShareButton(shellEl);
       if (opts.timestamp) shellEl.dataset.timestamp = opts.timestamp;
+      else if (!shellEl.dataset.timestamp) shellEl.dataset.timestamp = new Date().toISOString();
       const run = activeRuns.get(sessionId);
       if (run) run.streamFinalized = true;
     }
@@ -3041,17 +3055,7 @@
           if (activeRuns.get(sid)?.streamFinalized) return;
           if (active.__notModified) {
             if (active.__etag) activeRunEtags.set(sid, active.__etag);
-            if (
-              !current.streamFinalized
-              && sid === currentSessionId
-              && (current.shellEl?.isConnected || findOrphanStreamingShell(sid))
-            ) {
-              await finalizeStreamingShellFromServer(sid);
-              if (!activeRuns.get(sid)?.streamFinalized && currentSessionId === sid) {
-                await refreshSessionMessagesCacheFromServer(sid);
-                await loadMessages({ force: true, repaint: true });
-              }
-            }
+            /* 304 表示进行中的 active-run 快照未变；勿 force/repaint 消息区，否则思考中浏览历史会被裁成最新一页并跳到底部。 */
             return;
           }
           if (active.__etag) activeRunEtags.set(sid, active.__etag);
@@ -3071,7 +3075,8 @@
               await finalizeStreamingShellFromServer(sid);
               if (!activeRuns.get(sid)?.streamFinalized) {
                 await refreshSessionMessagesCacheFromServer(sid);
-                await loadMessages({ force: true, repaint: true });
+                /* 思考结束后只合并最新回复，禁止 force+repaint 把已加载历史裁成最新一页 */
+                await loadMessages();
               }
             }
             if (isActiveRun(sid, { runToken: pollToken })) {
@@ -3275,7 +3280,11 @@
     }
 
     const MODEL_KEY = 'web_agent_model';
+    const MODEL_DEFAULT_EPOCH_KEY = 'web_agent_model_default_epoch';
+    const PREVIOUS_DEFAULT_MODEL = 'composer-2.5';
     const EXTERNAL_AGENTS_KEY = 'web_agent_enabled_external_agents';
+    const EXTERNAL_AGENTS_DEFAULT_EPOCH_KEY = 'web_agent_external_agents_default_epoch';
+    const EXTERNAL_AGENTS_DEFAULT_EPOCH = 'disabled';
     const REPLY_MODE_STORAGE_KEY = 'web_agent_reply_mode';
     const RESTART_SERVICE_SILENT_KEY = 'web_agent_settings_restart_silent';
     const RESTART_WEB_SILENT_KEY_LEGACY = 'web_agent_settings_restart_web_silent';
@@ -3699,7 +3708,7 @@
 
     const DEFAULT_AGENT_MODELS = [
       { id: 'auto', label: 'Auto', description: 'Cursor Agent Router，按轮次自动选模型' },
-      { id: 'composer-2.5', label: 'Composer 2.5（默认）', description: '默认推荐，能力完整' },
+      { id: 'composer-2.5', label: 'Composer 2.5', description: '能力完整' },
       { id: 'composer-2.5-fast', label: 'Composer 2.5 Fast', description: '更快，适合轻量问答' },
       { id: 'composer-2', label: 'Composer 2', description: '上一代 Composer' },
       { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', description: '均衡速度与质量' },
@@ -3715,7 +3724,19 @@
       return Array.isArray(meta.externalAgents) ? meta.externalAgents : [];
     }
 
+    function migrateStoredExternalAgentsIfNeeded() {
+      try {
+        const epoch = (localStorage.getItem(EXTERNAL_AGENTS_DEFAULT_EPOCH_KEY) || '').trim();
+        if (epoch === EXTERNAL_AGENTS_DEFAULT_EPOCH) return;
+        localStorage.removeItem(EXTERNAL_AGENTS_KEY);
+        localStorage.setItem(EXTERNAL_AGENTS_DEFAULT_EPOCH_KEY, EXTERNAL_AGENTS_DEFAULT_EPOCH);
+      } catch (_) {
+        /* ignore quota / private mode */
+      }
+    }
+
     function loadStoredEnabledExternalAgents() {
+      migrateStoredExternalAgentsIfNeeded();
       try {
         const raw = localStorage.getItem(EXTERNAL_AGENTS_KEY);
         if (!raw) return null;
@@ -3844,7 +3865,24 @@
       }
     }
 
+    function migrateStoredModelIfNeeded() {
+      try {
+        const fallback = String(meta.defaultAgentModel || DEFAULT_AGENT_MODELS[0].id).trim();
+        if (!fallback) return;
+        const epoch = (localStorage.getItem(MODEL_DEFAULT_EPOCH_KEY) || '').trim();
+        if (epoch === fallback) return;
+        const stored = (localStorage.getItem(MODEL_KEY) || '').trim();
+        if (!stored || stored === PREVIOUS_DEFAULT_MODEL) {
+          localStorage.setItem(MODEL_KEY, fallback);
+        }
+        localStorage.setItem(MODEL_DEFAULT_EPOCH_KEY, fallback);
+      } catch (_) {
+        /* ignore quota / private mode */
+      }
+    }
+
     function getSelectedModel() {
+      migrateStoredModelIfNeeded();
       const stored = (localStorage.getItem(MODEL_KEY) || '').trim();
       const models = getModelCatalog();
       const allowed = new Set(models.map((item) => String(item.id || '').trim()).filter(Boolean));
@@ -3939,9 +3977,17 @@
       if (!btn || !container) return;
       const hasMessages = !container.querySelector('.empty-state') && container.children.length > 0;
       const show = hasMessages && !messagesPinnedToBottom;
+      if (messagesPinnedToBottom) scrollToBottomUnreadBlink = false;
       btn.toggleAttribute('hidden', !show);
       btn.classList.toggle('is-visible', show);
+      btn.classList.toggle('is-blink', show && scrollToBottomUnreadBlink);
       btn.setAttribute('aria-hidden', show ? 'false' : 'true');
+    }
+
+    function markScrollToBottomUnreadBlink() {
+      if (messagesPinnedToBottom) return;
+      scrollToBottomUnreadBlink = true;
+      updateScrollToBottomBtn();
     }
 
     let scrollMessagesRaf = 0;
@@ -3954,7 +4000,8 @@
       const streamPinned = isCurrentSessionStreaming()
         && messagesPinnedToBottom
         && !options.force;
-      const scrollOpts = streamPinned ? { ...options, force: true } : options;
+      /* 思考中跟随底部时仍尊重用户上滑：勿 force 重钉，否则浏览历史会被拽回最新消息。 */
+      const scrollOpts = options;
       if (streamPinned) {
         scrollMessagesToBottom(scrollOpts);
         scrollMessagesRaf = requestAnimationFrame(() => {
@@ -4003,6 +4050,12 @@
           updateScrollToBottomBtn();
         }
       }, { passive: true });
+      container.addEventListener('touchmove', () => {
+        if (!isMessagesNearBottom(container)) {
+          messagesPinnedToBottom = false;
+          updateScrollToBottomBtn();
+        }
+      }, { passive: true });
       document.getElementById('btn-scroll-to-bottom')?.addEventListener('click', () => {
         scheduleScrollMessagesToBottom({ force: true });
       });
@@ -4026,8 +4079,8 @@
           if (!el) return;
           cancelAnimationFrame(resizeRaf);
           resizeRaf = requestAnimationFrame(() => {
-            scrollMessagesToBottom({ force: true });
-            requestAnimationFrame(() => scrollMessagesToBottom({ force: true }));
+            scrollMessagesToBottom();
+            requestAnimationFrame(() => scrollMessagesToBottom());
           });
         });
         observer.observe(container);
@@ -6593,11 +6646,30 @@
       return null;
     }
 
+    function interruptReplyHasUsageFooter(text) {
+      return /本次思考消耗\s+\d+\s+次/.test(String(text || ''));
+    }
+
     function showInterruptedReply(sessionId, text, opts = {}) {
       if (currentSessionId !== sessionId) return;
       const headline = '⚠️ 任务已中断。';
       let rawBody = String(text || '').trim() || headline;
       if (isFailureReplyText(rawBody)) rawBody = stripInterruptShellBlock(rawBody);
+      const existingShell = opts.shellEl?.isConnected ? opts.shellEl : null;
+      if (existingShell && isStreamingShellFinalized(existingShell)) {
+        const existing = String(getMessageMarkdown(existingShell.querySelector('.msg-body')) || '').trim();
+        if (
+          existing
+          && existing.startsWith('⚠️ 任务已中断')
+          && (
+            interruptReplyHasUsageFooter(existing)
+            || existing.length > rawBody.length
+          )
+          && (!interruptReplyHasUsageFooter(rawBody) || existing.length >= rawBody.length)
+        ) {
+          rawBody = existing;
+        }
+      }
       const body = appendRetryHint(rawBody);
       const run = activeRuns.get(sessionId);
       const superseded = !!(opts.runToken && run && run.runToken !== opts.runToken);
@@ -6626,7 +6698,12 @@
       if (run && !superseded && !opts.shellEl) run.shellEl = shell;
       const staticInterruptShell = shell.dataset.streamFinalized === '1' && !shell.classList.contains('streaming')
         && !shell.querySelector('.run-status')?.innerHTML?.trim();
-      if (!staticInterruptShell) {
+      const currentDom = String(getMessageMarkdown(shell.querySelector('.msg-body')) || '').trim();
+      const shouldRefreshStatic = staticInterruptShell && (
+        (interruptReplyHasUsageFooter(body) && !interruptReplyHasUsageFooter(currentDom))
+        || (body.length > currentDom.length && body.startsWith('⚠️ 任务已中断'))
+      );
+      if (!staticInterruptShell || shouldRefreshStatic) {
         clearRunStatus(sessionId, shell);
         finalizeStreamingShell(sessionId, shell, body, {
           timestamp: interruptTs,
@@ -6805,7 +6882,16 @@
           if (data.type === 'done' || data.type === 'error') {
             if (currentSessionId === sessionId && !uiSettled && pinnedShell) {
               if (isStreamingShellFinalized(pinnedShell)) {
-                /* showInterruptedReply 等已落盘，勿再改 DOM/缓存 */
+                const incoming = String(data.text || '').trim();
+                const existing = String(getMessageMarkdown(pinnedShell.querySelector('.msg-body')) || '').trim();
+                if (
+                  incoming
+                  && interruptReplyHasUsageFooter(incoming)
+                  && !interruptReplyHasUsageFooter(existing)
+                ) {
+                  finalizeStreamingShell(sessionId, pinnedShell, incoming, { terminal: data });
+                  commitAssistantReplyToSessionCache(sessionId, incoming);
+                }
               } else if (data.type === 'done') {
                 if (shouldTreatDoneAsDeferredRestart(sessionId, data)) {
                   applyDeferredWebAgentRestartUi(sessionId, pinnedShell);
@@ -6819,7 +6905,7 @@
                     finalizeStreamingShell(sessionId, pinnedShell, '⚠️ 任务已中断。', { terminal: data });
                     commitAssistantReplyToSessionCache(sessionId, '⚠️ 任务已中断。');
                   }
-                  scrollMessagesToBottom({ force: true });
+                  if (messagesPinnedToBottom) scrollMessagesToBottom({ force: true });
                 }
               } else {
                 showRunFailureReply(
@@ -6852,7 +6938,7 @@
       updateRunStatus(sessionId, { ack: '', batch: '', external: '', elapsed: '中断发起中…' });
       updateInputState();
       try {
-        await api('/api/chat/cancel', {
+        const cancelResult = await api('/api/chat/cancel', {
           method: 'POST',
           body: JSON.stringify({
             run_id: run.runId || '',
@@ -6863,7 +6949,7 @@
         const orphanShell = run.shellEl;
         const userHint = run.sentDraft;
         restoreSentDraft(sessionId, { runToken: cancelRunToken });
-        showInterruptedReply(sessionId, undefined, {
+        showInterruptedReply(sessionId, String(cancelResult?.text || '').trim(), {
           shellEl: orphanShell,
           runToken: cancelRunToken,
           userHint,
@@ -7450,7 +7536,7 @@
             if (hadComplete) {
               if (sid === currentSessionId) {
                 await loadMessages({ force: true, repaint: true });
-                scrollMessagesToBottom({ force: true });
+                if (messagesPinnedToBottom) scrollMessagesToBottom({ force: true });
               } else {
                 sessionMessagesEtags.delete(sid);
                 await refreshSessionMessagesCacheFromServer(sid);
@@ -7479,8 +7565,11 @@
       activeRunEtags.delete(sessionId);
       activeRuns.delete(sessionId);
       refreshSessionListAfterRunEnd(sessionId);
+      const awayFromLatestOnFinish = sessionId === currentSessionId && !messagesPinnedToBottom;
       if (sessionId === currentSessionId) {
         updateInputState();
+        /* 思考完成后若不在最新消息，回到底部按钮闪烁提醒 */
+        if (awayFromLatestOnFinish) markScrollToBottomUnreadBlink();
       }
       void (async () => {
         await waitForPendingSessionTitleSave();
@@ -7493,6 +7582,7 @@
         }
         if (sessionId === currentSessionId) {
           await loadMessages();
+          if (awayFromLatestOnFinish) markScrollToBottomUnreadBlink();
         } else {
           await refreshSessionMessagesCacheFromServer(sessionId);
         }
@@ -8996,13 +9086,23 @@
       for (let i = incoming.length - 1; i >= 0; i -= 1) {
         if (incoming[i].timestamp === anchorTs) return i;
       }
+      // 乐观 user 与服务端 timestamp 不一致时：只对齐 incoming 尾部同文 user，勿回落到更早一轮同文。
       if (anchor?.role === 'user') {
         const anchorText = String(anchor.content || '').trim();
-        if (anchorText) {
-          for (let i = incoming.length - 1; i >= 0; i -= 1) {
-            const m = incoming[i];
-            if (m?.role === 'user' && String(m.content || '').trim() === anchorText) return i;
-          }
+        const tail = incoming[incoming.length - 1];
+        if (
+          anchorText
+          && tail?.role === 'user'
+          && String(tail.content || '').trim() === anchorText
+        ) {
+          return incoming.length - 1;
+        }
+      }
+      /* 思考结束后本地 assistant 用客户端 timestamp，与服务端 tail 对不上；按尾部 assistant 对齐，避免裁成最新一页。 */
+      if (anchor?.role === 'assistant') {
+        const tail = incoming[incoming.length - 1];
+        if (tail?.role === 'assistant') {
+          return incoming.length - 1;
         }
       }
       return -1;
@@ -9012,18 +9112,39 @@
       if (!Array.isArray(msgs) || !msgs.length) return msgs;
       const container = getMessagesEl();
       if (!container) return msgs;
+      const nodes = [...container.querySelectorAll('.msg')];
+      let lastUserIdx = -1;
+      for (let i = nodes.length - 1; i >= 0; i -= 1) {
+        if (nodes[i].classList.contains('user')) {
+          lastUserIdx = i;
+          break;
+        }
+      }
+      const lastUserEl = lastUserIdx >= 0 ? nodes[lastUserIdx] : null;
+      const lastUserText = lastUserEl
+        ? (lastUserEl.querySelector('.msg-body')?.textContent || '').trim()
+        : '';
+      let lastUserAwaiting = false;
+      if (lastUserEl) {
+        lastUserAwaiting = true;
+        for (let j = lastUserIdx + 1; j < nodes.length; j += 1) {
+          if (nodes[j].classList.contains('user')) break;
+          if (!nodes[j].classList.contains('assistant')) continue;
+          if (isStreamingShellFinalized(nodes[j]) || nodes[j].dataset.timestamp) {
+            lastUserAwaiting = false;
+          }
+          break;
+        }
+      }
       return msgs.filter((m) => {
         const ts = String(m?.timestamp || '').trim();
         if (ts && messageTimestampInDom(ts)) return false;
         if (m?.role === 'user') {
           const text = String(m.content || '').trim();
           if (!text) return true;
-          const users = container.querySelectorAll('.msg.user');
-          for (let i = users.length - 1; i >= 0; i -= 1) {
-            const node = users[i];
-            const body = (node.querySelector('.msg-body')?.textContent || '').trim();
-            if (body === text) return false;
-          }
+          // 仅当尾部 user 仍在等待回复且同文时，视为乐观气泡去重；已完成轮次的同文是新一轮。
+          if (lastUserAwaiting && lastUserText === text) return false;
+          return true;
         }
         if (m?.role === 'assistant') {
           const md = String(m.content || '').trim();
@@ -9235,6 +9356,76 @@
       return messagesDomShowsMessageList(sessionId, merged);
     }
 
+    /** 服务端 tail 页不得裁掉本地已加载的更早历史，否则思考中/结束后浏览历史会被打回最新一页。 */
+    function rememberIncomingMessagesPreservingHistory(sessionId, incoming, pageMeta) {
+      const sid = String(sessionId || '').trim();
+      const list = Array.isArray(incoming) ? incoming : [];
+      const cached = sessionMessagesCache.get(sid) || [];
+      if (sid && cached.length > list.length && list.length) {
+        const headTs = list[0]?.timestamp;
+        let prefixLen = -1;
+        if (headTs) {
+          for (let i = 0; i < cached.length; i += 1) {
+            if (cached[i]?.timestamp === headTs) {
+              prefixLen = i;
+              break;
+            }
+          }
+        }
+        let merged = null;
+        let offsetHint = 0;
+        if (prefixLen > 0) {
+          const prefix = cached.slice(0, prefixLen);
+          const tailSlice = cached.slice(prefixLen);
+          const overlapIdx = findTailOverlapIndex(tailSlice, list);
+          if (overlapIdx >= 0) {
+            let mergedTail = tailSlice.slice();
+            const overlapMsg = list[overlapIdx];
+            const appendSlice = list.slice(overlapIdx + 1);
+            if (!messagesEqualForSync(mergedTail[overlapIdx], overlapMsg)) {
+              mergedTail[overlapIdx] = mergeUserMessageAuthorFields(overlapMsg, mergedTail[overlapIdx]);
+            }
+            if (appendSlice.length) mergedTail = mergedTail.concat(appendSlice);
+            merged = prefix.concat(mergedTail);
+            offsetHint = prefixLen;
+          }
+        }
+        if (!merged) {
+          /* 对齐失败时仍保留已加载历史，只把服务端最新回复写回尾部，禁止裁成 last page。 */
+          merged = cached.slice();
+          const lastCached = merged[merged.length - 1];
+          const lastIncoming = list[list.length - 1];
+          if (lastIncoming?.role === 'assistant') {
+            if (lastCached?.role === 'assistant') {
+              if (!messagesEqualForSync(lastCached, lastIncoming)) {
+                merged[merged.length - 1] = lastIncoming;
+              }
+            } else if (lastCached?.role === 'user') {
+              merged.push(lastIncoming);
+            }
+          } else if (
+            lastIncoming?.role === 'user'
+            && lastCached?.role === 'user'
+            && String(lastCached.content || '').trim() === String(lastIncoming.content || '').trim()
+            && !messagesEqualForSync(lastCached, lastIncoming)
+          ) {
+            merged[merged.length - 1] = mergeUserMessageAuthorFields(lastIncoming, lastCached);
+          }
+        }
+        const mergedMeta = {
+          ...(pageMeta && typeof pageMeta === 'object' ? pageMeta : {}),
+          has_older: true,
+          total: Math.max(Number(pageMeta?.total || 0), merged.length),
+          offset: Math.min(Number(pageMeta?.offset || 0), offsetHint || Number(sessionMessagesMeta(sid)?.offset || 0) || 0),
+          messages_mtime: pageMeta?.messages_mtime || sessionMessagesMtimeFromList(sid),
+        };
+        rememberSessionMessages(sid, merged, mergedMeta);
+        return merged;
+      }
+      rememberSessionMessages(sid, list, pageMeta);
+      return list;
+    }
+
     async function loadMessages(opts = {}) {
       if (!currentSessionId) { showEmptyState(); return; }
       const sessionId = currentSessionId;
@@ -9255,9 +9446,6 @@
       if (refetch) {
         sessionMessagesEtags.delete(sessionId);
       }
-      if (repaint && messagesDomMatchesSession(sessionId)) {
-        clearMessagesDomRendered();
-      }
       if (opts.messagesPrefetch) {
         try { await opts.messagesPrefetch; } catch { /* ignore */ }
       }
@@ -9272,6 +9460,9 @@
       } else {
         messagesPinnedToBottom = false;
         scrollPinnedIntent = false;
+      }
+      if (repaint && messagesDomMatchesSession(sessionId)) {
+        clearMessagesDomRendered();
       }
       const progressiveFirstPaint = !!opts.progressive && !pendingScrollToTimestamp;
       try {
@@ -9388,7 +9579,7 @@
         const cachedForSync = sessionMessagesCache.get(sessionId) || cached || [];
         const nextFingerprint = sessionMessagesFingerprint(msgs, pageMeta);
         if (!repaint && nextFingerprint === cachedFingerprint) {
-          rememberSessionMessages(sessionId, msgs, pageMeta);
+          rememberIncomingMessagesPreservingHistory(sessionId, msgs, pageMeta);
           if (canSkipMessagesRender(sessionId, msgs, pageMeta)) {
             syncMessagesViewChrome(sessionId, restoreFromBottom, { touchScroll: false });
             return;
@@ -9406,7 +9597,12 @@
             return;
           }
           if (!refetch) {
-            renderLoadedMessages(sessionId, msgs, restoreFromBottom, paintOpts);
+            renderLoadedMessages(
+              sessionId,
+              sessionMessagesCache.get(sessionId) || msgs,
+              restoreFromBottom,
+              paintOpts,
+            );
             return;
           }
         }
@@ -9420,14 +9616,12 @@
         }
         if (
           !repaint
-          && !refetch
           && cachedForSync?.length
           && tryMergeExpandedHistory(sessionId, cachedForSync, msgs, pageMeta, restoreFromBottom, scrollPinnedIntent)
         ) {
           return;
         }
-        rememberSessionMessages(sessionId, msgs, pageMeta);
-        const paintMsgs = sessionMessagesCache.get(sessionId) || msgs;
+        const paintMsgs = rememberIncomingMessagesPreservingHistory(sessionId, msgs, pageMeta);
         const paintMeta = sessionMessagesMeta(sessionId) || pageMeta;
         if (!messagesDomShowsMessageList(sessionId, paintMsgs)) {
           renderLoadedMessages(sessionId, paintMsgs, restoreFromBottom, paintOpts);
@@ -9552,12 +9746,10 @@
       if (!list.length) return false;
       const pendingText = String(pendingUser.content || '').trim();
       if (!pendingText) return false;
-      for (let i = list.length - 1; i >= 0; i -= 1) {
-        const m = list[i];
-        if (m?.role !== 'user') continue;
-        return String(m.content || '').trim() === pendingText;
-      }
-      return false;
+      // 必须是服务端尾部仍在等待回复的 user；勿把已完成轮次的同文当成当前乐观消息。
+      const last = list[list.length - 1];
+      if (last?.role !== 'user') return false;
+      return String(last.content || '').trim() === pendingText;
     }
 
     async function refreshSessionMessagesCacheFromServer(sessionId) {
@@ -9577,7 +9769,7 @@
           messages_mtime: data.messages_mtime || sessionMessagesMtimeFromList(sid),
         };
         const msgs = mergeOptimisticSessionMessages(sid, data.messages || []);
-        rememberSessionMessages(sid, msgs, pageMeta);
+        rememberIncomingMessagesPreservingHistory(sid, msgs, pageMeta);
         if (data.__etag) sessionMessagesEtags.set(sid, data.__etag);
         return true;
       } catch {
@@ -9600,13 +9792,7 @@
         ));
       }
       if (pendingUserMatchesServerTail(pendingUser, list)) {
-        for (let i = list.length - 1; i >= 0; i -= 1) {
-          const m = list[i];
-          if (m?.role !== 'user') continue;
-          if (String(m.content || '').trim() !== String(pendingUser.content || '').trim()) continue;
-          list[i] = mergeUserMessageAuthorFields(m, enrichedPending);
-          break;
-        }
+        list[list.length - 1] = mergeUserMessageAuthorFields(list[list.length - 1], enrichedPending);
         return list;
       }
       return list.concat([enrichedPending]);
@@ -9836,7 +10022,7 @@
                 if (!data.files?.length) {
                   void refreshAssistantAttachmentsFromServer(sessionId, assistantEl);
                 }
-                scrollMessagesToBottom({ force: true });
+                if (messagesPinnedToBottom) scrollMessagesToBottom({ force: true });
               }
             } else if (data.text) {
               commitAssistantReplyToSessionCache(sessionId, data.text, {
@@ -14423,13 +14609,19 @@
       return rows;
     }
 
+    function setUsageStatValue(el, text, { loading = false } = {}) {
+      if (!el) return;
+      el.classList.toggle('is-loading', loading);
+      if (loading) el.setAttribute('aria-busy', 'true');
+      else el.removeAttribute('aria-busy');
+      el.textContent = text;
+    }
+
     function setUsageStatsLoadingUI(rangeKey, customRange) {
       setUsagePanelMode('stats');
       syncUsageRangeUI();
-      const requestsEl = document.getElementById('usage-requests');
-      const tokensEl = document.getElementById('usage-tokens');
-      if (requestsEl) requestsEl.textContent = formatUsageNumber(0);
-      if (tokensEl) tokensEl.textContent = formatUsageNumber(0);
+      setUsageStatValue(document.getElementById('usage-requests'), '加载中', { loading: true });
+      setUsageStatValue(document.getElementById('usage-tokens'), '加载中', { loading: true });
       renderUsageStatsHint();
       renderUsageDailyChart(buildUsagePlaceholderDailyRows(rangeKey, customRange));
     }
@@ -14725,8 +14917,8 @@
       const clearBtn = document.getElementById('btn-usage-clear');
       if (clearBtn) {
         const editing = Boolean((usageSetupAccountId || '').trim());
-        clearBtn.hidden = editing;
-        if (!editing) clearBtn.textContent = '清除绑定';
+        clearBtn.hidden = !editing;
+        clearBtn.textContent = '删除';
       }
     }
 
@@ -14761,16 +14953,16 @@
       const rawId = String(accountId || '').trim();
       const info = usageAccountIncludedById[rawId];
       if (!info || info.status === 'loading') {
-        return '<span class="usage-account-list-included is-loading">Included-request: …</span>';
+        return '<span class="usage-account-list-included is-loading">本月用量：…</span>';
       }
       if (info.status === 'expired') {
-        return '<span class="usage-account-list-included is-expired">Included-request: 已过期</span>';
+        return '<span class="usage-account-list-included is-expired">本月用量：已过期</span>';
       }
       const used = Number(info.used);
       const limit = Number(info.limit);
       const text = Number.isFinite(used) && Number.isFinite(limit)
-        ? `Included-request: ${used} / ${limit}`
-        : 'Included-request: 已过期';
+        ? `本月用量：${used} / ${limit}`
+        : '本月用量：已过期';
       const expired = text.endsWith('已过期');
       return `<span class="usage-account-list-included${expired ? ' is-expired' : ''}">${escapeHtml(text)}</span>`;
     }
@@ -14850,7 +15042,6 @@
           + `<div class="usage-account-list-actions">`
           + `<button type="button" class="usage-account-list-switch${switchActiveCls}" data-account-id="${id}"${switchDisabled} title="${hasApiKey ? '使用此账号的 API Key 作为桥接 Key' : '请先配置 API Key'}">${switchLabel}</button>`
           + `<button type="button" class="usage-account-list-edit" data-account-id="${id}">编辑</button>`
-          + `<button type="button" class="usage-account-list-del" data-account-id="${id}">删除</button>`
           + `</div>`
           + `</div>`
         );
@@ -15045,8 +15236,8 @@
           return;
         }
         applyUsageStatsPanelModeUnlessManagingAccounts();
-        if (requestsEl) requestsEl.textContent = '—';
-        if (tokensEl) tokensEl.textContent = '—';
+        setUsageStatValue(requestsEl, '—');
+        setUsageStatValue(tokensEl, '—');
         renderUsageStatsHint();
         renderUsageDailyChart([]);
         return;
@@ -15063,8 +15254,8 @@
         return;
       }
       applyUsageStatsPanelModeUnlessManagingAccounts();
-      if (requestsEl) requestsEl.textContent = formatUsageNumber(data.requests);
-      if (tokensEl) tokensEl.textContent = formatUsageNumber(data.tokens);
+      setUsageStatValue(requestsEl, formatUsageNumber(data.requests));
+      setUsageStatValue(tokensEl, formatUsageNumber(data.tokens));
       renderUsageStatsHint(data.dashboardUrl);
       syncUsageRangeUI();
       renderUsageDailyChart(data.daily);
@@ -15218,11 +15409,6 @@
             }
           });
           return;
-        }
-        const delBtn = ev.target.closest('.usage-account-list-del');
-        if (delBtn) {
-          usageSetupAccountId = delBtn.dataset.accountId || '';
-          void clearUsageCredentials();
         }
       });
       document.getElementById('btn-usage-save')?.addEventListener('click', () => {

@@ -16,8 +16,10 @@ sys.path.insert(0, str(WEB_AGENT_DIR))
 
 from web_run_store import (  # noqa: E402
     RUN_STATUS_DONE,
+    RUN_STATUS_INTERRUPTED,
     RUN_STATUS_RUNNING,
     RunMeta,
+    RunSnapshot,
     WebRunStore,
 )
 
@@ -126,7 +128,8 @@ class WebRunStoreTests(unittest.TestCase):
         payload = json.loads(meta_path.read_text(encoding="utf-8"))
         payload["status"] = RUN_STATUS_DONE
         meta_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        self.assertEqual(len(self.store.list_active_runs()), 1)
+        # list_active_runs 会先 reconcile；此处直接验内存索引仍滞留
+        self.assertIn("abc123", self.store._active_runs)
         removed = self.store.reconcile_active_runs_from_disk()
         self.assertEqual(removed, 1)
         self.assertEqual(self.store.list_active_runs(), [])
@@ -137,6 +140,33 @@ class WebRunStoreTests(unittest.TestCase):
         self.assertFalse(self.store.is_cancel_requested("abc123"))
         self.store.request_cancel("abc123")
         self.assertTrue(self.store.is_cancel_requested("abc123"))
+
+    def test_usage_before_used_first_write_wins(self) -> None:
+        self.store.create_run(self._sample_meta())
+        self.assertIsNone(self.store.get_usage_before_used("abc123"))
+        self.store.set_usage_before_used("abc123", 42)
+        self.assertEqual(self.store.get_usage_before_used("abc123"), 42)
+        self.store.set_usage_before_used("abc123", 99)
+        self.assertEqual(self.store.get_usage_before_used("abc123"), 42)
+        reloaded = self.store._load_snapshot_from_disk("abc123")
+        self.assertEqual(reloaded.usage_before_used, 42)
+
+    def test_mark_interrupted_keeps_worker_usage_before(self) -> None:
+        """HTTP 空缓存 flush 不得冲掉 worker 已落盘的思考前计数。"""
+        self.store.create_run(self._sample_meta())
+        worker_snap = RunSnapshot(
+            last_markdown="### 思考中\n\n收到",
+            usage_before_used=257,
+        )
+        self.store._snapshot_path("abc123").write_text(
+            json.dumps(worker_snap.to_dict(), ensure_ascii=False),
+            encoding="utf-8",
+        )
+        self.store.mark_status("abc123", RUN_STATUS_INTERRUPTED)
+        self.assertEqual(self.store.get_usage_before_used("abc123"), 257)
+        snap = self.store._load_snapshot_from_disk("abc123")
+        self.assertEqual(snap.usage_before_used, 257)
+        self.assertIn("收到", snap.last_markdown)
 
     def test_has_run_activity(self) -> None:
         self.store.create_run(self._sample_meta())

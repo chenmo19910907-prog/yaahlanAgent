@@ -86,7 +86,7 @@ def _build_meta(cfg: dict[str, Any], catalog: dict[str, Any]) -> dict[str, Any]:
         "skills_count": 12,
         "modules_count": int(catalog.get("module_count") or 0),
         "capabilities_count": int(catalog.get("total_items") or 0),
-        "defaultAgentModel": str(cfg.get("defaultAgentModel") or "composer-2.5"),
+        "defaultAgentModel": str(cfg.get("defaultAgentModel") or "auto"),
         "agentModels": cfg.get("agentModels") or [],
         "externalAgents": external_agents,
         "quickPrompts": cfg.get("quickPrompts") or [],

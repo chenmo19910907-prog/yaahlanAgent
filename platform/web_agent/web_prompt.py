@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -66,8 +67,20 @@ def normalize_reply_mode(mode: str | None) -> str:
     return value if value in VALID_REPLY_MODES else "standard"
 
 
+def reply_mode_prompt_disabled() -> bool:
+    """试验：关闭 prompt 内回复详略注入（UI 仍可切换，但不拼进 SDK 用户消息）。"""
+    return os.environ.get("WEB_AGENT_DISABLE_REPLY_MODE", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
 def reply_mode_instruction(mode: str | None) -> str | None:
     """标准模式不注入额外指令，保持现有回复风格与内容粒度。"""
+    if reply_mode_prompt_disabled():
+        return None
     normalized = normalize_reply_mode(mode)
     if normalized == "concise":
         return (

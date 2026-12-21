@@ -156,7 +156,7 @@
       "id": "sing_contest_mse_get_config",
       "name": "歌唱比赛-读取主配置",
       "category": "歌唱比赛",
-      "description": "预上线 stage 读取 Application/activityConfig.SingContest（dataVersion、赛段时间、homePage.currentStage 等）",
+      "description": "预上线 stage 读取 Application/activityConfig.SingContest（dataVersion、stages 赛段时间等；勿在 MSE 擅自写 status/homePage）",
       "prompts": [
         "歌唱比赛读取 MSE 主配置 SingContest",
         "查看 activityConfig.SingContest"
@@ -188,7 +188,7 @@
       "id": "sing_contest_mse_set_schedule_publish",
       "name": "歌唱比赛-改赛程并发布",
       "category": "歌唱比赛",
-      "description": "按 dot path 修改 activityConfig.SingContest 并发布。示例：homePage.currentStage=sea、stages.sea.startTime=<毫秒>、stages.advance80to40.endTime=<毫秒>、status=1。",
+      "description": "修改 activityConfig.SingContest 并发布（全服赛段对齐）：平移/调整 stages[].startTime、endTime 使当前时间落入目标赛段或决赛结束后；勿写 status/homePage（见 sing-contest-mse-no-status-homepage）。勿顺带发布 shiftTime.sing-contest 或清空 whiteUsers（见 sing-contest-global-stage-preserve-shift-whitelist）。",
       "prompts": [
         "将当前时间调整为<赛程阶段>赛段"
       ],

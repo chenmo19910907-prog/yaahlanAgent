@@ -56,7 +56,22 @@ class CursorUsageRunDeltaTests(unittest.TestCase):
             tracker._before = (10, 500)
             tracker._after_run = (10, 500)
             tracker._run_end_requested = True
-        self.assertEqual(tracker.footer_for_answer(wait_s=0), "")
+            tracker._account_id = "acc1"
+        with patch.object(tracker, "_refetch_after_pair", return_value=(10, 500)):
+            self.assertEqual(tracker.footer_for_answer(wait_s=0), "")
+
+    def test_footer_retries_until_dashboard_lag_clears(self) -> None:
+        tracker = delta.RunIncludedUsageTracker()
+        with tracker._lock:
+            tracker._before = (10, 500)
+            tracker._after_run = (10, 500)
+            tracker._run_end_requested = True
+            tracker._account_id = "acc1"
+        with patch.object(tracker, "_refetch_after_pair", side_effect=[(10, 500), (12, 500)]):
+            self.assertEqual(
+                tracker.footer_for_answer(wait_s=2.0),
+                "\n\n本次思考消耗 2 次（10→12）",
+            )
 
     @patch("cursor_usage_run_delta._fetch_pair", return_value=(100, 500))
     @patch(
@@ -82,6 +97,69 @@ class CursorUsageRunDeltaTests(unittest.TestCase):
         with tracker._lock:
             self.assertIsNotNone(tracker._before)
         self.assertGreaterEqual(len(updates), 1)
+
+    def test_append_usage_footer(self) -> None:
+        body = "⚠️ 任务已中断。"
+        footer = delta.format_run_footer(10, 12, 500)
+        out = delta.append_usage_footer(body, footer)
+        self.assertIn("任务已中断", out)
+        self.assertIn("本次思考消耗 2 次（10→12）", out)
+        self.assertEqual(delta.append_usage_footer(out, footer), out)
+
+    @patch(
+        "cursor_usage_run_delta._fetch_pair",
+        side_effect=[(10, 500), (10, 500), (13, 500)],
+    )
+    @patch(
+        "cursor_usage_threshold_notify.resolve_bridge_usage_account",
+        return_value=("acc1", "label", "a@b.com"),
+    )
+    def test_poll_usage_footer_waits_for_delta(self, *_mocks: object) -> None:
+        out = delta._poll_usage_footer(10, wait_s=2.0)
+        self.assertEqual(out, "\n\n本次思考消耗 3 次（10→13）")
+
+    def test_footer_for_interrupted_run_reads_snapshot(self) -> None:
+        class _Snap:
+            def get_usage_before_used(self, run_id: str) -> int | None:
+                self.run_id = run_id
+                return 20
+
+        store = _Snap()
+        with patch("web_run_store.get_run_store", return_value=store):
+            with patch.object(
+                delta,
+                "_poll_usage_footer",
+                return_value="\n\n本次思考消耗 1 次（20→21）",
+            ) as poll:
+                out = delta.footer_for_interrupted_run("run_x", wait_s=1.0)
+        self.assertEqual(out, "\n\n本次思考消耗 1 次（20→21）")
+        poll.assert_called_once()
+        self.assertEqual(poll.call_args[0][0], 20)
+        self.assertGreaterEqual(poll.call_args.kwargs.get("wait_s", poll.call_args[0][1] if len(poll.call_args[0]) > 1 else 0), 0)
+        self.assertEqual(store.run_id, "run_x")
+
+    def test_footer_for_interrupted_run_waits_for_usage_before(self) -> None:
+        class _Snap:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def get_usage_before_used(self, run_id: str) -> int | None:
+                self.calls += 1
+                self.run_id = run_id
+                return None if self.calls < 3 else 20
+
+        store = _Snap()
+        with patch("web_run_store.get_run_store", return_value=store):
+            with patch.object(
+                delta,
+                "_poll_usage_footer",
+                return_value="\n\n本次思考消耗 1 次（20→21）",
+            ) as poll:
+                out = delta.footer_for_interrupted_run("run_y", wait_s=2.0)
+        self.assertEqual(out, "\n\n本次思考消耗 1 次（20→21）")
+        self.assertGreaterEqual(store.calls, 3)
+        poll.assert_called_once()
+        self.assertEqual(poll.call_args[0][0], 20)
 
 
 if __name__ == "__main__":

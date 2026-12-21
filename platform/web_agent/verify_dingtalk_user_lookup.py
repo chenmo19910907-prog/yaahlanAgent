@@ -198,6 +198,17 @@ class DingtalkUserLookupTest(unittest.TestCase):
             "丁亮",
         )
 
+    def test_lookup_auth_user_display_name_known_labels_skips_collect(self) -> None:
+        with patch.object(lookup, "collect_all_staff_labels") as collect_mock:
+            name = lookup.lookup_auth_user_display_name(
+                "32274159141215328",
+                "陈墨",
+                known_labels={"32274159141215328": "陈墨"},
+                try_api=False,
+            )
+        self.assertEqual(name, "陈墨")
+        collect_mock.assert_not_called()
+
     @patch.object(lookup, "resolve_dingtalk_name", return_value="")
     @patch.object(lookup, "collect_all_staff_labels", return_value={})
     def test_lookup_auth_user_display_name_falls_back_to_unknown(

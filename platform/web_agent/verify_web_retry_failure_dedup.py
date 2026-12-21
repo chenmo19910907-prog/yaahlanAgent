@@ -47,8 +47,8 @@ class RetryFailureDedupTests(unittest.TestCase):
             self.assertIn("3 次仍失败", msgs[-1].content)
 
 
-def verify_chat_html() -> int:
-    html = (WEB_AGENT_DIR / "chat.html").read_text(encoding="utf-8")
+def verify_chat_app_js() -> int:
+    src = (WEB_AGENT_DIR / "chat-app.js").read_text(encoding="utf-8")
     required = [
         "function failureReplyAlreadyVisible(text)",
         "function showRunFailureReply(sessionId, shellEl, text, run = null)",
@@ -57,17 +57,17 @@ def verify_chat_html() -> int:
         "body.startsWith('⚠️ Agent 启动失败')",
         "failRun?.failed || failureReplyAlreadyVisible",
     ]
-    missing = [token for token in required if token not in html]
+    missing = [token for token in required if token not in src]
     if missing:
         for token in missing:
-            print(f"FAIL: chat.html 缺少 {token}")
+            print(f"FAIL: chat-app.js 缺少 {token}")
         return 1
-    print("[PASS] verify_web_retry_failure_dedup chat.html")
+    print("[PASS] verify_web_retry_failure_dedup chat-app.js")
     return 0
 
 
 def main() -> int:
-    code = verify_chat_html()
+    code = verify_chat_app_js()
     if code != 0:
         return code
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(RetryFailureDedupTests)

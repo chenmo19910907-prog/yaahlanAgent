@@ -53,6 +53,133 @@ def format_run_footer(before_used: int, after_used: int, limit: int | None) -> s
     return f"\n\n本次思考消耗 {delta} 次（{before_used}→{after_used}）"
 
 
+def append_usage_footer(text: str, footer: str) -> str:
+    """将用量尾注拼到正文末尾（已存在则不重复）。"""
+    body = (text or "").rstrip()
+    extra = (footer or "").strip()
+    if not extra:
+        return text or ""
+    if extra in body:
+        return body
+    if not body:
+        return extra
+    return f"{body}\n\n{extra}" if not extra.startswith("\n") else f"{body}{extra}"
+
+
+def _poll_usage_footer(
+    before_used: int,
+    *,
+    account_id: str = "",
+    wait_s: float = 12.0,
+) -> str:
+    """用已知思考前计数轮询 Dashboard after，拼尾注；Δ=0 或失败返回空串。"""
+    import time
+
+    if _disabled():
+        return ""
+    aid = (account_id or "").strip()
+    if not aid:
+        try:
+            from cursor_usage_threshold_notify import resolve_bridge_usage_account
+
+            aid, _, _ = resolve_bridge_usage_account()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("中断用量解析账号失败: %s", exc)
+            return ""
+    if not aid:
+        return ""
+    end = time.monotonic() + max(0.0, float(wait_s))
+    after: tuple[int, int | None] | None = None
+    while True:
+        pair = _fetch_pair(aid)
+        if pair is not None:
+            used, limit = pair
+            lim = int(limit) if limit and limit > 0 else None
+            after = (used, lim)
+            if used != before_used:
+                break
+        if time.monotonic() >= end:
+            break
+        time.sleep(0.45)
+    if after is None:
+        return ""
+    a_used, a_lim = after
+    if a_used == before_used:
+        return ""
+    return format_run_footer(before_used, a_used, a_lim)
+
+
+def persist_run_usage_before(run_id: str, used: int) -> None:
+    """将思考前 Included 计数写入 run snapshot（仅首次写入）。"""
+    rid = (run_id or "").strip()
+    if not rid:
+        return
+    try:
+        from web_run_store import get_run_store
+
+        get_run_store().set_usage_before_used(rid, int(used))
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("落盘 usage_before 失败 run=%s: %s", rid, exc)
+
+
+def capture_run_usage_before_async(run_id: str) -> None:
+    """后台拉取思考前用量并落盘，供中断收尾使用。"""
+    rid = (run_id or "").strip()
+    if not rid or _disabled():
+        return
+
+    def _job() -> None:
+        try:
+            from cursor_usage_threshold_notify import resolve_bridge_usage_account
+
+            aid, _, _ = resolve_bridge_usage_account()
+            if not aid:
+                return
+            pair = _fetch_pair(aid)
+            if pair is None:
+                return
+            persist_run_usage_before(rid, int(pair[0]))
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("异步捕获 usage_before 失败 run=%s: %s", rid, exc)
+
+    threading.Thread(target=_job, daemon=True, name="cursor-usage-before-run").start()
+
+
+def footer_for_interrupted_run(run_id: str, *, wait_s: float = 12.0) -> str:
+    """中断/失败收尾：用落盘的思考前计数拉 after 拼尾注。"""
+    rid = (run_id or "").strip()
+    if not rid or _disabled():
+        return ""
+    import time
+
+    started = time.monotonic()
+    deadline = started + max(0.0, float(wait_s))
+    before: int | None = None
+    try:
+        from web_run_store import get_run_store
+
+        store = get_run_store()
+        # 思考前计数由 worker 异步落盘；中断可能早于首次写入。
+        while True:
+            try:
+                before = store.get_usage_before_used(rid)
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("读取 usage_before 失败 run=%s: %s", rid, exc)
+                before = None
+            if before is not None:
+                break
+            if time.monotonic() >= min(deadline, started + 3.0):
+                break
+            time.sleep(0.2)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("读取 usage_before 失败 run=%s: %s", rid, exc)
+        return ""
+    if before is None:
+        return ""
+    remaining = max(0.0, deadline - time.monotonic())
+    return _poll_usage_footer(int(before), wait_s=remaining)
+
+
 class RunIncludedUsageTracker:
     """异步拉取思考前/后 Included 计数；查询失败则对应行留空。"""
 
@@ -101,28 +228,45 @@ class RunIncludedUsageTracker:
             ).start()
         threading.Thread(target=self._load_after_run, daemon=True, name="cursor-usage-after-run").start()
 
-    def footer_for_answer(self, *, wait_s: float = 8.0) -> str:
-        """阻塞至多 wait_s 等待运行结束快照，用于拼入最终回复。"""
+    def footer_for_answer(self, *, wait_s: float = 18.0) -> str:
+        """阻塞至多 wait_s 等待运行结束快照，用于拼入最终回复。
+
+        Cursor Dashboard Included 入库常有数秒～十余秒延迟；短任务（如发 1 钻）
+        若只采一次 after，易出现 before==after 而被省略尾注。此处在窗口内轮询，
+        直到用量出现增量或超时。
+        """
+        import time
+
         self.finish_run()
-        deadline = threading.Event()
-        if wait_s > 0:
-
-            def _wait() -> None:
-                import time
-
-                end = time.monotonic() + wait_s
-                while time.monotonic() < end:
+        end = time.monotonic() + max(0.0, float(wait_s))
+        before: tuple[int, int | None] | None = None
+        after: tuple[int, int | None] | None = None
+        while True:
+            with self._lock:
+                before = self._before
+                after = self._after_run or self._after_thinking
+            if before is not None and after is not None:
+                b_used, _ = before
+                a_used, _ = after
+                if a_used != b_used:
+                    break
+                # 已有 after 但 Δ=0：主动再拉（覆盖计费延迟）
+                if time.monotonic() >= end:
+                    break
+                refreshed = self._refetch_after_pair()
+                if refreshed is not None:
                     with self._lock:
-                        if self._after_run is not None or self._before is None:
-                            break
-                    time.sleep(0.15)
-                deadline.set()
-
-            threading.Thread(target=_wait, daemon=True).start()
-            deadline.wait(timeout=wait_s + 0.5)
-        with self._lock:
-            before = self._before
-            after = self._after_run or self._after_thinking
+                        self._after_run = refreshed
+                        after = refreshed
+                    b_used, _ = before
+                    a_used, _ = refreshed
+                    if a_used != b_used:
+                        break
+                time.sleep(0.45)
+                continue
+            if time.monotonic() >= end:
+                break
+            time.sleep(0.15)
         if before is None or after is None:
             return ""
         b_used, b_lim = before
@@ -131,6 +275,32 @@ class RunIncludedUsageTracker:
         if a_used == b_used:
             return ""
         return format_run_footer(b_used, a_used, limit)
+
+    def _refetch_after_pair(self) -> tuple[int, int | None] | None:
+        with self._lock:
+            aid = self._account_id
+        if not aid:
+            try:
+                aid = self._resolve_account()
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("用量 after 重拉解析账号失败: %s", exc)
+                return None
+            if not aid:
+                return None
+            with self._lock:
+                self._account_id = aid
+        pair = _fetch_pair(aid)
+        if pair is None:
+            return None
+        used, limit = pair
+        lim = int(limit) if limit and limit > 0 else None
+        return (used, lim)
+
+    def before_used(self) -> int | None:
+        with self._lock:
+            if self._before is None:
+                return None
+            return int(self._before[0])
 
     def thinking_lines(self) -> str:
         with self._lock:
@@ -161,6 +331,7 @@ class RunIncludedUsageTracker:
             logger.debug("用量快照 on_update 异常: %s", exc)
 
     def _load_before(self) -> None:
+        used_for_persist: int | None = None
         try:
             aid = self._resolve_account()
             if not aid:
@@ -173,8 +344,12 @@ class RunIncludedUsageTracker:
             with self._lock:
                 self._account_id = aid
                 self._before = (used, lim)
+            used_for_persist = int(used)
         finally:
             self._notify()
+        run_id = (os.environ.get("WEB_AGENT_RUN_ID") or "").strip()
+        if run_id and used_for_persist is not None:
+            persist_run_usage_before(run_id, used_for_persist)
 
     def _load_after_thinking(self) -> None:
         with self._lock:

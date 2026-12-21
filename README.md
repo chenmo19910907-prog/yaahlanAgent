@@ -288,7 +288,7 @@ bash platform/web_agent/run.sh --serve
 platform/dingtalk_gateway/.venv/bin/python3 platform/web_agent/open_web_agent.py
 ```
 
-首次使用在登录页完成鉴权（钉钉 H5 免登或 OTP）；配置见 `platform/web_agent/.env.example` → `.env.local`。
+首次使用在登录页完成鉴权（钉钉扫码/授权、H5 免登或 OTP）；配置见 `platform/dingtalk_gateway/.env.example`。
 
 **无法连接时**：确认 18766 端口仅有一个进程（`lsof -i :18766`）；若有残留占用，执行 `bash platform/web_agent/run.sh --serve` 前先清理旧 watch 进程，或重启终端后再跑上述命令。
 

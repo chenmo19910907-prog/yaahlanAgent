@@ -364,6 +364,12 @@ def _execute_web_run_body(
         except (ImportError, OSError, ValueError):
             pass
     os.environ["WEB_AGENT_RUN_ID"] = run_id
+    try:
+        from cursor_usage_run_delta import capture_run_usage_before_async
+
+        capture_run_usage_before_async(run_id)
+    except Exception:  # noqa: BLE001
+        pass
     author_id = (getattr(meta, "author_id", None) or "").strip()
     author_label = (getattr(meta, "author_label", None) or "").strip()
     if author_id:
@@ -555,7 +561,7 @@ def _execute_web_run_body(
         _record_chat_complete(meta, session_id=session_id, run_id=run_id, reply_text=final_text)
         status = "ok"
         return 0
-    except TaskInterrupted:
+    except TaskInterrupted as interrupt_exc:
         if user_key:
             kill_run_child_processes(user_key)
         elapsed = time.monotonic() - started_at
@@ -569,6 +575,15 @@ def _execute_web_run_body(
             external_line=str(getattr(snap, "last_external_line", "") or "") if snap else "",
             terminal_text=terminal_text,
         )
+        try:
+            from cursor_usage_run_delta import append_usage_footer, footer_for_interrupted_run
+
+            footer = str(getattr(interrupt_exc, "usage_footer", "") or "").strip()
+            if not footer:
+                footer = footer_for_interrupted_run(run_id, wait_s=12.0)
+            body = append_usage_footer(body, footer)
+        except Exception:  # noqa: BLE001
+            pass
         final_text = _finalize_run_reply(body, elapsed, run_status=RUN_STATUS_INTERRUPTED)
         _append_assistant(final_text)
         _emit(

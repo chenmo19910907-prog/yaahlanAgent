@@ -103,6 +103,10 @@ def safe_cancel_run(run: Any | None) -> bool:
 class TaskInterrupted(Exception):
     """当前任务被用户请求中断。"""
 
+    def __init__(self, *args: object, usage_footer: str = "") -> None:
+        super().__init__(*args)
+        self.usage_footer = str(usage_footer or "")
+
 
 class TaskSession:
     def __init__(self) -> None:

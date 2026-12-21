@@ -2679,3 +2679,53 @@ def set_sing_contest_signup_submit_params(
             "value": body,
         }
     ]
+
+
+def set_sing_contest_update_contestant_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    room_id: str,
+    diff_stage_vote_num: int,
+    phone_country: str = "65",
+    whatsapp: str = "5556558",
+) -> None:
+    user_id = str(user_id).strip()
+    room_id = str(room_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    if not room_id:
+        raise ValueError("room_id 不能为空")
+    body: dict[str, Any] = {
+        "userId": user_id,
+        "roomId": room_id,
+        "phoneCountry": str(phone_country).strip() or "65",
+        "whatsapp": str(whatsapp).strip(),
+        "diffStageVoteNum": int(diff_stage_vote_num),
+    }
+    payload["url"] = "/service/vas/internal/sing-contest"
+    payload["method"] = "updateContestant"
+    payload["params"] = [json_param(body)]
+
+
+def set_sing_contest_draw_lottery_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    lang: str = "en",
+    app_version: str = "999",
+    area: str = "MENA",
+) -> None:
+    user_id = str(user_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    body: dict[str, Any] = {
+        "userId": user_id,
+        "lang": str(lang).strip() or "en",
+        "appVersion": str(app_version).strip() or "999",
+        "area": str(area).strip() or "MENA",
+    }
+    payload["url"] = "/service/vas/external/sing-contest"
+    payload["method"] = "drawLottery"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))

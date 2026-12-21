@@ -2357,6 +2357,42 @@
         "100465989 在投票弹窗给 100079102 投 1 票"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-投票弹窗投一票.json\n"
+    },
+    {
+      "id": "sing_contest_update_contestant",
+      "name": "歌唱大赛-调整选手赛段票数",
+      "category": "歌唱比赛",
+      "description": "CMS 调整选手当前赛段票数（updateContestant；对齐后台 POST /backend/vas/singContest/updateContestant）。body：userId、roomId、phoneCountry、whatsapp、diffStageVoteNum（正值加票、负值减票）。默认对齐 100082569 抓包 +10。",
+      "prompts": [
+        "歌唱大赛调整选手票数 userId=<userId> diffStageVoteNum=<±票数>",
+        "updateContestant 选手 <userId> 当前赛段票数增减 <diffStageVoteNum>",
+        "歌唱大赛 CMS 给选手加票 roomId=<roomId> diff=<diffStageVoteNum>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-调整选手赛段票数.json \\\n  --sing-contest-update-user-id \\\n  <userId> \\\n  --sing-contest-update-room-id \\\n  <roomId> \\\n  --sing-contest-update-diff-vote-num \\\n  <diffStageVoteNum> \\\n  [--sing-contest-update-phone-country \\\n  <phoneCountry>] \\\n  [--sing-contest-update-whatsapp \\\n  <whatsapp>]\n"
+    },
+    {
+      "id": "sing_contest_draw_lottery",
+      "name": "歌唱大赛-抽奖",
+      "category": "歌唱比赛",
+      "description": "H5 活动页抽奖一次（drawLottery；HTTP POST /yaahlan/activity/singContest/drawLottery → /service/vas/external/sing-contest）。body：userId、lang、appVersion、area。须有可用抽奖券。对齐 100465989 实测 ec=200（rewardName=农场1 badge=3days）。",
+      "prompts": [
+        "歌唱大赛 <userId> 抽奖一次",
+        "drawLottery 歌唱大赛 userId=<userId>",
+        "100465989 歌唱大赛抽奖"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-抽奖.json \\\n  --sing-contest-draw-lottery-user-id \\\n  <userId>\n"
+    },
+    {
+      "id": "sing_contest_get_all_contestants_2",
+      "name": "歌唱大赛-参赛选手榜",
+      "category": "歌唱比赛",
+      "description": "H5 活动页参赛选手榜（getAllContestants；HTTP POST /yaahlan/activity/singContest/getAllContestants → /service/vas/external/sing-contest）。body：stage、lastOffset、votedContestants、keyword、pageSize。未传 stage 时脚本先 homePage 取 currentStage。对齐 H5 打开榜单 userId=100465989、当前赛段 sea（MOA 实测 ec=200）。",
+      "prompts": [
+        "歌唱大赛 userId=<userId> 查看当前赛段选手列表",
+        "getAllContestants 歌唱大赛参赛选手榜 stage=<stage>",
+        "100465989 歌唱大赛 H5 选手榜"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-参赛选手榜.json\n"
     }
   ]
 }

@@ -492,7 +492,7 @@
           <div class="settings-label">大模型</div>
           <div class="model-picker" id="model-picker">
             <button type="button" class="model-picker-trigger" id="model-picker-trigger" aria-expanded="false" aria-haspopup="listbox">
-              <span class="model-picker-label" id="model-picker-label">Composer 2.5（默认）</span>
+              <span class="model-picker-label" id="model-picker-label">Auto（默认）</span>
               <svg class="model-picker-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true">
                 <path d="M6 9l6 6 6-6"/>
               </svg>
@@ -630,11 +630,11 @@
           </div>
           <div class="usage-stats-card">
             <div class="usage-stat">
-              <span class="usage-stat-value" id="usage-requests">—</span>
+              <span class="usage-stat-value" id="usage-requests" aria-live="polite">—</span>
               <span class="usage-stat-label">请求数</span>
             </div>
             <div class="usage-stat">
-              <span class="usage-stat-value" id="usage-tokens">—</span>
+              <span class="usage-stat-value" id="usage-tokens" aria-live="polite">—</span>
               <span class="usage-stat-label">Token</span>
             </div>
           </div>
@@ -703,7 +703,7 @@
             </div>
             <div class="usage-setup-actions">
               <button type="button" class="usage-setup-btn primary" id="btn-usage-save">保存并查询</button>
-              <button type="button" class="usage-setup-btn ghost" id="btn-usage-clear">清除绑定</button>
+              <button type="button" class="usage-setup-btn danger" id="btn-usage-clear" hidden>删除</button>
             </div>
             <div class="usage-setup-status" id="usage-setup-status"></div>
           </section>

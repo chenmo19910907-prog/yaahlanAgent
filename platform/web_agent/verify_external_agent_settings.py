@@ -21,14 +21,17 @@ from web_prompt import build_web_prompt  # noqa: E402
 def main() -> int:
     agents = external_agents_from_config()
     assert agents, "config.json 应包含 externalAgents"
-    assert any(item.get("defaultEnabled") for item in agents), "至少一个外部 Agent 默认启用"
+    assert not any(item.get("defaultEnabled") for item in agents), "外部 Agent 默认应不勾选"
     assert not any(item.get("id") == "mdp_middleware" for item in agents), "不应再展示 MDP Agent"
 
     defaults = default_enabled_external_agent_ids()
-    assert defaults, "defaultEnabled 解析失败"
+    assert defaults == [], defaults
 
     enabled = resolve_enabled_external_agent_ids(["yaahlan_service"])
     assert enabled == ["yaahlan_service"], enabled
+
+    enabled_default = resolve_enabled_external_agent_ids(None)
+    assert enabled_default == [], enabled_default
 
     enabled_stale = resolve_enabled_external_agent_ids(["yaahlan_service", "mdp_middleware"])
     assert enabled_stale == ["yaahlan_service"], enabled_stale
@@ -39,7 +42,7 @@ def main() -> int:
     prompt_enabled = build_web_prompt(
         "查 provideDiamond MOA",
         is_new_session=True,
-        enabled_external_agents=defaults,
+        enabled_external_agents=["yaahlan_service"],
     )
     assert "service_agent_query.py" in prompt_enabled
     assert "服务端 Agent" in prompt_enabled

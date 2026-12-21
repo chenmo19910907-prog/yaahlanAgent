@@ -1,4 +1,4 @@
-"""当前桥接账号 Included-request 超限时，轮换到下一个用量较低的账号 API Key。"""
+"""当前桥接账号 Included-request 达到阶梯阈值时，轮换到下一个未达该档的账号 API Key。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ from typing import Any
 
 logger = logging.getLogger("web-agent")
 
-DEFAULT_LOW_WATER = 400
+DEFAULT_STEP_SIZE = 100
+DEFAULT_MAX_STEP = 400
 DEFAULT_HIGH_WATER = 480
 _switch_lock = threading.Lock()
 
@@ -18,8 +19,15 @@ def _env_water(name: str, default: int) -> int:
     return max(1, int(os.environ.get(name, str(default)) or default))
 
 
-LOW_WATER = _env_water("CURSOR_USAGE_API_KEY_SWITCH_LOW", DEFAULT_LOW_WATER)
+STEP_SIZE = _env_water("CURSOR_USAGE_API_KEY_SWITCH_STEP", DEFAULT_STEP_SIZE)
+# 100/200/300/400 阶梯上限；CURSOR_USAGE_API_KEY_SWITCH_LOW 兼容旧名
+MAX_STEP = _env_water(
+    "CURSOR_USAGE_API_KEY_SWITCH_MAX_STEP",
+    _env_water("CURSOR_USAGE_API_KEY_SWITCH_LOW", DEFAULT_MAX_STEP),
+)
 HIGH_WATER = _env_water("CURSOR_USAGE_API_KEY_SWITCH_ABOVE", DEFAULT_HIGH_WATER)
+# 兼容旧测试/引用：低水位即 400 档上限
+LOW_WATER = MAX_STEP
 
 
 def _disabled() -> bool:
@@ -69,18 +77,26 @@ def _included_used(row: dict[str, Any] | None) -> int | None:
         return None
 
 
-def effective_switch_limits(
-    usage_by_id: dict[str, dict[str, Any]] | None = None,
-) -> tuple[int, int]:
-    """
-    返回 (当前账号切换阈值, 目标账号用量上限 exclusive)。
-    存在任一已绑 Key 且用量 < LOW_WATER 的账号时走 400 档；否则走 480 档。
-    """
+def switch_step_thresholds() -> list[int]:
+    """100/200/…/MAX_STEP 阶梯；MAX_STEP 小于 STEP 时仍保留 MAX_STEP 一档。"""
+    step = max(1, int(STEP_SIZE))
+    cap = max(1, int(MAX_STEP))
+    out: list[int] = []
+    n = step
+    while n < cap:
+        out.append(n)
+        n += step
+    out.append(cap)
+    return out
+
+
+def _bound_key_usages(
+    usage_by_id: dict[str, dict[str, Any]],
+) -> list[int]:
     from cursor_usage_store import get_cursor_usage_store
 
     store = get_cursor_usage_store()
-    if not usage_by_id:
-        usage_by_id = _usage_map()
+    used_list: list[int] = []
     for row in store.list_accounts():
         aid = str(row.get("id") or "").strip()
         if not aid:
@@ -89,8 +105,25 @@ def effective_switch_limits(
         if not (creds.get("cursorApiKey") or "").strip():
             continue
         used = _included_used(usage_by_id.get(aid))
-        if used is not None and used < LOW_WATER:
-            return LOW_WATER, LOW_WATER
+        if used is not None:
+            used_list.append(used)
+    return used_list
+
+
+def effective_switch_limits(
+    usage_by_id: dict[str, dict[str, Any]] | None = None,
+) -> tuple[int, int]:
+    """
+    返回 (当前账号切换阈值, 目标账号用量上限 exclusive)。
+    按 100→200→300→400 取「仍有已绑 Key 账号未达该档」的最低档；
+    全员已达 400 后改走 480 档。
+    """
+    if not usage_by_id:
+        usage_by_id = _usage_map()
+    used_list = _bound_key_usages(usage_by_id)
+    for step in switch_step_thresholds():
+        if any(used < step for used in used_list):
+            return step, step
     return HIGH_WATER, HIGH_WATER
 
 
@@ -173,10 +206,25 @@ def manual_switch_cursor_api_key(account_id: str) -> dict[str, Any]:
         active_key = os.environ.get("CURSOR_API_KEY", "").strip()
         if active_key == api_key:
             return {"accountId": aid, "label": label, "alreadyActive": True}
+        from cursor_usage_threshold_notify import (
+            fetch_account_month_requests,
+            notify_api_key_switch,
+            resolve_bridge_usage_account,
+        )
+
+        from_id, from_label, _ = resolve_bridge_usage_account()
+        from_usage = fetch_account_month_requests(from_id)
+        to_usage = fetch_account_month_requests(aid)
         apply_bridge_cursor_api_key(
             api_key,
             target_account_id=aid,
             target_label=label,
+        )
+        notify_api_key_switch(
+            from_label=from_label,
+            from_usage=from_usage,
+            to_label=label,
+            to_usage=to_usage,
         )
         return {"accountId": aid, "label": label, "alreadyActive": False}
 
@@ -185,9 +233,11 @@ def maybe_auto_switch_cursor_api_key(
     *,
     current_account_id: str = "",
     current_usage: int | None = None,
+    usage_by_id: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     """
-    用量超过有效阈值时轮换 Key：优先 400（另有账号 <400）；全员 ≥400 时用 480。
+    当前账号达到有效阶梯时轮换 Key：优先切到未达该档的账号；
+    全员达 100 后再用到 200，以此类推至 400；全员超过 400 后达到 480 再切。
     成功返回摘要 dict；无需切换或失败返回 None。
     """
     if _disabled():
@@ -202,12 +252,24 @@ def maybe_auto_switch_cursor_api_key(
             aid, label, _email = resolve_bridge_usage_account()
             if (current_account_id or "").strip():
                 aid = (current_account_id or "").strip()
+            usage_map = usage_by_id
             used = current_usage
+            if used is None and usage_map is not None:
+                used = _included_used(usage_map.get(aid))
             if used is None:
                 used = fetch_account_month_requests(aid)
-            usage_by_id = _usage_map()
+            if used is None:
+                if usage_map is None:
+                    usage_map = _usage_map()
+                used = _included_used(usage_map.get(aid))
+            first_step = switch_step_thresholds()[0]
+            if used is not None and used < first_step:
+                return None
+            if usage_map is None:
+                usage_map = _usage_map()
+            usage_by_id = usage_map
             switch_above, pick_under = effective_switch_limits(usage_by_id)
-            if used is None or used <= switch_above:
+            if used is None or used < switch_above:
                 return None
             picked = pick_next_account_under_limit(
                 current_account_id=aid,
@@ -216,7 +278,7 @@ def maybe_auto_switch_cursor_api_key(
             )
             if picked is None:
                 logger.warning(
-                    "Included-request 已 %s（>%s），无可用账号（用量<%s 且已绑 Key）",
+                    "Included-request 已 %s（≥%s），无可用账号（用量<%s 且已绑 Key）",
                     used,
                     switch_above,
                     pick_under,
@@ -252,6 +314,17 @@ def maybe_auto_switch_cursor_api_key(
                 target_account_id=next_id,
                 target_label=next_label,
             )
+            try:
+                from cursor_usage_threshold_notify import notify_api_key_switch
+
+                notify_api_key_switch(
+                    from_label=label,
+                    from_usage=used,
+                    to_label=next_label,
+                    to_usage=next_used,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("切换后钉钉提醒未发送: %s", exc)
             return {
                 "fromAccountId": aid,
                 "fromLabel": label,
@@ -259,7 +332,7 @@ def maybe_auto_switch_cursor_api_key(
                 "toAccountId": next_id,
                 "toLabel": next_label,
                 "toUsage": next_used,
-                "switchTier": "low" if switch_above <= LOW_WATER else "high",
+                "switchTier": "high" if switch_above >= HIGH_WATER else str(switch_above),
                 "switchAbove": switch_above,
                 "pickUnder": pick_under,
             }

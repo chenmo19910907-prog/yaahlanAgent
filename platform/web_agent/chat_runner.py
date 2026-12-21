@@ -129,13 +129,13 @@ def run_web_chat(
 
     store = get_session_store()
     user_key = store.user_key(session_id)
-    try:
-        from cursor_usage_api_key_switch import maybe_auto_switch_cursor_api_key
-
-        maybe_auto_switch_cursor_api_key()
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("发消息前 API Key 轮换跳过: %s", exc)
     ensure_bridge(on_phase=on_phase, user_key=user_key)
+    try:
+        from cursor_usage_threshold_notify import run_usage_alerts_and_maybe_switch_api_key
+
+        run_usage_alerts_and_maybe_switch_api_key()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("发消息前用量提醒/Key 轮换跳过: %s", exc)
     if session_ctrl:
         session_ctrl.check_cancelled()
     meta = store.get_session(session_id)
@@ -212,6 +212,7 @@ def run_web_chat(
             on_render=on_render,
             user_key=user_key,
             sender_name=f"Web-{session_id[:8]}",
+            skip_api_key_switch=True,
             use_gateway_rules=False,
             allow_code_modify=code_allowed,
             allow_moa_registry=allow_moa_registry,

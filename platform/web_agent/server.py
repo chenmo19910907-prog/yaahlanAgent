@@ -171,6 +171,7 @@ from web_super_admin_user_profile import (  # noqa: E402
 from web_auth import authorize_request, auth_enabled, logout_current_session, _effective_client_ip  # noqa: E402
 from web_otp_auth import (  # noqa: E402
     WEB_LOGIN_PHRASE,
+    _cookie_secure_flag,
     current_web_user,
     get_web_otp_store,
     is_public_auth_path,
@@ -178,9 +179,20 @@ from web_otp_auth import (  # noqa: E402
     set_session_cookie,
 )
 from web_dingtalk_oauth import (  # noqa: E402
+    SCAN_STATE_COOKIE,
+    build_scan_authorize_url,
+    clear_scan_state_cookie_header,
+    cookie_header_value,
     dingtalk_oauth_enabled,
     dingtalk_oauth_public_config,
+    dingtalk_scan_login_enabled,
+    is_scan_callback_request,
     login_with_auth_code,
+    login_with_scan_code,
+    new_scan_oauth_state,
+    parse_scan_callback_query,
+    scan_state_cookie_header,
+    scan_states_match,
 )
 from web_favicon_proxy import fetch_favicon  # noqa: E402
 from service_agent_webhook import SIGNATURE_HEADER, handle_webhook_body  # noqa: E402
@@ -1341,6 +1353,18 @@ def _notify_run_interrupted(run: ActiveRun, text: str) -> bool:
     return True
 
 
+def _append_interrupt_usage_footer(run_id: str, body: str) -> str:
+    """中断回复追加本次 Included 消耗尾注（失败则原样返回）。"""
+    try:
+        from cursor_usage_run_delta import append_usage_footer, footer_for_interrupted_run
+
+        footer = footer_for_interrupted_run(run_id, wait_s=12.0)
+        return append_usage_footer(body, footer)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("中断用量尾注失败 run=%s: %s", run_id, exc)
+        return body
+
+
 def _interrupt_active_run(run: ActiveRun) -> bool:
     """尽力中断 Agent run，并立即通知前端。"""
     from run_child_processes import kill_run_child_processes
@@ -1360,6 +1384,7 @@ def _interrupt_active_run(run: ActiveRun) -> bool:
         external_line=run.last_external_line,
         terminal_text=run.last_terminal_text,
     )
+    interrupt_body = _append_interrupt_usage_footer(run.run_id, interrupt_body)
     _notify_run_interrupted(run, interrupt_body)
     if run.final_text:
         get_session_store().append_message(
@@ -1624,6 +1649,7 @@ def _finalize_cancelled_run(meta: RunMeta) -> None:
         external_line=snap.last_external_line,
         terminal_text=snap.last_terminal_text,
     )
+    body = _append_interrupt_usage_footer(meta.run_id, body)
     body = finalize_web_reply_text(
         body,
         0.0,
@@ -2068,6 +2094,109 @@ def _resolve_active_run_for_session(session_id: str) -> ActiveRun | None:
     if store.is_worker_alive(meta.run_id):
         return recovered
     return None
+
+
+def _redirect_response(
+    handler: SimpleHTTPRequestHandler,
+    location: str,
+    *,
+    extra_cookies: list[str] | None = None,
+    session_token: str | None = None,
+) -> None:
+    handler.send_response(HTTPStatus.FOUND)
+    handler.send_header("Location", location)
+    handler.send_header("Cache-Control", "no-store")
+    if session_token:
+        set_session_cookie(handler, session_token)
+    for cookie in extra_cookies or []:
+        handler.send_header("Set-Cookie", cookie)
+    handler.send_header("Content-Length", "0")
+    handler.end_headers()
+
+
+def _login_error_redirect(message: str) -> str:
+    return "/login.html?oauth_error=" + quote(message or "钉钉登录失败")
+
+
+def _handle_dingtalk_scan_login_start(handler: SimpleHTTPRequestHandler) -> None:
+    if not dingtalk_scan_login_enabled():
+        _redirect_response(handler, _login_error_redirect("钉钉扫码登录未启用"))
+        return
+    state = new_scan_oauth_state()
+    secure = _cookie_secure_flag(handler)
+    _redirect_response(
+        handler,
+        build_scan_authorize_url(state),
+        extra_cookies=[scan_state_cookie_header(state, secure=secure)],
+    )
+
+
+def _handle_dingtalk_scan_callback(handler: SimpleHTTPRequestHandler, query: str) -> None:
+    secure = _cookie_secure_flag(handler)
+    clear_cookie = clear_scan_state_cookie_header(secure=secure)
+    code, state, parse_err = parse_scan_callback_query(query)
+    if parse_err:
+        _record_analytics(
+            handler,
+            event="login_fail",
+            page="/login.html",
+            props={"method": "dingtalk_scan"},
+        )
+        _redirect_response(
+            handler,
+            _login_error_redirect(parse_err),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    cookie_state = cookie_header_value(handler.headers.get("Cookie") or "", SCAN_STATE_COOKIE)
+    if not scan_states_match(cookie_state, state):
+        _record_analytics(
+            handler,
+            event="login_fail",
+            page="/login.html",
+            props={"method": "dingtalk_scan"},
+        )
+        _redirect_response(
+            handler,
+            _login_error_redirect("登录状态校验失败，请重新点击钉钉登录"),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    try:
+        token, user, err = login_with_scan_code(code)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("钉钉扫码登录异常")
+        _redirect_response(
+            handler,
+            _login_error_redirect(f"钉钉登录异常：{exc}"),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    if not token or user is None:
+        _record_analytics(
+            handler,
+            event="login_fail",
+            page="/login.html",
+            props={"method": "dingtalk_scan"},
+        )
+        _redirect_response(
+            handler,
+            _login_error_redirect(err or "钉钉登录失败"),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    _record_analytics(
+        handler,
+        event="login_success",
+        page="/login.html",
+        props={"method": "dingtalk_scan"},
+    )
+    _redirect_response(
+        handler,
+        "/",
+        extra_cookies=[clear_cookie],
+        session_token=token,
+    )
 
 
 def _json_response(
@@ -2770,6 +2899,9 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             return
         path = raw_path.rstrip("/") or "/"
 
+        if is_scan_callback_request(path, parsed.query):
+            return _handle_dingtalk_scan_callback(self, parsed.query)
+
         if path in ("/login.html", "/login"):
             self.path = "/login.html"
             return super().do_GET()
@@ -2824,6 +2956,9 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/auth/dingtalk-config":
             return _json_response(self, dingtalk_oauth_public_config())
+
+        if path == "/api/auth/dingtalk-login":
+            return _handle_dingtalk_scan_login_start(self)
 
         if path == "/api/admin/apply/status":
             user = current_web_user(self)
@@ -3716,15 +3851,18 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 before=before or None,
                 limit=limit,
             )
-            author_sessions = (
-                store.list_sessions(
-                    enrich_names=False,
-                    sync_derived_meta=False,
-                    readonly=True,
-                )
-                if session_meta.source == "dingtalk"
-                else None
-            )
+            known_labels: dict[str, str] = {}
+            try:
+                from dingtalk_user_lookup import collect_cached_staff_labels
+
+                known_labels = collect_cached_staff_labels([])
+            except Exception:  # noqa: BLE001
+                known_labels = {}
+            if session_meta.source == "dingtalk":
+                owner_id = (session_meta.dingtalk_owner_id or "").strip()
+                owner_label = (session_meta.dingtalk_label or "").strip()
+                if owner_id and owner_label:
+                    known_labels.setdefault(owner_id, owner_label)
             messages = []
             for msg in slice_msgs:
                 item: dict[str, object] = {
@@ -3742,7 +3880,8 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     author_id, author_label = resolve_user_message_author(
                         msg,
                         session_meta,
-                        sessions=author_sessions,
+                        known_labels=known_labels,
+                        try_api=False,
                     )
                     if author_id:
                         item["author_id"] = author_id
@@ -4706,7 +4845,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 page="/chat.html",
                 props={"session_id": run.session_id, "run_id": run.run_id},
             )
-            return _json_response(self, {"ok": True})
+            return _json_response(self, {"ok": True, "text": run.final_text or ""})
 
         self.send_error(HTTPStatus.NOT_FOUND)
 

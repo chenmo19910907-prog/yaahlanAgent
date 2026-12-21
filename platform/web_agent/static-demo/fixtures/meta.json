@@ -185,7 +185,7 @@
       "label": "服务端 Agent",
       "description": "",
       "url": "https://ai-yaahlan.wemomo.com",
-      "defaultEnabled": true
+      "defaultEnabled": false
     }
   ],
   "quickPrompts": [

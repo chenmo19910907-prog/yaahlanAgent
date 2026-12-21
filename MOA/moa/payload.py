@@ -122,6 +122,8 @@ from .params import (
     intimate_id_for_users,
     set_intimate_buddy_change_params,
     set_sing_contest_signup_submit_params,
+    set_sing_contest_draw_lottery_params,
+    set_sing_contest_update_contestant_params,
 )
 from .time_utils import resolve_expire_ms, resolve_family_fund_week_key, resolve_family_fund_week_key_with_offset
 from .user_area import describe_user_area, normalize_user_area
@@ -2576,6 +2578,44 @@ def _op_sing_contest_signup_submit(args: argparse.Namespace, payload: dict[str, 
     )
 
 
+def _sing_contest_update_contestant_mode(args: argparse.Namespace) -> bool:
+    return getattr(args, "sing_contest_update_user_id", None) is not None or getattr(
+        args, "sing_contest_update_diff_vote_num", None
+    ) is not None
+
+
+def _op_sing_contest_draw_lottery(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(getattr(args, "sing_contest_draw_lottery_user_id", None) or "").strip()
+    if not user_id:
+        raise ValueError("歌唱大赛抽奖须提供 --sing-contest-draw-lottery-user-id")
+    set_sing_contest_draw_lottery_params(payload, user_id=user_id)
+    print(f"歌唱大赛 drawLottery userId={user_id}", file=sys.stderr)
+
+
+def _op_sing_contest_update_contestant(args: argparse.Namespace, payload: dict[str, Any]) -> None:
+    user_id = str(getattr(args, "sing_contest_update_user_id", None) or "").strip()
+    room_id = str(getattr(args, "sing_contest_update_room_id", None) or "").strip()
+    diff = getattr(args, "sing_contest_update_diff_vote_num", None)
+    if not user_id:
+        raise ValueError("调整选手赛段票数须提供 --sing-contest-update-user-id")
+    if not room_id:
+        raise ValueError("调整选手赛段票数须提供 --sing-contest-update-room-id")
+    if diff is None:
+        raise ValueError("调整选手赛段票数须提供 --sing-contest-update-diff-vote-num（正加负减）")
+    set_sing_contest_update_contestant_params(
+        payload,
+        user_id=user_id,
+        room_id=room_id,
+        diff_stage_vote_num=int(diff),
+        phone_country=str(getattr(args, "sing_contest_update_phone_country", None) or "65"),
+        whatsapp=str(getattr(args, "sing_contest_update_whatsapp", None) or "5556558"),
+    )
+    print(
+        f"歌唱大赛 updateContestant userId={user_id} diffStageVoteNum={diff}",
+        file=sys.stderr,
+    )
+
+
 # (predicate, handler) — 按优先级匹配首个操作
 OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = [
     (lambda a: _intimate_buddy_change_apply_mode(a), _op_intimate_buddy_change_apply),
@@ -2699,6 +2739,8 @@ OPERATIONS: list[tuple[Callable[[argparse.Namespace], bool], PayloadBuilder]] = 
     (lambda a: a.noble_user_id is not None, _op_noble),
     (lambda a: a.vip_user_id is not None, _op_vip),
     (lambda a: a.sing_contest_signup_user_id is not None, _op_sing_contest_signup_submit),
+    (lambda a: getattr(a, "sing_contest_draw_lottery_user_id", None) is not None, _op_sing_contest_draw_lottery),
+    (lambda a: _sing_contest_update_contestant_mode(a), _op_sing_contest_update_contestant),
 ]
 
 

@@ -1011,6 +1011,8 @@ def resolve_user_message_author(
     meta: SessionMeta,
     *,
     sessions: list[SessionMeta] | None = None,
+    known_labels: dict[str, str] | None = None,
+    try_api: bool = True,
 ) -> tuple[str, str]:
     """解析 user 消息对外展示的作者 id / 姓名（含钉钉同步会话补全）。"""
     if msg.role != "user":
@@ -1033,6 +1035,8 @@ def resolve_user_message_author(
         author_id,
         fallback,
         sessions=sessions,
+        known_labels=known_labels,
+        try_api=try_api,
     )
     return author_id, resolved
 
@@ -1825,6 +1829,8 @@ class WebSessionStore:
                         "offset": max(0, total - len(slice_msgs)),
                     }
                 messages = self._load_messages(session_id)
+                if messages and file_size > _TAIL_SIDECAR_SMALL_FILE_BYTES:
+                    self._write_tail_sidecar(session_id, messages)
 
             total = len(messages)
             slice_msgs = messages[-tail_n:]

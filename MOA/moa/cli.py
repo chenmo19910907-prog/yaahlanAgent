@@ -579,6 +579,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--sing-contest-signup-mmuid", help="可选覆盖 mmuid")
     parser.add_argument(
+        "--sing-contest-draw-lottery-user-id",
+        help="歌唱大赛 H5 抽奖 drawLottery userId",
+    )
+    parser.add_argument(
+        "--sing-contest-update-user-id",
+        help="歌唱大赛 CMS 调整选手赛段票数 userId（updateContestant）",
+    )
+    parser.add_argument(
+        "--sing-contest-update-room-id",
+        help="歌唱大赛 updateContestant roomId（房主房间）",
+    )
+    parser.add_argument(
+        "--sing-contest-update-diff-vote-num",
+        type=int,
+        help="歌唱大赛 updateContestant diffStageVoteNum（正值加票、负值减票）",
+    )
+    parser.add_argument(
+        "--sing-contest-update-phone-country",
+        default="65",
+        help="歌唱大赛 updateContestant phoneCountry（默认 65）",
+    )
+    parser.add_argument(
+        "--sing-contest-update-whatsapp",
+        default="5556558",
+        help="歌唱大赛 updateContestant whatsapp（默认 5556558）",
+    )
+    parser.add_argument(
         "--guild-device-mmuidv3",
         help="设备 mmuid 或 mmuidv3（getAnchorByMmuidv3Record）",
     )

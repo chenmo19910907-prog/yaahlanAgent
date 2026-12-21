@@ -47,7 +47,7 @@ platform/dingtalk_gateway/.venv/bin/python3 platform/web_agent/open_web_agent.py
 
 须使用带 **`cursor-sdk`** 的 venv（`platform/dingtalk_gateway/.venv`），勿用系统 Python。鉴权配置：`web_agent/.env.example` → `.env.local`。
 
-**Cursor 用量提醒**：Agent 思考流中按桥接账号查 Cursor 网页 **Included-request usage**（`usage-summary` + legacy `/api/usage`，10 分钟节流）；超过 **400** 次（`CURSOR_USAGE_ALERT_THRESHOLD`）时私聊超管一次（含账号邮箱），同账号同月不重复。禁用：`CURSOR_USAGE_ALERT_DISABLE=1`。
+**Cursor API Key 轮换**：当前桥接账号本月 Included-request 达到 **100** 次时，切到其他未满 100 的已绑 Key 账号；全员满 100 后再用到 **200**，以此类推至 **400**；全员超过 400 后达到 **480** 再切下一账号。切换成功后私聊超管（上个账号次数、当前账号与次数）。禁用轮换：`CURSOR_USAGE_API_KEY_SWITCH_DISABLE=1`；禁用提醒：`CURSOR_USAGE_ALERT_DISABLE=1`。
 
 ## 数据来源
 

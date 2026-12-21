@@ -202,13 +202,22 @@ def lookup_staff_public_name(
     fallback_label: str = "",
     *,
     sessions: list[SessionMeta] | None = None,
+    known_labels: dict[str, str] | None = None,
+    try_api: bool = True,
 ) -> str:
     """按多元汇总返回对外展示名（含未知用户兜底）。"""
-    known = collect_all_staff_labels(sessions or [])
+    if known_labels is not None:
+        known = known_labels
+    else:
+        known = collect_all_staff_labels(
+            sessions or [],
+            try_api_for_ascii=try_api,
+        )
     resolved = resolve_staff_display_name(
         staff_id,
         known_labels=known,
         fallback_label=fallback_label,
+        try_api=False,
     )
     return _public_display_name(resolved or fallback_label, staff_id)
 
@@ -238,6 +247,8 @@ def lookup_auth_user_display_name(
     session_display_name: str = "",
     *,
     sessions: list[SessionMeta] | None = None,
+    known_labels: dict[str, str] | None = None,
+    try_api: bool = True,
 ) -> str:
     """当前登录用户展示名：优先中文名；本地管理员与 API 兜底不显示「未知用户」。"""
     uid = (staff_id or "").strip()
@@ -245,16 +256,27 @@ def lookup_auth_user_display_name(
     if session_label in _COLLABORATOR_EXCLUDED_DISPLAY_NAMES or session_label == uid:
         session_label = ""
     fallback = session_label or uid
-    name = lookup_staff_public_name(uid, fallback, sessions=sessions)
+    name = lookup_staff_public_name(
+        uid,
+        fallback,
+        sessions=sessions,
+        known_labels=known_labels,
+        try_api=try_api,
+    )
     if name != "未知用户":
         return name
 
-    known = collect_all_staff_labels(sessions or [])
-    api_name = resolve_dingtalk_name(uid, known=known, try_api=True)
-    if api_name:
-        pub = _public_display_name(api_name, uid)
-        if pub != "未知用户":
-            return pub
+    if try_api:
+        known = (
+            known_labels
+            if known_labels is not None
+            else collect_all_staff_labels(sessions or [])
+        )
+        api_name = resolve_dingtalk_name(uid, known=known, try_api=True)
+        if api_name:
+            pub = _public_display_name(api_name, uid)
+            if pub != "未知用户":
+                return pub
 
     if session_label and session_label != uid:
         pub = _public_display_name(session_label, uid)

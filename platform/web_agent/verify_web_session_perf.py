@@ -7,6 +7,7 @@ import json
 import tempfile
 import time
 import unittest
+import unittest.mock
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -209,6 +210,45 @@ class WebSessionPerfTest(unittest.TestCase):
             self.assertTrue(hits[0][1].snippet.startswith("答 ·"))
             self.assertEqual(load_calls, 0)
             self.assertTrue(store._search_sidecar_path(sid).is_file())  # type: ignore[attr-defined]
+
+    def test_resolve_user_message_author_page_skips_api_lookup(self) -> None:
+        from web_session_store import resolve_user_message_author
+
+        meta = SessionMeta(
+            id="authpage01",
+            title="分页作者",
+            created_at=_now_iso(),
+            updated_at=_now_iso(),
+            message_count=80,
+            source="web",
+        )
+        known = {"32274159141215328": "陈墨"}
+        with unittest.mock.patch(
+            "dingtalk_user_lookup.collect_all_staff_labels"
+        ) as collect_mock, unittest.mock.patch(
+            "dingtalk_user_lookup.resolve_dingtalk_name"
+        ) as api_mock:
+            t0 = time.perf_counter()
+            labels = []
+            for _ in range(40):
+                _aid, label = resolve_user_message_author(
+                    ChatMessage(
+                        role="user",
+                        content="q",
+                        timestamp=_now_iso(),
+                        author_id="32274159141215328",
+                        author_label="陈墨",
+                    ),
+                    meta,
+                    known_labels=known,
+                    try_api=False,
+                )
+                labels.append(label)
+            elapsed_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(labels, ["陈墨"] * 40)
+        collect_mock.assert_not_called()
+        api_mock.assert_not_called()
+        self.assertLess(elapsed_ms, 80.0)
 
     def test_tail_reads_sidecar_without_full_message_load(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

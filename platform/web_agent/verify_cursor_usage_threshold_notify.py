@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import os
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -18,79 +16,44 @@ import cursor_usage_threshold_notify as notify  # noqa: E402
 
 
 class CursorUsageThresholdNotifyTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self._tmpdir = tempfile.TemporaryDirectory()
-        self.tmp = Path(self._tmpdir.name)
-        self._orig_notified = notify.NOTIFIED_PATH
-        self._orig_lock = notify.LOCK_PATH
-        self._orig_threshold = notify.THRESHOLD
-        notify.NOTIFIED_PATH = self.tmp / "notified.json"
-        notify.LOCK_PATH = self.tmp / "notified.lock"
-        notify.THRESHOLD = 400
-
-    def tearDown(self) -> None:
-        notify.NOTIFIED_PATH = self._orig_notified
-        notify.LOCK_PATH = self._orig_lock
-        notify.THRESHOLD = self._orig_threshold
-        self._tmpdir.cleanup()
-
-    def test_build_threshold_alert_message(self) -> None:
-        text = notify.build_threshold_alert_message(
-            account_id="default",
-            label="陈墨",
-            email="chen@example.com",
-            requests=401,
+    def test_build_api_key_switch_alert_message(self) -> None:
+        text = notify.build_api_key_switch_alert_message(
+            from_label="刘娜",
+            from_usage=402,
+            to_label="陈墨",
+            to_usage=120,
             month_key="2026-12",
-            threshold=400,
         )
-        self.assertIn("401", text)
-        self.assertIn("陈墨", text)
+        self.assertIn("上个账号：刘娜", text)
+        self.assertIn("402 次", text)
+        self.assertIn("当前账号：陈墨", text)
+        self.assertIn("120 次", text)
         self.assertIn("2026-12", text)
-        self.assertNotIn("default", text)
-        self.assertIn("chen@example.com", text)
-        self.assertIn("邮箱：", text)
+        self.assertNotIn("阈值", text)
 
-    def test_monthly_notify_only_once(self) -> None:
+    def test_notify_api_key_switch_calls_admins(self) -> None:
         with patch.object(notify, "_notify_super_admins", return_value=1) as mock_admin:
-            first = notify.maybe_notify_usage_threshold(
-                account_id="default",
-                label="陈墨",
-                requests=500,
-                month_key="2026-12",
+            ok = notify.notify_api_key_switch(
+                from_label="刘娜",
+                from_usage=500,
+                to_label="陈墨",
+                to_usage=10,
             )
-            second = notify.maybe_notify_usage_threshold(
-                account_id="default",
-                label="陈墨",
-                requests=600,
-                month_key="2026-12",
-            )
-        self.assertTrue(first)
-        self.assertFalse(second)
-        self.assertEqual(mock_admin.call_count, 1)
-        data = json.loads(notify.NOTIFIED_PATH.read_text(encoding="utf-8"))
-        self.assertIn("default:2026-12", data.get("notified", {}))
+        self.assertTrue(ok)
+        mock_admin.assert_called_once()
+        self.assertIn("陈墨", mock_admin.call_args[0][0])
 
-    def test_below_threshold_no_notify(self) -> None:
-        with patch.object(notify, "_notify_super_admins") as mock_admin:
-            ok = notify.maybe_notify_usage_threshold(
-                account_id="default",
-                requests=400,
-                month_key="2026-12",
-            )
+    def test_notify_disabled_skips_send(self) -> None:
+        with patch.object(notify, "_disabled", return_value=True):
+            with patch.object(notify, "_notify_super_admins") as mock_admin:
+                ok = notify.notify_api_key_switch(
+                    from_label="a",
+                    from_usage=1,
+                    to_label="b",
+                    to_usage=2,
+                )
         self.assertFalse(ok)
         mock_admin.assert_not_called()
-
-    def test_send_failure_unclaims_monthly_marker(self) -> None:
-        with patch.object(notify, "_notify_super_admins", return_value=0):
-            ok = notify.maybe_notify_usage_threshold(
-                account_id="default",
-                label="陈墨",
-                requests=500,
-                month_key="2026-12",
-            )
-        self.assertFalse(ok)
-        data = json.loads(notify.NOTIFIED_PATH.read_text(encoding="utf-8"))
-        self.assertNotIn("default:2026-12", data.get("notified", {}))
 
     def test_resolve_account_by_bridge_email(self) -> None:
         fake_rows = [
@@ -142,15 +105,47 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
                 }
 
         with patch.dict(os.environ, {"CURSOR_API_KEY": shared_key}, clear=False):
-            with patch.object(notify, "bridge_login_email", return_value=""):
+            with patch.object(
+                notify, "bridge_login_email", return_value=""
+            ) as mock_me:
                 with patch(
                     "cursor_usage_store.get_cursor_usage_store",
                     return_value=FakeStore(),
                 ):
                     aid, label, email = notify.resolve_bridge_usage_account()
+        mock_me.assert_not_called()
         self.assertEqual(aid, "3af9e16d")
         self.assertEqual(label, "刘娜")
         self.assertEqual(email, "liu@corp.com")
+
+    def test_run_usage_alerts_no_threshold_notify(self) -> None:
+        usage_rows = [
+            {"accountId": "default", "includedStatus": "ok", "includedRequestsUsed": 200},
+            {"accountId": "3af9e16d", "includedStatus": "ok", "includedRequestsUsed": 402},
+        ]
+
+        notify._query_last_at.clear()
+        notify._inflight_accounts.clear()
+        with patch(
+            "cursor_usage.list_accounts_included_request_usage",
+            return_value=usage_rows,
+        ):
+            with patch.object(
+                notify,
+                "resolve_bridge_usage_account",
+                return_value=("default", "陈墨", "chen@corp.com"),
+            ):
+                with patch.object(notify, "_notify_super_admins") as mock_admin:
+                    with patch(
+                        "cursor_usage_api_key_switch.maybe_auto_switch_cursor_api_key",
+                        return_value=None,
+                    ) as mock_switch:
+                        notify.run_usage_alerts_and_maybe_switch_api_key()
+        mock_admin.assert_not_called()
+        mock_switch.assert_called_once()
+        kwargs = mock_switch.call_args.kwargs
+        self.assertEqual(kwargs.get("current_account_id"), "default")
+        self.assertIsNotNone(kwargs.get("usage_by_id"))
 
 
 if __name__ == "__main__":
