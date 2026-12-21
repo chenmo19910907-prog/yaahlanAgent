@@ -9,13 +9,13 @@
     "note": "执行 python3 platform/web_agent/expose_public.py；须先在 .env.local 配置 WEB_AGENT_AUTH_USER/PASSWORD"
   },
   "dingtalkOAuth": {
-    "note": "钉钉 H5 免登：.env.local 配置 DINGTALK_CORP_ID + WEB_AGENT_DINGTALK_OAUTH=1；工作台应用首页指向本服务 HTTPS 地址"
+    "note": "钉钉 H5 免登 + 浏览器扫码/授权：.env.local 配置 DINGTALK_CORP_ID + WEB_AGENT_DINGTALK_OAUTH=1；开放平台重定向 URL 填 publicBaseUrl"
   },
   "sync_dingtalk_chat": true,
-  "defaultAgentModel": "composer-2.5",
+  "defaultAgentModel": "auto",
   "agentModels": [
     { "id": "auto", "label": "Auto", "description": "Cursor Agent Router，按轮次自动选模型" },
-    { "id": "composer-2.5", "label": "Composer 2.5（默认）", "description": "默认推荐，能力完整" },
+    { "id": "composer-2.5", "label": "Composer 2.5", "description": "能力完整" },
     { "id": "composer-2", "label": "Composer 2", "description": "上一代 Composer" },
     { "id": "claude-sonnet-4-5", "label": "Claude Sonnet 4.5", "description": "均衡速度与质量" },
     { "id": "claude-opus-4-6", "label": "Claude Opus 4.6", "description": "复杂推理与长文档" },
@@ -34,7 +34,7 @@
       "queryScript": "platform/web_agent/service_agent_query.py",
       "tokenEnvKey": "YAAHLAN_SERVICE_AGENT_TOKEN",
       "targetEnvironment": "stage",
-      "defaultEnabled": true
+      "defaultEnabled": false
     }
   ],
   "quickPromptCount": 4,

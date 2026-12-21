@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <script src="demo-fixtures.js?v=20261216120547"></script>
-  <script src="demo-api.js?v=20261216120547"></script>
+  <script src="demo-fixtures.js?v=20261221113514"></script>
+  <script src="demo-api.js?v=20261221113514"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -2810,6 +2810,32 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
+    @keyframes scroll-to-bottom-blink {
+      0%, 100% {
+        opacity: 1;
+        border-color: var(--border);
+        background: var(--scroll-bottom-bg);
+        color: var(--text);
+        box-shadow: var(--scroll-bottom-shadow);
+      }
+      50% {
+        opacity: 1;
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+        box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px rgba(91, 140, 255, 0.5);
+      }
+    }
+    .scroll-to-bottom-btn.is-blink {
+      animation: scroll-to-bottom-blink 0.85s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scroll-to-bottom-btn.is-blink {
+        animation: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px var(--accent-soft);
+      }
+    }
     .load-older-sentinel {
       height: 1px;
       width: 100%;
@@ -4405,8 +4431,7 @@
       gap: 6px;
     }
     .usage-account-list-switch,
-    .usage-account-list-edit,
-    .usage-account-list-del {
+    .usage-account-list-edit {
       min-height: 28px;
       padding: 0 10px;
       border-radius: 999px;
@@ -4435,8 +4460,6 @@
     }
     .usage-account-list-edit { color: var(--accent); }
     .usage-account-list-edit:hover { border-color: var(--accent); background: var(--accent-soft); }
-    .usage-account-list-del { color: #e57373; border-color: color-mix(in srgb, #e57373 35%, var(--border)); }
-    .usage-account-list-del:hover { border-color: #e57373; background: color-mix(in srgb, #e57373 12%, transparent); }
     .usage-range-toggle {
       display: flex;
       flex-wrap: wrap;
@@ -4620,6 +4643,26 @@
       color: var(--text);
       line-height: 1.1;
       font-variant-numeric: tabular-nums;
+      min-height: 1.49rem;
+    }
+    .usage-stat-value.is-loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0;
+    }
+    .usage-stat-value.is-loading::before {
+      content: '';
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      animation: bootstrap-spin 0.75s linear infinite;
+      flex-shrink: 0;
     }
     .usage-stat-label {
       font-size: 0.76rem;
@@ -5063,6 +5106,19 @@
       border-color: var(--border);
       background: var(--bg-soft);
     }
+    .usage-setup-btn.danger {
+      flex: 0 0 auto;
+      min-width: 72px;
+      border-color: color-mix(in srgb, #e57373 35%, var(--border));
+      background: transparent;
+      color: #e57373;
+    }
+    .usage-setup-btn.danger:hover {
+      border-color: #e57373;
+      background: color-mix(in srgb, #e57373 12%, transparent);
+      color: #e57373;
+    }
+    .usage-setup-btn[hidden] { display: none !important; }
     .usage-setup-status {
       margin-top: 10px;
       font-size: 0.74rem;
@@ -7656,7 +7712,7 @@
           <div class="settings-label">大模型</div>
           <div class="model-picker" id="model-picker">
             <button type="button" class="model-picker-trigger" id="model-picker-trigger" aria-expanded="false" aria-haspopup="listbox">
-              <span class="model-picker-label" id="model-picker-label">Composer 2.5（默认）</span>
+              <span class="model-picker-label" id="model-picker-label">Auto（默认）</span>
               <svg class="model-picker-chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true">
                 <path d="M6 9l6 6 6-6"/>
               </svg>
@@ -7794,11 +7850,11 @@
           </div>
           <div class="usage-stats-card">
             <div class="usage-stat">
-              <span class="usage-stat-value" id="usage-requests">—</span>
+              <span class="usage-stat-value" id="usage-requests" aria-live="polite">—</span>
               <span class="usage-stat-label">请求数</span>
             </div>
             <div class="usage-stat">
-              <span class="usage-stat-value" id="usage-tokens">—</span>
+              <span class="usage-stat-value" id="usage-tokens" aria-live="polite">—</span>
               <span class="usage-stat-label">Token</span>
             </div>
           </div>
@@ -7867,7 +7923,7 @@
             </div>
             <div class="usage-setup-actions">
               <button type="button" class="usage-setup-btn primary" id="btn-usage-save">保存并查询</button>
-              <button type="button" class="usage-setup-btn ghost" id="btn-usage-clear">清除绑定</button>
+              <button type="button" class="usage-setup-btn danger" id="btn-usage-clear" hidden>删除</button>
             </div>
             <div class="usage-setup-status" id="usage-setup-status"></div>
           </section>
@@ -7971,6 +8027,6 @@
 
   <script src="web_dialog.js?v=20251211a"></script>
   <script src="panel_scripts_boot.js?v=20251126h" defer></script>
-  <script src="chat-app.js?v=20251215a" defer></script>
+  <script src="chat-app.js?v=20261221g" defer></script>
 </body>
 </html>

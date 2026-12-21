@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-16 20:05:47 北京时间",
-  "total_items": 460,
+  "generated_at": "2026-12-21 19:35:14 北京时间",
+  "total_items": 463,
   "module_count": 39,
   "modules": [
     {
@@ -3031,7 +3031,7 @@
     {
       "id": "歌唱比赛",
       "label": "歌唱比赛",
-      "item_count": 17,
+      "item_count": 20,
       "categories": [
         {
           "name": "歌唱比赛",
@@ -3048,6 +3048,19 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "sing_contest_get_all_contestants"
+            },
+            {
+              "name": "歌唱大赛-参赛选手榜",
+              "prompts": [
+                "歌唱大赛 userId=<userId> 查看当前赛段选手列表",
+                "getAllContestants 歌唱大赛参赛选手榜 stage=<stage>",
+                "100465989 歌唱大赛 H5 选手榜"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_get_all_contestants_2"
             },
             {
               "name": "歌唱大赛-审核拒绝选手",
@@ -3128,6 +3141,19 @@
               "registry_id": "sing_contest_list_contestants"
             },
             {
+              "name": "歌唱大赛-抽奖",
+              "prompts": [
+                "歌唱大赛 <userId> 抽奖一次",
+                "drawLottery 歌唱大赛 userId=<userId>",
+                "100465989 歌唱大赛抽奖"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_draw_lottery"
+            },
+            {
               "name": "歌唱大赛-更新报名状态",
               "prompts": [
                 "歌唱大赛更新报名状态 userId=<userId> applyStatus=<0|1|2|3|4>",
@@ -3152,6 +3178,19 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "sing_contest_test_clear_all_data"
+            },
+            {
+              "name": "歌唱大赛-调整选手赛段票数",
+              "prompts": [
+                "歌唱大赛调整选手票数 userId=<userId> diffStageVoteNum=<±票数>",
+                "updateContestant 选手 <userId> 当前赛段票数增减 <diffStageVoteNum>",
+                "歌唱大赛 CMS 给选手加票 roomId=<roomId> diff=<diffStageVoteNum>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "sing_contest_update_contestant"
             },
             {
               "name": "歌唱大赛-赛程结算发奖",

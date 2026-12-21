@@ -5,8 +5,8 @@
   "mcp_count": 6,
   "skills_count": 12,
   "modules_count": 39,
-  "capabilities_count": 460,
-  "defaultAgentModel": "composer-2.5",
+  "capabilities_count": 463,
+  "defaultAgentModel": "auto",
   "agentModels": [
     {
       "id": "auto",
@@ -15,8 +15,8 @@
     },
     {
       "id": "composer-2.5",
-      "label": "Composer 2.5（默认）",
-      "description": "默认推荐，能力完整"
+      "label": "Composer 2.5",
+      "description": "能力完整"
     },
     {
       "id": "composer-2",
@@ -65,7 +65,7 @@
       "label": "服务端 Agent",
       "description": "",
       "url": "https://ai-yaahlan.wemomo.com",
-      "defaultEnabled": true
+      "defaultEnabled": false
     }
   ],
   "quickPrompts": [
