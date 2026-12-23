@@ -198,6 +198,17 @@ class DingtalkUserLookupTest(unittest.TestCase):
             "丁亮",
         )
 
+    def test_lookup_auth_user_display_name_known_labels_skips_collect(self) -> None:
+        with patch.object(lookup, "collect_all_staff_labels") as collect_mock:
+            name = lookup.lookup_auth_user_display_name(
+                "32274159141215328",
+                "陈墨",
+                known_labels={"32274159141215328": "陈墨"},
+                try_api=False,
+            )
+        self.assertEqual(name, "陈墨")
+        collect_mock.assert_not_called()
+
     @patch.object(lookup, "resolve_dingtalk_name", return_value="")
     @patch.object(lookup, "collect_all_staff_labels", return_value={})
     def test_lookup_auth_user_display_name_falls_back_to_unknown(
@@ -313,6 +324,24 @@ class DingtalkUserLookupTest(unittest.TestCase):
         self.assertEqual(staff_ids, {"owner_a"})
         self.assertNotIn("测试员", names)
         self.assertNotIn("未知用户", names)
+
+    def test_list_selectable_staff_users_excludes_admin_list_hidden(self) -> None:
+        sessions: list[SessionMeta] = []
+        with patch.object(
+            lookup,
+            "collect_all_staff_labels",
+            return_value={
+                "owner_a": "张三",
+                "hidden_b": "李四",
+            },
+        ), patch.object(
+            lookup,
+            "_collaborator_hidden_staff_ids",
+            return_value=frozenset({"hidden_b"}),
+        ):
+            users = lookup.list_selectable_staff_users(sessions)
+        staff_ids = {user["staffId"] for user in users}
+        self.assertEqual(staff_ids, {"owner_a"})
 
     def test_list_selectable_staff_users_excludes_localhost_admin_for_forward(self) -> None:
         sessions: list[SessionMeta] = []

@@ -1,0 +1,45 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/external/sing-contest",
+  "method": "drawLottery",
+  "header": "{\"userId\":\"100465989\",\"lang\":\"en\",\"appVersion\":\"999\",\"area\":\"MENA\"}",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "json": "{\"userId\":\"100465989\",\"lang\":\"en\",\"appVersion\":\"999\",\"area\":\"MENA\"}",
+      "value": {
+        "userId": "100465989",
+        "lang": "en",
+        "appVersion": "999",
+        "area": "MENA"
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_draw_lottery",
+    "name": "歌唱大赛-抽奖",
+    "category": "歌唱比赛",
+    "description": "H5 活动页抽奖一次（drawLottery；HTTP POST /yaahlan/activity/singContest/drawLottery → /service/vas/external/sing-contest）。body：userId、lang、appVersion、area。须有可用抽奖券。对齐 100465989 实测 ec=200（rewardName=农场1 badge=3days）。",
+    "prompts": [
+      "歌唱大赛 <userId> 抽奖一次",
+      "drawLottery 歌唱大赛 userId=<userId>",
+      "100465989 歌唱大赛抽奖"
+    ],
+    "cli": "--sing-contest-draw-lottery-user-id <userId>"
+  }
+}

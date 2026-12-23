@@ -4,6 +4,18 @@
 (function (global) {
   'use strict';
 
+  function webConfirm(message, options) {
+    const dlg = global.WebAgentDialog;
+    if (dlg) return dlg.confirm(message, options);
+    return Promise.resolve(global.confirm(message));
+  }
+  function webAlert(message, options) {
+    const dlg = global.WebAgentDialog;
+    if (dlg) return dlg.alert(message, options);
+    global.alert(message);
+    return Promise.resolve();
+  }
+
   const GUEST_STORAGE_KEY = 'web_agent_message_board_guest';
   let pageGuestId = null;
 
@@ -209,13 +221,13 @@
 
   MessageBoardPanel.prototype.deleteMessage = async function deleteMessage(messageId) {
     if (this.loading || !messageId) return;
-    if (!global.confirm('确定删除这条反馈吗？')) return;
+    if (!(await webConfirm('确定删除这条反馈吗？'))) return;
     this.loading = true;
     try {
       await this._fetchBoard('DELETE', undefined, `/api/message-board/${encodeURIComponent(messageId)}`);
       await this.loadMessages();
     } catch (err) {
-      alert(err.message || '删除失败');
+      await webAlert(err.message || '删除失败');
     } finally {
       this.loading = false;
     }
@@ -238,7 +250,7 @@
       if (this.realNameEl) this.realNameEl.checked = false;
       await this.loadMessages();
     } catch (err) {
-      alert(err.message || '提交失败');
+      await webAlert(err.message || '提交失败');
     } finally {
       this.loading = false;
       if (this.submitEl) this.submitEl.disabled = false;

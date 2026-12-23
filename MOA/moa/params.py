@@ -98,6 +98,54 @@ def set_new_user_invite_test_add_user_params(
     ]
 
 
+YAHA_APPSFLYER_DEFAULT_REGION_TAG = "gcc"
+YAHA_APPSFLYER_DEFAULT_CHANNEL_TAG = "social"
+
+
+def set_yaha_appsflyer_set_user_tag_params(
+    payload: dict[str, Any],
+    user_id: str,
+    region_tag: str | None = None,
+    channel_tag: str | None = None,
+) -> None:
+    """Yaha 买量归因：setUserTag（userId、地区标签、投放标签；仅 3 参，勿传空第四参）。"""
+    user_id = str(user_id).strip()
+    region_tag = (str(region_tag).strip() if region_tag else "") or YAHA_APPSFLYER_DEFAULT_REGION_TAG
+    channel_tag = (str(channel_tag).strip() if channel_tag else "") or YAHA_APPSFLYER_DEFAULT_CHANNEL_TAG
+    if not user_id:
+        raise ValueError("买量归因 setUserTag：userId 不能为空")
+    payload["key"] = "momo.pt.toB.cosmos-server.quality-platform.codequality"
+    payload["url"] = "/service/yaahlan/user/appsflyer-moa"
+    payload["method"] = "setUserTag"
+    payload["params"] = [
+        _param("参数1", "1", user_id, ptype="string", txt=user_id),
+        _param("参数2", "2", region_tag, ptype="string", txt=region_tag),
+        _param("参数3", "3", channel_tag, ptype="string", txt=channel_tag),
+    ]
+
+
+def set_yaha_task_door_add_companion_users_params(
+    payload: dict[str, Any],
+    task_id: str,
+    user_ids: list[str],
+) -> None:
+    """Yaha 主播任务后门：doorAdCompanionTaskUserId（任务 id + userId 列表 JSON 数组；仅 2 参）。"""
+    task_id = str(task_id).strip()
+    cleaned = [str(uid).strip() for uid in user_ids if str(uid).strip()]
+    if not task_id:
+        raise ValueError("Yaha 任务用户列表：任务/活动 id 不能为空")
+    if not cleaned:
+        raise ValueError("Yaha 任务用户列表：至少提供一个 userId")
+    user_ids_json = json.dumps(cleaned, ensure_ascii=False, separators=(",", ":"))
+    payload["key"] = "momo.pt.toB.cosmos-server.quality-platform.codequality"
+    payload["url"] = "/service/yaahlan-trick/internal/yaha-task"
+    payload["method"] = "doorAdCompanionTaskUserId"
+    payload["params"] = [
+        _param("参数1", "1", task_id, ptype="string", txt=task_id),
+        _param("参数2", "2", cleaned, ptype="json", txt=cleaned, json_str=user_ids_json),
+    ]
+
+
 def set_cp_love_value_add_params(
     payload: dict[str, Any],
     user_id: str,
@@ -349,6 +397,61 @@ def set_activity_reward_im_send_params(
     payload["method"] = "sendActivityRewardIm"
     payload["params"] = [
         json_param({"userId": user_id, "imId": im_id, "replace": str(replace or "")})
+    ]
+
+
+def set_guild_clear_super_trade_president_daily_invite_record_params(
+    payload: dict[str, Any], record_date: str, user_id: str
+) -> None:
+    record_date = str(record_date).strip()
+    user_id = str(user_id).strip()
+    if not record_date:
+        raise ValueError("guild_super_trade_invite_record_date 不能为空（格式 yyyyMMdd）")
+    if not user_id:
+        raise ValueError("guild_super_trade_invite_record_user_id 不能为空")
+    if len(record_date) != 8 or not record_date.isdigit():
+        raise ValueError("guild_super_trade_invite_record_date 须为 8 位数字 yyyyMMdd")
+    expr = (
+        f'context.getBean("userNodeDao").del("1","sub:trade:invite:record:{record_date}:{user_id}")'
+    )
+    set_backdoor_execute_expr(payload, expr)
+
+
+def set_bd_center_update_bigr_settle_date_params(
+    payload: dict[str, Any], bigr_user_id: str, settle_date: str
+) -> None:
+    bigr_user_id = str(bigr_user_id).strip()
+    settle_date = str(settle_date).strip()
+    if not bigr_user_id:
+        raise ValueError("bd_bigr_settle_user_id 不能为空")
+    if not settle_date:
+        raise ValueError("bd_bigr_settle_date 不能为空（格式 yyyyMMdd）")
+    if len(settle_date) != 8 or not settle_date.isdigit():
+        raise ValueError("bd_bigr_settle_date 须为 8 位数字 yyyyMMdd")
+    payload["url"] = "/service/yaahlan-cms/bd-center-moa-stage"
+    payload["method"] = "updateBigrSettleDate"
+    payload["params"] = [
+        _param("大R用户ID", "1", bigr_user_id, ptype="long", txt=bigr_user_id),
+        _param("结算日期", "2", settle_date, ptype="long", txt=settle_date),
+    ]
+
+
+def set_bd_center_trigger_trade_settle_by_period_start_params(
+    payload: dict[str, Any], period_start: str, trade_union_id: str
+) -> None:
+    period_start = str(period_start).strip()
+    trade_union_id = str(trade_union_id).strip()
+    if not period_start:
+        raise ValueError("bd_guild_settle_period_start 不能为空（格式 yyyyMMdd）")
+    if not trade_union_id:
+        raise ValueError("bd_guild_settle_trade_union_id 不能为空")
+    if len(period_start) != 8 or not period_start.isdigit():
+        raise ValueError("bd_guild_settle_period_start 须为 8 位数字 yyyyMMdd")
+    payload["url"] = "/service/yaahlan-cms/bd-center-moa-stage"
+    payload["method"] = "triggerTradeSettleByPeriodStart"
+    payload["params"] = [
+        _param("返利起算日", "1", period_start, ptype="int", txt=period_start),
+        _param("公会ID", "2", trade_union_id, ptype="long", txt=trade_union_id),
     ]
 
 
@@ -1455,6 +1558,35 @@ def set_user_prop_query_params(
     payload["params"] = [json_param(value)]
 
 
+def set_user_prop_wear_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    prop_id: str,
+    wear_state: int = 1,
+    lang: str | None = None,
+    app_id: int | None = None,
+) -> None:
+    user_id = str(user_id).strip()
+    prop_id = str(prop_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    if not prop_id:
+        raise ValueError("prop_id 不能为空")
+    wear = int(wear_state)
+    if wear not in (0, 1):
+        raise ValueError("wear_state 须为 0（卸下）或 1（佩戴）")
+    defaults = user_prop_query_defaults()
+    value = {
+        "appId": int(app_id if app_id is not None else defaults.get("appId", 2005)),
+        "userId": user_id,
+        "propId": prop_id,
+        "wearState": wear,
+        "lang": str(lang or defaults.get("lang", "en")),
+    }
+    payload["params"] = [json_param(value)]
+
+
 def set_user_follow_params(
     payload: dict[str, Any],
     uid: str,
@@ -1594,6 +1726,498 @@ def set_room_dismiss_params(
     settings = payload.setdefault("settings", {})
     if isinstance(settings, dict):
         settings["headerType"] = "TXT"
+
+
+def set_room_leave_seat_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-seat-stage"
+    payload["method"] = "leaveSeat"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_red_packet_send_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    diamond_amount: int,
+    count: int,
+    *,
+    target_type: int = 1,
+    condition_type: int = 1,
+    delay_second: int = 0,
+    member_level: int = 0,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "ios",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if diamond_amount <= 0:
+        raise ValueError("diamondAmount 须为正整数")
+    if count <= 0:
+        raise ValueError("count 须为正整数")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "diamondAmount": int(diamond_amount),
+        "count": int(count),
+        "targetType": int(target_type),
+        "conditionType": int(condition_type),
+        "delaySecond": int(delay_second),
+        "memberLevel": int(member_level),
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "ios").strip() or "ios",
+        "os": str(os_name or "ios").strip() or "ios",
+    }
+    payload["url"] = "/service/room/external/room-share-stage"
+    payload["method"] = "sendRedPacket"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_red_packet_claim_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    packet_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "ios",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    pid = str(packet_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if not pid or pid == "<packetId>":
+        raise ValueError("packetId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "packetId": pid,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "ios").strip() or "ios",
+        "os": str(os_name or "ios").strip() or "ios",
+    }
+    payload["url"] = "/service/room/external/room-share-stage"
+    payload["method"] = "claimRedPacket"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_create_params(
+    payload: dict[str, Any],
+    user_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-profile-stage"
+    payload["method"] = "getUserCreateRoom"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def _room_behave_enter_body(
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> dict[str, Any]:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    return {
+        "userId": uid,
+        "roomId": rid,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+
+
+def set_room_enter_room_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    body = _room_behave_enter_body(
+        user_id, room_id, lang=lang, area=area, os_name=os_name, country=country
+    )
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "enterRoom"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_enter_room_basic_info_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    body = _room_behave_enter_body(
+        user_id, room_id, lang=lang, area=area, os_name=os_name, country=country
+    )
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "enterRoomBasicInfo"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_leave_room_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    body = _room_behave_enter_body(
+        user_id, room_id, lang=lang, area=area, os_name=os_name, country=country
+    )
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "leaveRoom"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_close_status_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    status: str | int,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    st = str(status).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if st not in ("0", "1"):
+        raise ValueError("status 须为 0（开启）或 1（关闭）")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "status": st,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "setCloseStatus"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_kick_user_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    remote_user_id: str,
+  *,
+    kick_duration_hours: str = "1",
+    source: str = "popup",
+    req_source: str = "mini_profile",
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    remote = str(remote_user_id).strip()
+    hours = str(kick_duration_hours).strip() or "1"
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if not remote:
+        raise ValueError("remoteUserId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "remoteUserId": remote,
+        "kickDurationHours": hours,
+        "source": str(source or "popup").strip() or "popup",
+        "reqSource": str(req_source or "mini_profile").strip() or "mini_profile",
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "kickOutOfRoom"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_blacklist_remove_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    remote_user_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    remote = str(remote_user_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if not remote:
+        raise ValueError("remoteUserId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "remoteUserId": remote,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-blacklist-stage"
+    payload["method"] = "removeUserFromBlacklist"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_kick_out_list_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    offset: int = 0,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "offset": int(offset),
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "kickOutOfRoomUsers"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_kick_out_remove_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    remote_user_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    remote = str(remote_user_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if not remote:
+        raise ValueError("remoteUserId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "remoteUserId": remote,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-behave-stage"
+    payload["method"] = "removeKickOutOfRoomUser"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_clear_room_msg_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-manage-stage"
+    payload["method"] = "clearRoomMsg"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+
+
+def set_room_apply_seat_params(
+    payload: dict[str, Any],
+    user_id: str,
+    room_id: str,
+    seat_id: str | int,
+    *,
+    lang: str = "en",
+    area: str = "MENA",
+    os_name: str = "android",
+    country: str = "B1",
+) -> None:
+    uid = str(user_id).strip()
+    rid = str(room_id).strip()
+    sid = str(seat_id).strip()
+    if not uid:
+        raise ValueError("userId 不能为空")
+    if not rid:
+        raise ValueError("roomId 不能为空")
+    if not sid:
+        raise ValueError("seatId 不能为空")
+    body: dict[str, Any] = {
+        "userId": uid,
+        "roomId": rid,
+        "seatId": sid,
+        "lang": str(lang or "en").strip() or "en",
+        "area": str(area or "MENA").strip() or "MENA",
+        "appId": "2005",
+        "osType": str(os_name or "android").strip() or "android",
+        "os": str(os_name or "android").strip() or "android",
+        "channelKey": "primary",
+        "country": str(country or "B1").strip() or "B1",
+    }
+    payload["url"] = "/service/room/external/room-seat-stage"
+    payload["method"] = "applySeat"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
 
 
 def set_room_channel_emote_params(
@@ -1980,3 +2604,128 @@ def set_intimate_buddy_change_params(
     if isinstance(settings, dict):
         settings["headerType"] = "TXT"
     payload["params"] = [json_param(body)]
+
+
+SING_CONTEST_SIGNUP_DEFAULT_AUDIO_GUID = "3269FF4C-CC25-133F-D9D1-503D5862C69220261211"
+
+
+def sing_contest_signup_defaults() -> dict[str, str]:
+    """对齐 Tunnel 100079102 signupSubmit 抓包（房主 roomId=50861924）。"""
+    return {
+        "userId": "100079102",
+        "roomId": "50861924",
+        "whatsappNumber": "1111111",
+        "lang": "en",
+        "appVersion": "999",
+        "osVersion": "16",
+        "mmuid": "27181982501bd25c7bc2a66e3b9a8ed42c64b4f8",
+        "osType": "android",
+        "area": "MENA",
+    }
+
+
+def _sing_contest_signup_audios_json(guid: str, *, duration: int = 53) -> str:
+    return json.dumps(
+        [{"guid": guid, "audioFormat": "opus", "duration": duration}],
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+
+def set_sing_contest_signup_submit_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    room_id: str,
+    whatsapp_number: str | None = None,
+    audio_guid: str | None = None,
+    mmuid: str | None = None,
+) -> None:
+    user_id = str(user_id).strip()
+    room_id = str(room_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    if not room_id:
+        raise ValueError("room_id 不能为空（须为报名用户房主房间）")
+
+    defaults = sing_contest_signup_defaults()
+    guid = str(audio_guid or SING_CONTEST_SIGNUP_DEFAULT_AUDIO_GUID).strip()
+    body: dict[str, Any] = {
+        "userId": user_id,
+        "lang": defaults["lang"],
+        "appVersion": defaults["appVersion"],
+        "osVersion": defaults["osVersion"],
+        "mmuid": str(mmuid or defaults["mmuid"]).strip(),
+        "osType": defaults["osType"],
+        "roomId": room_id,
+        "whatsappNumber": str(whatsapp_number or defaults["whatsappNumber"]).strip(),
+        "audios": _sing_contest_signup_audios_json(guid),
+        "area": defaults["area"],
+    }
+    header_s = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+    payload["url"] = "/service/vas/external/sing-contest"
+    payload["method"] = "signupSubmit"
+    payload["header"] = header_s
+    settings = payload.setdefault("settings", {})
+    if isinstance(settings, dict):
+        settings["headerType"] = "TXT"
+    payload["params"] = [
+        {
+            "title": "req",
+            "name": "1",
+            "txt": "",
+            "json": header_s,
+            "type": "json",
+            "value": body,
+        }
+    ]
+
+
+def set_sing_contest_update_contestant_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    room_id: str,
+    diff_stage_vote_num: int,
+    phone_country: str = "65",
+    whatsapp: str = "5556558",
+) -> None:
+    user_id = str(user_id).strip()
+    room_id = str(room_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    if not room_id:
+        raise ValueError("room_id 不能为空")
+    body: dict[str, Any] = {
+        "userId": user_id,
+        "roomId": room_id,
+        "phoneCountry": str(phone_country).strip() or "65",
+        "whatsapp": str(whatsapp).strip(),
+        "diffStageVoteNum": int(diff_stage_vote_num),
+    }
+    payload["url"] = "/service/vas/internal/sing-contest"
+    payload["method"] = "updateContestant"
+    payload["params"] = [json_param(body)]
+
+
+def set_sing_contest_draw_lottery_params(
+    payload: dict[str, Any],
+    *,
+    user_id: str,
+    lang: str = "en",
+    app_version: str = "999",
+    area: str = "MENA",
+) -> None:
+    user_id = str(user_id).strip()
+    if not user_id:
+        raise ValueError("user_id 不能为空")
+    body: dict[str, Any] = {
+        "userId": user_id,
+        "lang": str(lang).strip() or "en",
+        "appVersion": str(app_version).strip() or "999",
+        "area": str(area).strip() or "MENA",
+    }
+    payload["url"] = "/service/vas/external/sing-contest"
+    payload["method"] = "drawLottery"
+    payload["params"] = [json_param(body)]
+    payload["header"] = json.dumps(body, ensure_ascii=False, separators=(",", ":"))

@@ -1,0 +1,57 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": 20000,
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/room/external/room-behave-stage",
+  "method": "removeKickOutOfRoomUser",
+  "header": "{\"userId\":\"100465989\",\"roomId\":\"38826842\",\"remoteUserId\":\"100007541\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"userId\":\"100465989\",\"roomId\":\"38826842\",\"remoteUserId\":\"100007541\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+      "type": "json",
+      "value": {
+        "userId": "100465989",
+        "roomId": "38826842",
+        "remoteUserId": "100007541",
+        "lang": "en",
+        "area": "MENA",
+        "appId": "2005",
+        "os": "android",
+        "osType": "android",
+        "channelKey": "primary",
+        "country": "B1"
+      }
+    }
+  ],
+  "_meta": {
+    "serviceAgentRef": "room-behave-stage.removeKickOutOfRoomUser",
+    "tunnelAlign": "/yaahlan/room/behave/removeKickOutOfRoomUser",
+    "tunnelRef": "100465989 App 点名单移除 `_id=zFpZQKIBpk1mjMPPg5Qm`（2026-12-04）；预上线 MOA 当前 ec=502 Method not found，与 App 端 MOA_METHOD_NOT_FOUND 一致"
+  },
+  "_registry": {
+    "id": "room_kick_out_remove_user",
+    "name": "房间-移除踢出名单",
+    "category": "房间-行为（room/external/room-behave-stage）",
+    "description": "从房间 kick out 踢出禁入名单移除用户（removeKickOutOfRoomUser，对齐 App /yaahlan/room/behave/removeKickOutOfRoomUser）。body：userId（房主）、roomId、remoteUserId。勿用 removeUserFromBlacklist（房间拉黑黑名单）。2026-12-04 预上线 stage 尚未注册该方法（MOA 502 / App MOA_METHOD_NOT_FOUND）。",
+    "prompts": [
+      "房间 <roomId> 房主 <userId> 从踢出 kick out 名单移除 <remoteUserId>",
+      "移除房间踢出名单 roomId=<roomId> remoteUserId=<remoteUserId>",
+      "执行 房间-移除踢出名单"
+    ],
+    "cli": "--room-kick-out-remove-user-id <userId> --room-kick-out-remove-room-id <roomId> --room-kick-out-remove-remote-user-id <remoteUserId>"
+  }
+}

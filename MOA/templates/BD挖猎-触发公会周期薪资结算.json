@@ -1,0 +1,47 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/yaahlan-cms/bd-center-moa-stage",
+  "method": "triggerTradeSettleByPeriodStart",
+  "header": "",
+  "params": [
+    {
+      "title": "返利起算日",
+      "name": "1",
+      "txt": "20261101",
+      "json": "",
+      "type": "int",
+      "value": "20261101"
+    },
+    {
+      "title": "公会ID",
+      "name": "2",
+      "txt": "3063032098",
+      "json": "",
+      "type": "long",
+      "value": "3063032098"
+    }
+  ],
+  "settings": {
+    "time": "120000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "bd_center_trigger_trade_settle_by_period_start",
+    "name": "BD挖猎-触发公会周期薪资结算",
+    "category": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+    "description": "将公会历史周期薪资同步到公会挖猎列表：triggerTradeSettleByPeriodStart(返利起算日 yyyyMMdd int, tradeUnionId long)。返利起算日与后台绑定一致。",
+    "prompts": [
+      "BD公会挖猎 同步周期薪资 起算日=<yyyyMMdd|20261101> 公会=<tradeUnionId|3063032098>"
+    ],
+    "cli": "--bd-guild-settle-period-start <yyyyMMdd> --bd-guild-settle-trade-union-id <tradeUnionId>"
+  }
+}

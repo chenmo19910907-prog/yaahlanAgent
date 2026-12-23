@@ -1,1 +1,1 @@
-http://172.18.125.90:18766/platform-guide
+http://172.18.124.228:18766/platform-guide

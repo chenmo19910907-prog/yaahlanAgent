@@ -82,33 +82,10 @@ def _has_restart_worthy_changes(old: dict[str, float], new: dict[str, float]) ->
 logger = logging.getLogger("web-agent-watch")
 
 
-def _python_can_import_cursor_sdk(python: Path) -> bool:
-    try:
-        proc = subprocess.run(
-            [str(python), "-c", "import cursor_sdk"],
-            capture_output=True,
-            timeout=5,
-            check=False,
-        )
-        return proc.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 def _resolve_python_executable() -> str:
-    candidates = (
-        GATEWAY_DIR / ".venv" / "bin" / "python3",
-        REPO_ROOT / ".venv" / "bin" / "python3",
-    )
-    fallback: str | None = None
-    for path in candidates:
-        if not path.is_file() or not os.access(path, os.X_OK):
-            continue
-        resolved = str(path)
-        if _python_can_import_cursor_sdk(path):
-            return resolved
-        fallback = fallback or resolved
-    return fallback or sys.executable
+    from web_agent_worker_python import resolve_worker_python_executable
+
+    return resolve_worker_python_executable()
 
 
 PYTHON_EXECUTABLE = _resolve_python_executable()

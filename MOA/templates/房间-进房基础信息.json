@@ -1,0 +1,56 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": 20000,
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/room/external/room-behave-stage",
+  "method": "enterRoomBasicInfo",
+  "header": "{\"userId\":\"100383113\",\"roomId\":\"33991370\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"userId\":\"100383113\",\"roomId\":\"33991370\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+      "type": "json",
+      "value": {
+        "userId": "100383113",
+        "roomId": "33991370",
+        "lang": "en",
+        "area": "MENA",
+        "appId": "2005",
+        "os": "android",
+        "osType": "android",
+        "channelKey": "primary",
+        "country": "B1"
+      }
+    }
+  ],
+  "_meta": {
+    "serviceAgentRef": "room-behave-stage.enterRoomBasicInfo",
+    "tunnelAlign": "/yaahlan/room/enter/enterRoomBasicInfo",
+    "tunnelRef": "generative 试跑 userId=100462490 roomId=33991370 ec=200；与 enterRoom 连用后 heartbeat.inRoomStatus=1（2026-12-15）"
+  },
+  "_registry": {
+    "id": "room_enter_room_basic_info",
+    "name": "房间-进房基础信息",
+    "category": "房间-行为（room/external/room-behave-stage）",
+    "description": "进房第二步（enterRoomBasicInfo）。须在 enterRoom 之后调用，再申请上麦（applySeat）前 heartbeat.inRoomStatus 方为 1。MOA roomId=33991370 实测 ec=200。",
+    "prompts": [
+      "用户 <userId> 进房基础信息 房间 <roomId>",
+      "房间 <roomId> enterRoomBasicInfo userId <userId>",
+      "执行 房间-进房基础信息"
+    ],
+    "cli": "--room-enter-basic-user-id <userId> --room-enter-basic-room-id <roomId>"
+  }
+}

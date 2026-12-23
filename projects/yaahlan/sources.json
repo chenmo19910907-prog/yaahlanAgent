@@ -1,6 +1,7 @@
 {
   "version": 3,
   "top_level_rules": [
+    { "group": "Yaha", "prefixes": ["Yaha-", "Yaha包", "yaha-"], "keywords": ["仅Yaha", "Yaha包", "regApp=yaha", "com.immomo.yaha"] },
     { "group": "用户", "prefixes": ["用户", "Admin用户", "Nova用户", "MOA用户资料", "生成式用户资料"] },
     { "group": "实名认证", "prefixes": ["实名认证"] },
     { "group": "CP", "prefixes": ["CP"] },
@@ -10,6 +11,7 @@
     { "group": "礼物", "names": ["Stage送礼", "Gift"], "prefixes": ["礼物面板", "Stage HTTP", "Admin礼物", "MOA背包", "背包礼物", "动态-帖子送礼", "礼物统计"] },
     { "group": "定制", "prefixes": ["定制", "Admin定制", "MOA定制"] },
     { "group": "道具", "names": ["道具"], "prefixes": ["装扮-", "道具-"] },
+    { "group": "歌唱比赛", "prefixes": ["歌唱大赛", "歌唱比赛"] },
     { "group": "活动", "prefixes": ["活动", "3周年", "Admin活动", "Admin Banner", "宝藏猎人", "生成式活动"] },
     { "group": "动态", "prefixes": ["动态"] },
     { "group": "家族", "prefixes": ["家族", "Admin家族", "家族怪兽"] },
@@ -27,6 +29,7 @@
     { "group": "平台", "names": ["Admin", "MOA", "MSE", "MOA-generative", "生成式MOA", "MSE 服务配置"] }
   ],
   "top_level_order": [
+    "Yaha",
     "用户",
     "实名认证",
     "VIP",
@@ -36,6 +39,7 @@
     "定制",
     "道具",
     "活动",
+    "歌唱比赛",
     "动态",
     "CP",
     "家族",

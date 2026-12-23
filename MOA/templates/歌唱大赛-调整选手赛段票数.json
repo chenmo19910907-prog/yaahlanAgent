@@ -1,0 +1,45 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/internal/sing-contest",
+  "method": "updateContestant",
+  "header": "",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "value": {
+        "userId": "100082569",
+        "roomId": "70722209",
+        "phoneCountry": "65",
+        "whatsapp": "5556558",
+        "diffStageVoteNum": 10
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_update_contestant",
+    "name": "歌唱大赛-调整选手赛段票数",
+    "category": "歌唱比赛",
+    "description": "CMS 调整选手当前赛段票数（updateContestant；对齐后台 POST /backend/vas/singContest/updateContestant）。body：userId、roomId、phoneCountry、whatsapp、diffStageVoteNum（正值加票、负值减票）。默认对齐 100082569 抓包 +10。",
+    "prompts": [
+      "歌唱大赛调整选手票数 userId=<userId> diffStageVoteNum=<±票数>",
+      "updateContestant 选手 <userId> 当前赛段票数增减 <diffStageVoteNum>",
+      "歌唱大赛 CMS 给选手加票 roomId=<roomId> diff=<diffStageVoteNum>"
+    ],
+    "cli": "--sing-contest-update-user-id <userId> --sing-contest-update-room-id <roomId> --sing-contest-update-diff-vote-num <diffStageVoteNum> [--sing-contest-update-phone-country <phoneCountry>] [--sing-contest-update-whatsapp <whatsapp>]"
+  }
+}

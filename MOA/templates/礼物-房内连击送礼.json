@@ -1,0 +1,72 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": 20000,
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/mdp-gift/gift-query-service",
+  "method": "batchQueryCategoryPropAndGifts",
+  "header": "",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"appId\":2005,\"uid\":\"100006869\",\"category\":2005000189,\"giftId\":\"2005000583\",\"num\":1,\"isPackage\":0,\"isMulti\":0,\"ext\":\"{\\\"source\\\":\\\"chatroom\\\",\\\"room_id\\\":\\\"83652563\\\",\\\"mode\\\":\\\"\\\",\\\"pk_id\\\":\\\"\\\",\\\"room_event_id\\\":\\\"\\\",\\\"giftNum\\\":1,\\\"comboId\\\":\\\"a2ded896-33aa-410e-9b16-97c241f91abe\\\",\\\"comboIndex\\\":1,\\\"receiverIds\\\":\\\"100305533\\\"}\",\"giftType\":0,\"giftSubType\":0,\"remoteIdList\":\"[\\\"100305533\\\"]\",\"sceneId\":\"83652563\"}",
+      "type": "json",
+      "value": {
+        "appId": 2005,
+        "uid": "100006869",
+        "category": 2005000189,
+        "giftId": "2005000583",
+        "num": 1,
+        "isPackage": 0,
+        "isMulti": 0,
+        "ext": "{\"source\":\"chatroom\",\"room_id\":\"83652563\",\"mode\":\"\",\"pk_id\":\"\",\"room_event_id\":\"\",\"giftNum\":1,\"comboId\":\"a2ded896-33aa-410e-9b16-97c241f91abe\",\"comboIndex\":1,\"receiverIds\":\"100305533\"}",
+        "giftType": 0,
+        "giftSubType": 0,
+        "remoteIdList": "[\"100305533\"]",
+        "sceneId": "83652563"
+      }
+    }
+  ],
+  "_meta": {
+    "httpPath": "/yaahlan/v2/gift/send",
+    "backendPath": "/v2/gift/send",
+    "backendService": "yaahlan-web",
+    "cmdbAppKey": "momo.ibt.yaahlan.service.yaahlan-web",
+    "execution": "Gift Stage HTTP POST combo（Gift/gift_execute.py --combo-total 或 MOA --gift-room-combo）",
+    "tunnelMomoid": "100006869",
+    "tunnelTime": "2026/11/30 14:25:01~14:25:03",
+    "tunnelIds": "O_wgK6IB0MxPP6PX09Sy,3PwgK6IB0MxPP6PX2NSc,MfwgK6IB0MxPP6PX3e2C",
+    "giftId": "2005000583",
+    "roomIdExample": "83652563",
+    "senderExample": "100006869",
+    "receiverExample": "100305533",
+    "comboTotalExample": 3,
+    "comboIdExample": "a2ded896-33aa-410e-9b16-97c241f91abe",
+    "extKeys": "source=chatroom, room_id, giftNum, comboId, comboIndex, receiverIds",
+    "note": "抓包首送+2连击共3次 POST，同一 comboId、comboIndex 1→3。执行时 MOA 查设备/礼物后连打。"
+  },
+  "_registry": {
+    "id": "room_gift_combo_send",
+    "name": "礼物-房内连击送礼",
+    "category": "Stage HTTP私聊送礼（/v2/gift/send · Stage HTTP）",
+    "description": "测试环境语音房内礼物连击（HTTP /v2/gift/send；ext.comboId + comboIndex 递增）。抓包 100006869 房 83652563 → 100305533 giftId=2005000583 连击共 3 次 ec=200。执行 Gift --combo-total 或 moa_execute --gift-room-combo。",
+    "prompts": [
+      "用户 <senderUserId> 在房间 <roomId> 给 <receiverUserId> 连击送 <giftId> 共 <comboTotal> 次",
+      "房内礼物连击 combo 送礼",
+      "复现抓包 comboId comboIndex 连送"
+    ],
+    "command": "python3 MOA/moa_execute.py \\\n  --gift-room-combo \\\n  --payload-file MOA/templates/礼物-房内连击送礼.json \\\n  --gift-combo-sender <senderUserId> \\\n  --gift-combo-receiver <receiverUserId> \\\n  --gift-combo-room-id <roomId> \\\n  --gift-combo-gift-id <giftId> \\\n  --gift-combo-total <comboTotal>\n# 或直接：python3 Gift/gift_execute.py --scene chatroom --sender <senderUserId> --receivers <receiverUserId> --scene-id <roomId> --gift-id <giftId> --combo-total <comboTotal>\n"
+  }
+}

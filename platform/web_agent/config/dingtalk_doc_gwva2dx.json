@@ -1,0 +1,8 @@
+{
+  "node_id": "gwva2dxOW4K2dDpDinLG3g218bkz3BRL",
+  "doc_key": "gwva2dxOW4K2dDpDinLG3g218bkz3BRL",
+  "url": "https://alidocs.dingtalk.com/i/nodes/gwva2dxOW4K2dDpDinLG3g218bkz3BRL",
+  "usage_append_file": "platform/web_agent/config/gwva2dx_usage_section_only.md",
+  "edit_policy": "必须先 pull 当前在线正文，仅在文末追加 usage_append_file，禁止整篇 overwrite 或替换正文",
+  "append_marker": "## 六、平台用量分类统计"
+}

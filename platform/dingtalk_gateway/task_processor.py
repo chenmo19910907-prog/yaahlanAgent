@@ -63,6 +63,7 @@ from source_file_permission import (
     looks_like_source_file_request,
     source_file_denial_message,
 )
+from agent_model_config import dingtalk_default_agent_model
 from cursor_runner import (
     DEFAULT_TIMEOUT_S,
     repo_cwd,
@@ -997,6 +998,7 @@ def process_inbound_task(
                 return "adb_denied"
 
             session.set_phase("agent")
+            agent_model = dingtalk_default_agent_model()
             prev_staff_id = os.environ.get(DINGTALK_STAFF_ID_ENV)
             if sender_staff_id:
                 os.environ[DINGTALK_STAFF_ID_ENV] = sender_staff_id
@@ -1017,6 +1019,7 @@ def process_inbound_task(
                         allow_moa_registry=allow_moa_registry,
                         include_process_in_final=normalize_reply_mode(user_reply_mode) == "detailed",
                         reply_mode=user_reply_mode,
+                        model=agent_model,
                     )
                 else:
                     raw_result = run_agent_prompt(
@@ -1033,6 +1036,7 @@ def process_inbound_task(
                         allow_moa_registry=allow_moa_registry,
                         include_process_in_final=normalize_reply_mode(user_reply_mode) == "detailed",
                         reply_mode=user_reply_mode,
+                        model=agent_model,
                     )
             finally:
                 if sender_staff_id:
@@ -1129,7 +1133,7 @@ def process_inbound_task(
 
         store.save(incoming.conversation_id, prompt, **store_kwargs)
         status = "ok"
-    except TaskInterrupted:
+    except TaskInterrupted as interrupt_exc:
         status = "interrupted"
         logger.info(
             "任务已中断 lane=%s conv=%s prompt=%s",
@@ -1138,6 +1142,11 @@ def process_inbound_task(
             redact_for_log(prompt),
         )
         interrupt_body = "⚠️ 你的任务已被中断。"
+        usage_footer = str(getattr(interrupt_exc, "usage_footer", "") or "").strip()
+        if usage_footer and usage_footer not in interrupt_body:
+            interrupt_body = interrupt_body.rstrip() + (
+                usage_footer if usage_footer.startswith("\n") else f"\n\n{usage_footer}"
+            )
         if stream_card is not None:
             stream_card.finish(interrupt_body)
         else:

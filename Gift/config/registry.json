@@ -53,6 +53,18 @@
       "command": "python3 Gift/gift_execute.py \\\n  --scene private \\\n  --sender <sender> \\\n  --receivers <receiver> \\\n  --gift-id <giftId> \\\n  --num 1 \\\n  --intimate-invite\n"
     },
     {
+      "id": "sing_contest_self_vote_gift",
+      "name": "歌唱大赛-房间内自投投票礼",
+      "category": "歌唱比赛",
+      "description": "Stage POST /v2/gift/send：房间内 sender=receivers=本人，礼物为 MSE Application/activityConfig.SingContest 的 giftIds[0]（当前 2005063271「2027 Yaahlan Voice Competition」，500钻）；须 allowSelfVote=true。**1 个礼物 = 1 票**。抓包对齐 userId=100465989 roomId=38826842 productId=2005063271。",
+      "prompts": [
+        "歌唱大赛 <userId|userId> 房间内自投投票礼 <num|票数> 票",
+        "SingContest 用户 <userId> 自己给自己送投票礼物增加 <num> 票",
+        "100465989 房间内自投 1 个投票礼加 1 票"
+      ],
+      "command": "python3 Gift/scripts/sing_contest_self_vote_gift.py \\\n  --user-id <userId> \\\n  --num <num>\n"
+    },
+    {
       "id": "stage_gift_probe",
       "name": "Stage送礼-探测",
       "category": "Stage送礼（/v2/gift/send）",

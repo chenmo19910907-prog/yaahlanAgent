@@ -10,7 +10,7 @@ from pathlib import Path
 MSE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(MSE_DIR))
 
-from mse.mutate import parse_mse_error, plan_config_patch  # noqa: E402
+from mse.mutate import parse_mse_error, pick_config_item, plan_config_patch  # noqa: E402
 
 
 class MseMutateTests(unittest.TestCase):
@@ -27,6 +27,14 @@ class MseMutateTests(unittest.TestCase):
         self.assertEqual(current, '{"a": 1, "b": 2}')
         self.assertIn('"a": 3', new_value)
         self.assertEqual(len(changes), 1)
+
+    def test_pick_config_item_exact_over_prefix(self) -> None:
+        items = [
+            {"configKey": "themeActivityConfigQA", "id": 1},
+            {"configKey": "themeActivityConfig", "id": 2},
+        ]
+        picked = pick_config_item(items, "themeActivityConfig")
+        self.assertEqual(picked["id"], 2)
 
 
 if __name__ == "__main__":

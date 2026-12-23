@@ -144,6 +144,25 @@ def plan_config_patch(
     return new_value, changes, current_value
 
 
+def pick_config_item(items: list[dict[str, Any]], config_key: str) -> dict[str, Any]:
+    """盘古按 key 查询常为前缀/子串匹配，须优先精确匹配 configKey。"""
+    key = (config_key or "").strip()
+    if not items:
+        raise RuntimeError(f"未找到 configKey={config_key}")
+    exact = [item for item in items if str(item.get("configKey") or "") == key]
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        raise RuntimeError(f"configKey={key} 存在多条精确匹配")
+    if len(items) == 1:
+        return items[0]
+    keys = [str(item.get("configKey") or "") for item in items]
+    raise RuntimeError(
+        f"configKey={key} 未精确匹配（API 返回 {len(items)} 条：{keys}），"
+        "可能存在更长 key 前缀冲突，例如 themeActivityConfig 与 themeActivityConfigQA"
+    )
+
+
 def fetch_config_item(
     ctx: MseContext,
     *,
@@ -162,9 +181,7 @@ def fetch_config_item(
         config_key=config_key,
         timeout_s=ctx.timeout_s,
     )
-    if not items:
-        raise RuntimeError(f"未找到 configKey={config_key}")
-    return items[0], display_namespace
+    return pick_config_item(items, config_key), display_namespace
 
 
 def mse_save_config(

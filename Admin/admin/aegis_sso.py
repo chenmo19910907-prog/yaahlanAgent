@@ -456,6 +456,33 @@ def refresh_moa_env_online() -> SSOLoginResult:
     return result
 
 
+def _cookie_get_part(cookie: str, name: str) -> str:
+    """从 Cookie 字符串取单个名值（不含分号）。"""
+    prefix = f"{name}="
+    for seg in (cookie or "").split(";"):
+        seg = seg.strip()
+        if seg.startswith(prefix):
+            return seg[len(prefix) :].strip()
+    return ""
+
+
+def _merge_cookie_strings(new_cookie: str, previous_cookie: str, *, preserve_names: tuple[str, ...]) -> str:
+    """刷新后保留旧 Cookie 中仍需要的字段（如 tunnel_login_session）。"""
+    parts: dict[str, str] = {}
+    for cookie in (previous_cookie, new_cookie):
+        for seg in (cookie or "").split(";"):
+            seg = seg.strip()
+            if not seg or "=" not in seg:
+                continue
+            k, v = seg.split("=", 1)
+            parts[k.strip()] = v.strip()
+    for name in preserve_names:
+        old_val = _cookie_get_part(previous_cookie, name)
+        if old_val and name not in parts:
+            parts[name] = old_val
+    return "; ".join(f"{k}={v}" for k, v in parts.items())
+
+
 def update_env_local(
     env_file: str | Path,
     updates: dict[str, str],
@@ -545,6 +572,23 @@ def auto_refresh_moa(env_file: str | Path | None = None, *, online: bool = False
     if env_file is None:
         repo_root = Path(__file__).resolve().parents[2]
         env_file = repo_root / "online" / ".env.local" if online else repo_root / "MOA" / ".env.local"
+
+    previous_moa = ""
+    if Path(env_file).is_file():
+        for line in Path(env_file).read_text(encoding="utf-8").splitlines():
+            key = "MOA_ONLINE_COOKIE" if online else "MOA_COOKIE"
+            if line.strip().startswith(f"{key}="):
+                previous_moa = line.split("=", 1)[1].strip()
+                break
+    cookie_str = _merge_cookie_strings(
+        cookie_str,
+        previous_moa,
+        preserve_names=("tunnel_login_session",),
+    )
+    os.environ["MOA_COOKIE" if not online else "MOA_ONLINE_COOKIE"] = cookie_str
+    if _cookie_get_part(cookie_str, "tunnel_login_session"):
+        tunnel_only = f"tunnel_login_session={_cookie_get_part(cookie_str, 'tunnel_login_session')}"
+        os.environ["TUNNEL_COOKIE" if not online else "TUNNEL_ONLINE_COOKIE"] = tunnel_only
 
     if online:
         updates: dict[str, str] = {"MOA_ONLINE_COOKIE": cookie_str}

@@ -29,34 +29,11 @@ PLATFORM_DIR = WEB_AGENT_DIR.parent
 REPO_ROOT = PLATFORM_DIR.parent
 
 
-def _python_can_import_cursor_sdk(python: Path) -> bool:
-    try:
-        proc = subprocess.run(
-            [str(python), "-c", "import cursor_sdk"],
-            capture_output=True,
-            timeout=5,
-            check=False,
-        )
-        return proc.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 def _resolve_python_executable() -> str:
-    """优先已安装 cursor-sdk 的 venv，避免子进程 import 失败立即退出。"""
-    candidates = (
-        REPO_ROOT / ".venv" / "bin" / "python3",
-        PLATFORM_DIR / "dingtalk_gateway" / ".venv" / "bin" / "python3",
-    )
-    fallback: str | None = None
-    for path in candidates:
-        if not path.is_file() or not os.access(path, os.X_OK):
-            continue
-        resolved = str(path)
-        if _python_can_import_cursor_sdk(path):
-            return resolved
-        fallback = fallback or resolved
-    return fallback or sys.executable
+    """worker 子进程须同时具备 cursor_sdk 与 requests（钉钉私聊）。"""
+    from web_agent_worker_python import resolve_worker_python_executable
+
+    return resolve_worker_python_executable()
 GATEWAY_DIR = PLATFORM_DIR / "dingtalk_gateway"
 SCRIPTS_DIR = PLATFORM_DIR / "scripts"
 
@@ -120,6 +97,8 @@ from web_file_store import (  # noqa: E402
 from analytics_store import get_analytics_store, record_chat_send  # noqa: E402
 from cursor_usage import (  # noqa: E402
     CursorAuthError,
+    clear_account_today_live_cache,
+    clear_account_usage_daily_cache,
     clear_user_today_live_cache,
     clear_user_usage_daily_cache,
     get_usage_date_bounds,
@@ -155,13 +134,27 @@ from web_admin_apply import (  # noqa: E402
     submit_application,
 )
 from web_new_member_notify import spawn_maybe_notify_new_member  # noqa: E402
+from web_collaborator_notify import spawn_notify_collaborator_changes  # noqa: E402
 from web_admin_audit_log import append_admin_audit_entry, list_admin_audit_entries  # noqa: E402
 from web_service_restart import execute_service_restart, format_service_restart_summary  # noqa: E402
 from web_moa_call_log import list_moa_call_entries, list_moa_call_log_operators  # noqa: E402
-from web_call_log_replay import execute_replay, replay_spec  # noqa: E402
+from web_call_log_replay import (  # noqa: E402
+    execute_replay_resolve,
+    list_replayable_capabilities,
+    replay_spec_resolve,
+    warm_replayable_capabilities_cache,
+)
 from web_code_testcase_review import code_testcase_review_scenarios_payload  # noqa: E402
 from web_code_multilang_review import code_multilang_review_scenarios_payload  # noqa: E402
-from web_guild_pangu import guild_pangu_current_payload, guild_pangu_scenarios_payload  # noqa: E402
+from web_guild_pangu import (  # noqa: E402
+    dealer_pangu_current_payload,
+    dealer_pangu_scenarios_payload,
+    dealer_pangu_trade_union_fixed_hint,
+    guild_pangu_current_payload,
+    guild_pangu_scenarios_payload,
+    yaha_pangu_current_payload,
+    yaha_pangu_scenarios_payload,
+)
 from web_admin_manage import (  # noqa: E402
     enrich_selectable_users_with_admin_roles,
     list_admin_users,
@@ -178,6 +171,7 @@ from web_super_admin_user_profile import (  # noqa: E402
 from web_auth import authorize_request, auth_enabled, logout_current_session, _effective_client_ip  # noqa: E402
 from web_otp_auth import (  # noqa: E402
     WEB_LOGIN_PHRASE,
+    _cookie_secure_flag,
     current_web_user,
     get_web_otp_store,
     is_public_auth_path,
@@ -185,9 +179,20 @@ from web_otp_auth import (  # noqa: E402
     set_session_cookie,
 )
 from web_dingtalk_oauth import (  # noqa: E402
+    SCAN_STATE_COOKIE,
+    build_scan_authorize_url,
+    clear_scan_state_cookie_header,
+    cookie_header_value,
     dingtalk_oauth_enabled,
     dingtalk_oauth_public_config,
+    dingtalk_scan_login_enabled,
+    is_scan_callback_request,
     login_with_auth_code,
+    login_with_scan_code,
+    new_scan_oauth_state,
+    parse_scan_callback_query,
+    scan_state_cookie_header,
+    scan_states_match,
 )
 from web_favicon_proxy import fetch_favicon  # noqa: E402
 from service_agent_webhook import SIGNATURE_HEADER, handle_webhook_body  # noqa: E402
@@ -220,6 +225,15 @@ from bookmarks_store import (  # noqa: E402
     normalize_bookmarks_payload as _normalize_bookmarks_payload,
     save_bookmarks as _save_bookmarks,
 )
+from direct_caps_favorites_store import (  # noqa: E402
+    clear_direct_caps_favorites_sync_pending as _clear_direct_caps_favorites_sync_pending,
+    favorite_keys_for_response as _direct_caps_favorite_keys_for_response,
+    load_direct_caps_favorites as _load_direct_caps_favorites,
+    load_direct_caps_favorites_sync_pending as _load_direct_caps_favorites_sync_pending,
+    normalize_direct_caps_favorites_payload as _normalize_direct_caps_favorites_payload,
+    request_direct_caps_favorites_sync as _request_direct_caps_favorites_sync,
+    save_direct_caps_favorites as _save_direct_caps_favorites,
+)
 from catalog_nav_store import (  # noqa: E402
     catalog_nav_for_response as _catalog_nav_for_response,
     load_catalog_nav as _load_catalog_nav,
@@ -234,6 +248,13 @@ from catalog_registry_store import (  # noqa: E402
     normalize_catalog_prompt_save_body as _normalize_catalog_prompt_save_body,
     update_registry_item_name as _update_registry_item_name,
     update_registry_item_prompts as _update_registry_item_prompts,
+)
+from playbook_guide_store import (  # noqa: E402
+    load_guide_markdown as _load_playbook_guide_markdown,
+    normalize_guide_asset_body as _normalize_playbook_guide_asset_body,
+    normalize_guide_save_body as _normalize_playbook_guide_save_body,
+    save_guide_asset as _save_playbook_guide_asset,
+    save_guide_markdown as _save_playbook_guide_markdown,
 )
 from message_board_store import (  # noqa: E402
     create_message as _create_message_board_entry,
@@ -292,6 +313,115 @@ def _inject_analytics_script(html: str) -> str:
     if "</body>" in html:
         return html.replace("</body>", f"{ANALYTICS_SCRIPT_TAG}\n</body>", 1)
     return html + ANALYTICS_SCRIPT_TAG
+
+
+_DIRECT_CAPS_FAVORITES_SYNC_SCRIPT = """
+<script>
+(function waDirectCapsFavoritesSyncPoll() {
+  var LEGACY_KEY = 'web_agent_direct_caps_favorites_v1';
+  var tries = 0;
+  var MAX = 180;
+  function readKeys() {
+    var keys = [];
+    try {
+      if (typeof window.__callLogDirectCapsFavoriteKeysForSync === 'function') {
+        keys = window.__callLogDirectCapsFavoriteKeysForSync() || [];
+      }
+    } catch (_e) { /* ignore */ }
+    if (keys.length) return keys;
+    try {
+      var raw = localStorage.getItem(LEGACY_KEY);
+      if (raw) keys = JSON.parse(raw);
+    } catch (_e2) { /* ignore */ }
+    return Array.isArray(keys) ? keys : [];
+  }
+  function tick() {
+    if (++tries > MAX) return;
+    fetch('/api/moa/call-log/direct-caps-favorites/sync-pending', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data || !data.pending) {
+          setTimeout(tick, 800);
+          return;
+        }
+        var keys = readKeys();
+        if (!keys.length) {
+          setTimeout(tick, 1000);
+          return;
+        }
+        return fetch('/api/moa/call-log/direct-caps-favorites', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keys: keys }),
+        }).then(function (res) {
+          if (!res.ok) throw new Error('save failed');
+          return res.json();
+        }).then(function () {
+          return fetch('/api/moa/call-log/direct-caps-favorites/sync-complete', {
+            method: 'POST',
+            credentials: 'same-origin',
+          });
+        }).then(function () {
+          try { localStorage.removeItem(LEGACY_KEY); } catch (_e3) { /* ignore */ }
+        }).catch(function () { setTimeout(tick, 1200); });
+      })
+      .catch(function () { setTimeout(tick, 1200); });
+  }
+  setTimeout(tick, 400);
+})();
+</script>
+""".strip()
+
+
+def _inject_direct_caps_favorites_sync_script(html: str) -> str:
+    if "waDirectCapsFavoritesSyncPoll" in html:
+        return html
+    if "</body>" in html:
+        return html.replace("</body>", f"{_DIRECT_CAPS_FAVORITES_SYNC_SCRIPT}\n</body>", 1)
+    return html + _DIRECT_CAPS_FAVORITES_SYNC_SCRIPT
+
+
+_MOBILE_OVERLAY_START = "<!-- @wa-mobile-overlay-defer-start@ -->"
+_MOBILE_OVERLAY_END = "<!-- @wa-mobile-overlay-defer-end@ -->"
+
+
+def _strip_mobile_chat_overlays(html: str) -> str:
+    """手机首屏：去掉工具台/设置等 ~40KB 同步 DOM，改 idle 后拉 fragment。"""
+    if _MOBILE_OVERLAY_START not in html or _MOBILE_OVERLAY_END not in html:
+        return html
+    i = html.index(_MOBILE_OVERLAY_START)
+    j = html.index(_MOBILE_OVERLAY_END, i)
+    replacement = (
+        f"{_MOBILE_OVERLAY_START}\n"
+        '<div id="wa-overlay-defer-host"></div>\n'
+        "</div>\n"
+        '<script src="mobile-overlay-loader.js?v=20251126f" defer></script>\n'
+        f"{_MOBILE_OVERLAY_END}"
+    )
+    return html[:i] + replacement + html[j + len(_MOBILE_OVERLAY_END) :]
+
+
+def _serve_chat_html(handler: SimpleHTTPRequestHandler, query: str) -> None:
+    target = WEB_AGENT_DIR / "chat.html"
+    if not target.is_file():
+        handler.send_error(HTTPStatus.NOT_FOUND, "chat.html not found")
+        return
+    qs = parse_qs(query)
+    mobile = qs.get("mobile", [""])[0] == "1"
+    html = target.read_text(encoding="utf-8")
+    if mobile:
+        html = _strip_mobile_chat_overlays(html)
+    html = _inject_analytics_script(html)
+    html = _inject_direct_caps_favorites_sync_script(html)
+    data = html.encode("utf-8")
+    handler.send_response(HTTPStatus.OK)
+    handler.send_header("Content-Type", "text/html; charset=utf-8")
+    handler.send_header("Content-Length", str(len(data)))
+    handler.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+    handler.send_header("Pragma", "no-cache")
+    handler.end_headers()
+    handler.wfile.write(data)
 
 
 def _record_analytics(
@@ -393,6 +523,13 @@ def _handle_catalog_nav_save(handler: SimpleHTTPRequestHandler, body: Any) -> No
         modules,
         include_playbook=False,
     )
+    # 折叠态仅存浏览器 localStorage；保存分组树时不要改写全局 collapsed
+    if not isinstance(body, dict) or "collapsed" not in body:
+        old_collapsed = stored_nav.get("collapsed")
+        if isinstance(old_collapsed, list):
+            normalized["collapsed"] = [
+                str(x).strip() for x in old_collapsed if str(x).strip()
+            ]
     try:
         _save_catalog_nav(normalized)
     except OSError as exc:
@@ -467,6 +604,62 @@ def _handle_catalog_prompt_save(handler: SimpleHTTPRequestHandler, body: Any) ->
     return _json_response(handler, {"ok": True, "prompts": new_prompts})
 
 
+def _handle_playbook_guide_get(handler: SimpleHTTPRequestHandler, playbook_id: str) -> None:
+    pid = str(playbook_id or "").strip()
+    if not pid:
+        return _json_response(handler, {"error": "missing playbookId"}, 400)
+    try:
+        markdown = _load_playbook_guide_markdown(pid)
+    except ValueError as exc:
+        return _json_response(handler, {"error": str(exc)}, 400)
+    except OSError as exc:
+        logger.exception("读取 playbook guide 失败")
+        return _json_response(handler, {"error": str(exc)}, 500)
+    return _json_response(handler, {"ok": True, "playbookId": pid, "markdown": markdown})
+
+
+def _handle_playbook_guide_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _bookmarks_auth_ok(handler)
+    if not ok:
+        return _json_response(handler, {"error": err}, 401)
+    normalized = _normalize_playbook_guide_save_body(body)
+    if normalized is None:
+        return _json_response(handler, {"error": "invalid playbook guide payload"}, 400)
+    try:
+        _save_playbook_guide_markdown(normalized["playbook_id"], normalized["markdown"])
+    except ValueError as exc:
+        return _json_response(handler, {"error": str(exc)}, 400)
+    except OSError as exc:
+        logger.exception("保存 playbook guide 失败")
+        return _json_response(handler, {"error": f"保存失败：{exc}"}, 500)
+    return _json_response(
+        handler,
+        {"ok": True, "playbookId": normalized["playbook_id"]},
+    )
+
+
+def _handle_playbook_guide_asset_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _bookmarks_auth_ok(handler)
+    if not ok:
+        return _json_response(handler, {"error": err}, 401)
+    normalized = _normalize_playbook_guide_asset_body(body)
+    if normalized is None:
+        return _json_response(handler, {"error": "invalid asset payload"}, 400)
+    try:
+        saved = _save_playbook_guide_asset(
+            normalized["playbook_id"],
+            filename=str(normalized.get("filename") or ""),
+            data_base64=str(normalized.get("data_base64") or ""),
+            mime=str(normalized.get("mime") or ""),
+        )
+    except ValueError as exc:
+        return _json_response(handler, {"error": str(exc)}, 400)
+    except OSError as exc:
+        logger.exception("保存 playbook guide 图片失败")
+        return _json_response(handler, {"error": str(exc)}, 500)
+    return _json_response(handler, {"ok": True, **saved})
+
+
 def _handle_bookmarks_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
     ok, err = _bookmarks_auth_ok(handler)
     if not ok:
@@ -480,6 +673,69 @@ def _handle_bookmarks_save(handler: SimpleHTTPRequestHandler, body: Any) -> None
         logger.exception("保存 bookmarks.json 失败")
         return _json_response(handler, {"error": f"保存失败：{exc}"}, 500)
     return _json_response(handler, {"ok": True, "bookmarks": normalized})
+
+
+def _handle_direct_caps_favorites_save(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _catalog_nav_auth_ok(handler, require_super_admin=True)
+    if not ok:
+        status = 403 if otp_auth_enabled() and current_web_user(handler) is not None else 401
+        return _json_response(handler, {"error": err or "仅超级管理员可修改常用"}, status)
+    normalized = _normalize_direct_caps_favorites_payload(body)
+    if normalized is None:
+        return _json_response(handler, {"error": "invalid direct caps favorites payload"}, 400)
+    from direct_caps_favorites_store import (  # noqa: PLC0415
+        resolve_direct_caps_favorite_keys,
+    )
+
+    resolved_keys = resolve_direct_caps_favorite_keys(normalized.get("keys") or [])
+    normalized = {"version": 1, "keys": resolved_keys}
+    try:
+        _save_direct_caps_favorites(normalized)
+    except OSError as exc:
+        logger.exception("保存 direct_caps_favorites.json 失败")
+        return _json_response(handler, {"error": f"保存失败：{exc}"}, 500)
+    if normalized.get("keys"):
+        _clear_direct_caps_favorites_sync_pending()
+    return _json_response(handler, {"ok": True, "favoriteKeys": resolved_keys})
+
+
+def _handle_direct_caps_favorites_sync_pending_get(handler: SimpleHTTPRequestHandler) -> None:
+    pending = _load_direct_caps_favorites_sync_pending()
+    server_keys = _direct_caps_favorite_keys_for_response()
+    return _json_response(
+        handler,
+        {
+            "pending": bool(pending.get("pending")),
+            "requested_at": pending.get("requested_at") or "",
+            "serverKeysCount": len(server_keys),
+        },
+    )
+
+
+def _handle_direct_caps_favorites_sync_request(handler: SimpleHTTPRequestHandler, body: Any) -> None:
+    ok, err = _catalog_nav_auth_ok(handler, require_super_admin=True)
+    if not ok:
+        status = 403 if otp_auth_enabled() and current_web_user(handler) is not None else 401
+        return _json_response(handler, {"error": err or "仅超级管理员可触发同步"}, status)
+    user = current_web_user(handler)
+    staff_id = user.staff_id if user is not None else ""
+    if isinstance(body, dict) and str(body.get("staff_id") or "").strip():
+        staff_id = str(body.get("staff_id") or "").strip()
+    try:
+        _request_direct_caps_favorites_sync(staff_id=staff_id)
+    except OSError as exc:
+        logger.exception("写入 direct_caps_favorites_sync_pending 失败")
+        return _json_response(handler, {"error": f"写入失败：{exc}"}, 500)
+    return _json_response(handler, {"ok": True, "pending": True})
+
+
+def _handle_direct_caps_favorites_sync_complete(handler: SimpleHTTPRequestHandler) -> None:
+    ok, err = _catalog_nav_auth_ok(handler, require_super_admin=True)
+    if not ok:
+        status = 403 if otp_auth_enabled() and current_web_user(handler) is not None else 401
+        return _json_response(handler, {"error": err or "仅超级管理员可确认同步"}, status)
+    _clear_direct_caps_favorites_sync_pending()
+    return _json_response(handler, {"ok": True, "pending": False})
 
 
 def _handle_bookmarks_import_legacy(handler: SimpleHTTPRequestHandler, body: Any) -> None:
@@ -1087,10 +1343,26 @@ def _notify_run_interrupted(run: ActiveRun, text: str) -> bool:
             return False
         run.cancel_notified = True
         run.final_text = body
-    run.emit_event({"type": "done", "text": body})
+    done_evt: dict[str, Any] = {"type": "done", "text": body, "run_id": run.run_id}
+    if (run.last_terminal_text or "").strip():
+        done_evt["terminal_text"] = run.last_terminal_text
+        done_evt["terminal_seq"] = run.last_terminal_seq
+    run.emit_event(done_evt)
     run.done.set()
     RUN_MANAGER.release_session(run)
     return True
+
+
+def _append_interrupt_usage_footer(run_id: str, body: str) -> str:
+    """中断回复追加本次 Included 消耗尾注（失败则原样返回）。"""
+    try:
+        from cursor_usage_run_delta import append_usage_footer, footer_for_interrupted_run
+
+        footer = footer_for_interrupted_run(run_id, wait_s=12.0)
+        return append_usage_footer(body, footer)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("中断用量尾注失败 run=%s: %s", run_id, exc)
+        return body
 
 
 def _interrupt_active_run(run: ActiveRun) -> bool:
@@ -1110,10 +1382,17 @@ def _interrupt_active_run(run: ActiveRun) -> bool:
         stream_markdown=run.last_markdown,
         batch_line=run.last_batch_line,
         external_line=run.last_external_line,
+        terminal_text=run.last_terminal_text,
     )
+    interrupt_body = _append_interrupt_usage_footer(run.run_id, interrupt_body)
     _notify_run_interrupted(run, interrupt_body)
     if run.final_text:
-        get_session_store().append_message(run.session_id, "assistant", run.final_text)
+        get_session_store().append_message(
+            run.session_id,
+            "assistant",
+            run.final_text,
+            run_id=run.run_id,
+        )
 
     meta = store.get_run(run.run_id)
     extra_roots: list[int] = []
@@ -1368,7 +1647,9 @@ def _finalize_cancelled_run(meta: RunMeta) -> None:
         stream_markdown=snap.last_markdown,
         batch_line=snap.last_batch_line,
         external_line=snap.last_external_line,
+        terminal_text=snap.last_terminal_text,
     )
+    body = _append_interrupt_usage_footer(meta.run_id, body)
     body = finalize_web_reply_text(
         body,
         0.0,
@@ -1377,7 +1658,12 @@ def _finalize_cancelled_run(meta: RunMeta) -> None:
         reply_mode=meta.reply_mode,
         user_key=user_key,
     )
-    get_session_store().append_message(meta.session_id, "assistant", body)
+    get_session_store().append_message(
+        meta.session_id,
+        "assistant",
+        body,
+        run_id=meta.run_id,
+    )
     store.append_event(meta.run_id, {"type": "done", "text": body})
     store.mark_status(meta.run_id, RUN_STATUS_INTERRUPTED)
     if not snap.final_text:
@@ -1418,6 +1704,7 @@ def _finalize_orphan_run(meta: RunMeta) -> None:
         stream_markdown=snap.last_markdown,
         batch_line=snap.last_batch_line,
         external_line=snap.last_external_line,
+        terminal_text=snap.last_terminal_text,
     )
     err_text = finalize_web_reply_text(
         err_body,
@@ -1807,6 +2094,109 @@ def _resolve_active_run_for_session(session_id: str) -> ActiveRun | None:
     if store.is_worker_alive(meta.run_id):
         return recovered
     return None
+
+
+def _redirect_response(
+    handler: SimpleHTTPRequestHandler,
+    location: str,
+    *,
+    extra_cookies: list[str] | None = None,
+    session_token: str | None = None,
+) -> None:
+    handler.send_response(HTTPStatus.FOUND)
+    handler.send_header("Location", location)
+    handler.send_header("Cache-Control", "no-store")
+    if session_token:
+        set_session_cookie(handler, session_token)
+    for cookie in extra_cookies or []:
+        handler.send_header("Set-Cookie", cookie)
+    handler.send_header("Content-Length", "0")
+    handler.end_headers()
+
+
+def _login_error_redirect(message: str) -> str:
+    return "/login.html?oauth_error=" + quote(message or "钉钉登录失败")
+
+
+def _handle_dingtalk_scan_login_start(handler: SimpleHTTPRequestHandler) -> None:
+    if not dingtalk_scan_login_enabled():
+        _redirect_response(handler, _login_error_redirect("钉钉扫码登录未启用"))
+        return
+    state = new_scan_oauth_state()
+    secure = _cookie_secure_flag(handler)
+    _redirect_response(
+        handler,
+        build_scan_authorize_url(state),
+        extra_cookies=[scan_state_cookie_header(state, secure=secure)],
+    )
+
+
+def _handle_dingtalk_scan_callback(handler: SimpleHTTPRequestHandler, query: str) -> None:
+    secure = _cookie_secure_flag(handler)
+    clear_cookie = clear_scan_state_cookie_header(secure=secure)
+    code, state, parse_err = parse_scan_callback_query(query)
+    if parse_err:
+        _record_analytics(
+            handler,
+            event="login_fail",
+            page="/login.html",
+            props={"method": "dingtalk_scan"},
+        )
+        _redirect_response(
+            handler,
+            _login_error_redirect(parse_err),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    cookie_state = cookie_header_value(handler.headers.get("Cookie") or "", SCAN_STATE_COOKIE)
+    if not scan_states_match(cookie_state, state):
+        _record_analytics(
+            handler,
+            event="login_fail",
+            page="/login.html",
+            props={"method": "dingtalk_scan"},
+        )
+        _redirect_response(
+            handler,
+            _login_error_redirect("登录状态校验失败，请重新点击钉钉登录"),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    try:
+        token, user, err = login_with_scan_code(code)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("钉钉扫码登录异常")
+        _redirect_response(
+            handler,
+            _login_error_redirect(f"钉钉登录异常：{exc}"),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    if not token or user is None:
+        _record_analytics(
+            handler,
+            event="login_fail",
+            page="/login.html",
+            props={"method": "dingtalk_scan"},
+        )
+        _redirect_response(
+            handler,
+            _login_error_redirect(err or "钉钉登录失败"),
+            extra_cookies=[clear_cookie],
+        )
+        return
+    _record_analytics(
+        handler,
+        event="login_success",
+        page="/login.html",
+        props={"method": "dingtalk_scan"},
+    )
+    _redirect_response(
+        handler,
+        "/",
+        extra_cookies=[clear_cookie],
+        session_token=token,
+    )
 
 
 def _json_response(
@@ -2509,6 +2899,9 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             return
         path = raw_path.rstrip("/") or "/"
 
+        if is_scan_callback_request(path, parsed.query):
+            return _handle_dingtalk_scan_callback(self, parsed.query)
+
         if path in ("/login.html", "/login"):
             self.path = "/login.html"
             return super().do_GET()
@@ -2563,6 +2956,9 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
 
         if path == "/api/auth/dingtalk-config":
             return _json_response(self, dingtalk_oauth_public_config())
+
+        if path == "/api/auth/dingtalk-login":
+            return _handle_dingtalk_scan_login_start(self)
 
         if path == "/api/admin/apply/status":
             user = current_web_user(self)
@@ -2734,15 +3130,56 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 return _json_response(self, {"error": "未登录"}, 401)
             qs = parse_qs(parsed.query)
             entry_id = str((qs.get("id") or qs.get("entryId") or [""])[0]).strip()
-            if not entry_id:
-                return _json_response(self, {"error": "缺少 id"}, 400)
+            module_id = str((qs.get("moduleId") or qs.get("registryModuleId") or [""])[0]).strip()
+            capability_id = str((qs.get("capabilityId") or [""])[0]).strip()
+            if not entry_id and not (module_id and capability_id):
+                return _json_response(self, {"error": "缺少 id 或 moduleId+capabilityId"}, 400)
             try:
-                return _json_response(self, replay_spec(entry_id))
+                return _json_response(
+                    self,
+                    replay_spec_resolve(
+                        entry_id=entry_id,
+                        module_id=module_id,
+                        capability_id=capability_id,
+                    ),
+                )
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except Exception as exc:  # noqa: BLE001
-                logger.exception("replay-spec failed entry=%s", entry_id)
+                logger.exception(
+                    "replay-spec failed entry=%s module=%s cap=%s",
+                    entry_id,
+                    module_id,
+                    capability_id,
+                )
                 return _json_response(self, {"error": f"加载重跑参数失败：{exc}"}, 500)
+
+        if path == "/api/moa/call-log/replayable-capabilities":
+            user = current_web_user(self)
+            if user is None:
+                return _json_response(self, {"error": "未登录"}, 401)
+            qs = parse_qs(parsed.query)
+            try:
+                cap_limit = int(str((qs.get("limit") or ["200"])[0]).strip() or "200")
+            except ValueError:
+                cap_limit = 200
+            keyword = str((qs.get("q") or qs.get("keyword") or [""])[0]).strip()
+            fast_raw = str((qs.get("fast") or ["0"])[0]).strip().lower()
+            fast = fast_raw in ("1", "true", "yes")
+            try:
+                payload = list_replayable_capabilities(limit=cap_limit, keyword=keyword, fast=fast)
+                payload = dict(payload)
+                payload["favoriteKeys"] = _direct_caps_favorite_keys_for_response()
+                return _json_response(self, payload)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("replayable-capabilities failed")
+                return _json_response(self, {"error": f"加载直达能力失败：{exc}"}, 500)
+
+        if path == "/api/moa/call-log/direct-caps-favorites/sync-pending":
+            user = current_web_user(self)
+            if user is None:
+                return _json_response(self, {"error": "未登录"}, 401)
+            return _handle_direct_caps_favorites_sync_pending_get(self)
 
         if path == "/api/moa/call-log":
             user = current_web_user(self)
@@ -2805,6 +3242,9 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             self.path = "/chat.html"
             return super().do_GET()
 
+        if path == "/chat.html":
+            return _serve_chat_html(self, parsed.query)
+
         if path == KEYNOTE_URL_PREFIX or path == f"{KEYNOTE_URL_PREFIX}/":
             return self._serve_keynote_preview()
 
@@ -2833,7 +3273,12 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
-            return _json_response(self, get_usage_date_bounds(viewer.staff_id))
+            qs = parse_qs(parsed.query)
+            account_id = str((qs.get("accountId") or [""])[0]).strip()
+            return _json_response(
+                self,
+                get_usage_date_bounds(viewer.staff_id, account_id=account_id),
+            )
 
         if path == "/api/usage/me":
             viewer = current_web_user(self)
@@ -2843,6 +3288,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             range_key = str((qs.get("range") or ["day"])[0]).strip() or "day"
             start_date = str((qs.get("startDate") or [""])[0]).strip()
             end_date = str((qs.get("endDate") or [""])[0]).strip()
+            account_id = str((qs.get("accountId") or [""])[0]).strip()
             refresh_raw = str((qs.get("refresh") or ["0"])[0]).strip().lower()
             refresh = refresh_raw in ("1", "true", "yes")
             try:
@@ -2852,12 +3298,14 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         start_date=start_date,
                         end_date=end_date,
                         refresh=refresh,
+                        account_id=account_id,
                     )
                 else:
                     payload = summarize_cursor_user_usage(
                         viewer.staff_id,
                         range_key=range_key,
                         refresh=refresh,
+                        account_id=account_id,
                     )
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
@@ -2890,10 +3338,32 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
-            return _json_response(
-                self,
-                get_cursor_usage_store().status_for_staff(SHARED_USAGE_SCOPE),
-            )
+            payload = get_cursor_usage_store().status_for_staff(SHARED_USAGE_SCOPE)
+            try:
+                from cursor_usage_threshold_notify import resolve_bridge_usage_account
+
+                bridge_id, bridge_label, _bridge_email = resolve_bridge_usage_account()
+                if (bridge_id or "").strip():
+                    payload["bridgeAccountId"] = bridge_id.strip()
+                    payload["bridgeAccountLabel"] = (bridge_label or "").strip()
+            except Exception:
+                pass
+            return _json_response(self, payload)
+
+        if path == "/api/usage/accounts-included":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
+            from cursor_usage import list_accounts_included_request_usage
+
+            try:
+                rows = list_accounts_included_request_usage()
+            except Exception as exc:
+                logger.exception("accounts-included")
+                return _json_response(self, {"error": str(exc)}, 500)
+            return _json_response(self, {"accounts": rows})
 
         if path == f"{KEYNOTE_URL_PREFIX}/speech_scripts":
             return self._serve_keynote_file("speech_scripts.html")
@@ -2962,8 +3432,57 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 logger.exception("guild pangu current")
                 return _json_response(self, {"error": str(exc)}, 500)
 
+        if path == "/api/dealer/pangu/scenarios":
+            try:
+                return _json_response(self, dealer_pangu_scenarios_payload())
+            except (RuntimeError, ValueError) as exc:
+                logger.exception("dealer pangu scenarios")
+                return _json_response(self, {"error": str(exc)}, 500)
+
+        if path == "/api/dealer/pangu/current":
+            qs = parse_qs(parsed.query)
+            scenario_key = str((qs.get("scenario") or [""])[0]).strip()
+            try:
+                return _json_response(self, dealer_pangu_current_payload(scenario_key or None))
+            except (RuntimeError, KeyError) as exc:
+                logger.exception("dealer pangu current")
+                return _json_response(self, {"error": str(exc)}, 500)
+
+        if path == "/api/dealer/pangu/trade-union-fixed":
+            try:
+                return _json_response(self, dealer_pangu_trade_union_fixed_hint())
+            except RuntimeError as exc:
+                logger.exception("dealer pangu trade union fixed")
+                return _json_response(self, {"error": str(exc)}, 500)
+
+        if path == "/api/yaha/pangu/scenarios":
+            try:
+                return _json_response(self, yaha_pangu_scenarios_payload())
+            except (RuntimeError, ValueError) as exc:
+                logger.exception("yaha pangu scenarios")
+                return _json_response(self, {"error": str(exc)}, 500)
+
+        if path == "/api/yaha/pangu/current":
+            qs = parse_qs(parsed.query)
+            scenario_key = str((qs.get("scenario") or [""])[0]).strip()
+            try:
+                return _json_response(self, yaha_pangu_current_payload(scenario_key or None))
+            except (RuntimeError, KeyError) as exc:
+                logger.exception("yaha pangu current")
+                return _json_response(self, {"error": str(exc)}, 500)
+
+        if path == "/api/playbook-guide":
+            qs = parse_qs(parsed.query)
+            playbook_id = str((qs.get("playbookId") or qs.get("playbook_id") or [""])[0]).strip()
+            return _handle_playbook_guide_get(self, playbook_id)
+
         if path == "/api/catalog":
             try:
+                qs = parse_qs(parsed.query)
+                refresh_raw = str((qs.get("refresh") or ["0"])[0]).strip().lower()
+                force_refresh = refresh_raw in ("1", "true", "yes")
+                if force_refresh:
+                    _invalidate_catalog_cache()
                 data = _load_catalog_data_cached()
                 modules = data.get("modules") if isinstance(data.get("modules"), list) else []
                 data = dict(data)
@@ -2981,7 +3500,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         },
                     ],
                 )
-                if _if_none_match_satisfied(self, etag):
+                if not force_refresh and _if_none_match_satisfied(self, etag):
                     return _respond_not_modified(self, etag=etag)
                 return _json_response(self, data, etag=etag)
             except (OSError, ValueError, FileNotFoundError) as exc:
@@ -3332,15 +3851,18 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 before=before or None,
                 limit=limit,
             )
-            author_sessions = (
-                store.list_sessions(
-                    enrich_names=False,
-                    sync_derived_meta=False,
-                    readonly=True,
-                )
-                if session_meta.source == "dingtalk"
-                else None
-            )
+            known_labels: dict[str, str] = {}
+            try:
+                from dingtalk_user_lookup import collect_cached_staff_labels
+
+                known_labels = collect_cached_staff_labels([])
+            except Exception:  # noqa: BLE001
+                known_labels = {}
+            if session_meta.source == "dingtalk":
+                owner_id = (session_meta.dingtalk_owner_id or "").strip()
+                owner_label = (session_meta.dingtalk_label or "").strip()
+                if owner_id and owner_label:
+                    known_labels.setdefault(owner_id, owner_label)
             messages = []
             for msg in slice_msgs:
                 item: dict[str, object] = {
@@ -3358,7 +3880,8 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     author_id, author_label = resolve_user_message_author(
                         msg,
                         session_meta,
-                        sessions=author_sessions,
+                        known_labels=known_labels,
+                        try_api=False,
                     )
                     if author_id:
                         item["author_id"] = author_id
@@ -3369,6 +3892,8 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         item["author_id"] = msg.author_id
                     if msg.author_label:
                         item["author_label"] = msg.author_label
+                    if msg.run_id:
+                        item["run_id"] = msg.run_id
                 messages.append(item)
             try:
                 from dingtalk_user_lookup import enrich_user_messages_with_avatars
@@ -3419,6 +3944,24 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
         m = re.match(r"^/api/chat/stream/([a-f0-9]+)$", path)
         if m:
             return self._handle_sse(m.group(1))
+
+        m = re.match(r"^/api/runs/([a-f0-9]{12})/terminal$", path)
+        if m:
+            run_id = m.group(1)
+            run_store = get_run_store()
+            if run_store.get_run(run_id) is None:
+                return _json_response(self, {"error": "run not found"}, 404)
+            snap = run_store.get_snapshot(run_id)
+            if snap is None:
+                return _json_response(self, {"terminal_text": "", "terminal_seq": 0})
+            return _json_response(
+                self,
+                {
+                    "run_id": run_id,
+                    "terminal_text": str(getattr(snap, "last_terminal_text", "") or ""),
+                    "terminal_seq": int(getattr(snap, "last_terminal_seq", 0) or 0),
+                },
+            )
 
         return super().do_GET()
 
@@ -3482,9 +4025,13 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
             entry_id = str(body.get("entryId") or body.get("id") or "").strip()
+            module_id = str(body.get("registryModuleId") or body.get("moduleId") or "").strip()
+            capability_id = str(body.get("capabilityId") or "").strip()
             rows = body.get("paramsRows") or body.get("params") or []
             if not isinstance(rows, list):
                 return _json_response(self, {"error": "paramsRows 须为数组"}, 400)
+            if not entry_id and not (module_id and capability_id):
+                return _json_response(self, {"error": "缺少 entryId 或 moduleId+capabilityId"}, 400)
             session_id = str(body.get("sessionId") or "").strip()
             try:
                 timeout_sec = int(body.get("timeoutSec") or 180)
@@ -3493,8 +4040,10 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             staff_id = str(user.staff_id or "").strip()
             staff_name = str(user.display_name or staff_id).strip()
             try:
-                payload = execute_replay(
+                payload = execute_replay_resolve(
                     entry_id=entry_id,
+                    module_id=module_id,
+                    capability_id=capability_id,
                     params_rows=rows,
                     operator_staff_id=staff_id,
                     operator_name=staff_name,
@@ -3504,7 +4053,12 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except Exception as exc:  # noqa: BLE001
-                logger.exception("call-log replay failed entry=%s", entry_id)
+                logger.exception(
+                    "call-log replay failed entry=%s module=%s cap=%s",
+                    entry_id,
+                    module_id,
+                    capability_id,
+                )
                 return _json_response(self, {"error": f"重跑执行失败：{exc}"}, 500)
             return _json_response(self, payload)
 
@@ -4005,14 +4559,28 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
             try:
                 body = _read_json_body(self)
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
+            account_id = str(body.get("accountId") or "").strip()
+            label = body.get("label")
             session_token = body.get("sessionToken")
             cursor_email = body.get("cursorEmail")
-            if session_token is None and cursor_email is None:
-                return _json_response(self, {"error": "请提供 sessionToken 或 cursorEmail"}, 400)
+            cursor_api_key = body.get("cursorApiKey")
+            if (
+                session_token is None
+                and cursor_email is None
+                and cursor_api_key is None
+                and not account_id
+            ):
+                return _json_response(
+                    self,
+                    {"error": "请提供 sessionToken 或 cursorEmail"},
+                    400,
+                )
             try:
                 parsed = parse_cursor_session_input(str(session_token or ""))
                 normalized_token = parsed["sessionToken"] if session_token is not None else None
@@ -4025,14 +4593,25 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         workos_id=parsed_workos_id or "",
                     )
                 cred_store = get_cursor_usage_store()
-                old_creds = cred_store.get_credentials(SHARED_USAGE_SCOPE)
-                status = cred_store.upsert(
-                    SHARED_USAGE_SCOPE,
+                old_creds = (
+                    cred_store.get_account_credentials(account_id)
+                    if account_id
+                    else cred_store.get_credentials(SHARED_USAGE_SCOPE)
+                )
+                status = cred_store.upsert_account(
+                    account_id or None,
+                    label=str(label or "") if label is not None else None,
                     session_token=normalized_token if session_token is not None else None,
                     cursor_email=str(cursor_email or "") if cursor_email is not None else None,
+                    cursor_api_key=(
+                        str(cursor_api_key or "").strip()
+                        if cursor_api_key is not None
+                        else None
+                    ),
                     team_id=parsed_team_id if session_token is not None else None,
                     workos_id=parsed_workos_id if session_token is not None else None,
                 )
+                saved_id = str(status.get("accountId") or account_id or "").strip()
                 if should_clear_usage_cache_on_credential_update(
                     old_creds,
                     session_token=normalized_token if session_token is not None else None,
@@ -4040,13 +4619,43 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     team_id=parsed_team_id if session_token is not None else None,
                     workos_id=parsed_workos_id if session_token is not None else None,
                 ):
-                    clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
-                clear_user_today_live_cache(SHARED_USAGE_SCOPE)
+                    if saved_id:
+                        clear_account_usage_daily_cache(saved_id)
+                    else:
+                        clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
+                if saved_id:
+                    clear_account_today_live_cache(saved_id)
+                else:
+                    clear_user_today_live_cache(SHARED_USAGE_SCOPE)
             except CursorAuthError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except ValueError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             return _json_response(self, {"ok": True, **status})
+
+        if path == "/api/usage/switch-api-key":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            account_id = str(body.get("accountId") or "").strip()
+            if not account_id:
+                return _json_response(self, {"error": "请提供 accountId"}, 400)
+            try:
+                from cursor_usage_api_key_switch import manual_switch_cursor_api_key
+
+                result = manual_switch_cursor_api_key(account_id)
+            except ValueError as exc:
+                return _json_response(self, {"error": str(exc)}, 400)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("switch-api-key")
+                return _json_response(self, {"error": str(exc)}, 500)
+            return _json_response(self, {"ok": True, **result})
 
         if path == "/api/bookmarks":
             try:
@@ -4061,6 +4670,37 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
             return _handle_catalog_nav_save(self, body)
+
+        if path == "/api/playbook-guide":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_playbook_guide_save(self, body)
+
+        if path == "/api/playbook-guide/asset":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_playbook_guide_asset_save(self, body)
+
+        if path == "/api/moa/call-log/direct-caps-favorites":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_direct_caps_favorites_save(self, body)
+
+        if path == "/api/moa/call-log/direct-caps-favorites/sync-request":
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            return _handle_direct_caps_favorites_sync_request(self, body)
+
+        if path == "/api/moa/call-log/direct-caps-favorites/sync-complete":
+            return _handle_direct_caps_favorites_sync_complete(self)
 
         if path == "/api/catalog-prompt":
             try:
@@ -4205,7 +4845,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 page="/chat.html",
                 props={"session_id": run.session_id, "run_id": run.run_id},
             )
-            return _json_response(self, {"ok": True})
+            return _json_response(self, {"ok": True, "text": run.final_text or ""})
 
         self.send_error(HTTPStatus.NOT_FOUND)
 
@@ -4233,6 +4873,12 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 raw_ids = []
             collaborator_ids = [str(item).strip() for item in raw_ids if str(item).strip()]
             store = get_session_store()
+            prior_meta = store.get_session(session_id)
+            before_collab_ids: list[str] = []
+            session_title = ""
+            if prior_meta is not None:
+                before_collab_ids = list(prior_meta.web_collaborator_ids or [])
+                session_title = prior_meta.display_title()
             ok, err = store.set_web_collaborators(
                 session_id,
                 owner_id=viewer.staff_id,
@@ -4244,6 +4890,14 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             meta = store.get_session(session_id)
             if meta is None:
                 return _json_response(self, {"error": "session not found"}, 404)
+            spawn_notify_collaborator_changes(
+                session_id=session_id,
+                session_title=session_title or meta.display_title(),
+                before_ids=before_collab_ids,
+                after_ids=list(meta.web_collaborator_ids or []),
+                operator_staff_id=viewer.staff_id,
+                operator_display_name=viewer.display_name,
+            )
             try:
                 from dingtalk_user_lookup import collect_all_staff_labels
 
@@ -4379,13 +5033,65 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
         if m_board:
             return _handle_message_board_delete(self, m_board.group(1))
 
+        m_collab_leave = re.match(
+            rf"^/api/sessions/({SESSION_ID_PATTERN})/collaborators/self$",
+            path,
+        )
+        if m_collab_leave:
+            session_id = m_collab_leave.group(1)
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "unauthorized"}, 401)
+            store = get_session_store()
+            prior_meta = store.get_session(session_id)
+            if prior_meta is None:
+                return _json_response(self, {"error": "session not found"}, 404)
+            before_collab_ids = list(prior_meta.web_collaborator_ids or [])
+            session_title = prior_meta.display_title()
+            ok, err = store.leave_web_collaboration(
+                session_id,
+                staff_id=viewer.staff_id,
+            )
+            if not ok:
+                status = (
+                    403
+                    if err in ("forbidden", "not a collaborator")
+                    else 404
+                    if err == "session not found"
+                    else 400
+                )
+                return _json_response(self, {"error": err or "failed"}, status)
+            meta = store.get_session(session_id)
+            if meta is None:
+                return _json_response(self, {"error": "session not found"}, 404)
+            spawn_notify_collaborator_changes(
+                session_id=session_id,
+                session_title=session_title or meta.display_title(),
+                before_ids=before_collab_ids,
+                after_ids=list(meta.web_collaborator_ids or []),
+                operator_staff_id=viewer.staff_id,
+                operator_display_name=viewer.display_name,
+            )
+            _LITE_SESSIONS_CACHE.clear()
+            return _json_response(self, {"ok": True, "session_id": session_id})
+
         if path == "/api/usage/cursor-session":
             viewer = current_web_user(self)
             if viewer is None:
                 return _json_response(self, {"error": "请先登录"}, 401)
-            status = get_cursor_usage_store().clear(SHARED_USAGE_SCOPE)
-            clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
-            clear_user_today_live_cache(SHARED_USAGE_SCOPE)
+            if not is_super_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": "仅超级管理员可用"}, 403)
+            qs = parse_qs(parsed.query)
+            account_id = str((qs.get("accountId") or [""])[0]).strip()
+            cred_store = get_cursor_usage_store()
+            if account_id:
+                status = cred_store.delete_account(account_id)
+                clear_account_usage_daily_cache(account_id)
+                clear_account_today_live_cache(account_id)
+            else:
+                status = cred_store.clear(SHARED_USAGE_SCOPE)
+                clear_user_usage_daily_cache(SHARED_USAGE_SCOPE)
+                clear_user_today_live_cache(SHARED_USAGE_SCOPE)
             return _json_response(self, {"ok": True, **status})
 
         m = re.match(rf"^/api/sessions/({SESSION_ID_PATTERN})$", path)
@@ -4418,6 +5124,15 @@ def serve(host: str, port: int) -> None:
             logger.warning("超管资料卡发送记录回溯: %s", exc)
 
     threading.Thread(target=_backfill_super_admin_message_log, name="super-admin-msg-backfill", daemon=True).start()
+
+    def _warm_direct_caps_cache() -> None:
+        try:
+            warm_replayable_capabilities_cache()
+            logger.info("直达能力列表缓存已预热")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("直达能力列表缓存预热失败: %s", exc)
+
+    threading.Thread(target=_warm_direct_caps_cache, name="direct-caps-cache-warm", daemon=True).start()
     server = ThreadingHTTPServer((host, port), WebAgentHandler)
     print(f"Web Agent: http://{host}:{port}/")
 

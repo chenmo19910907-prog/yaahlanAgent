@@ -321,5 +321,151 @@ class CallLogReplayTests(unittest.TestCase):
         self.assertEqual(by_key["onMic"]["label"], "上麦数")
 
 
+    def test_list_replayable_capabilities_dedup(self) -> None:
+        from web_call_log_replay import list_replayable_capabilities
+
+        sample = [
+            {
+                "id": "e1",
+                "source": "admin",
+                "environment": "test",
+                "operation": "Admin 查询用户 100299850 详情",
+                "serviceUrl": "/admin/user/queryUserDetail",
+                "method": "POST",
+                "paramsSummary": "userId=100299850",
+                "callCount": 2,
+                "ts": "2026-11-01T10:00:00+00:00",
+            },
+            {
+                "id": "e2",
+                "source": "admin",
+                "environment": "test",
+                "operation": "Admin 查询用户 100465989 详情",
+                "serviceUrl": "/admin/user/queryUserDetail",
+                "method": "POST",
+                "paramsSummary": "userId=100465989",
+                "callCount": 1,
+                "ts": "2026-11-02T10:00:00+00:00",
+            },
+        ]
+        from web_call_log_replay import _REPLAYABLE_CAPS_CACHE
+
+        _REPLAYABLE_CAPS_CACHE["token"] = None
+        _REPLAYABLE_CAPS_CACHE["payload"] = None
+        with patch("web_call_log_replay._load_entries", return_value=sample):
+            with patch("web_moa_call_log.LOG_PATH") as mock_path:
+                mock_path.stat.return_value.st_mtime_ns = 1
+                payload = list_replayable_capabilities(limit=5000)
+        self.assertGreaterEqual(payload["total"], 1)
+        items = payload.get("items") or []
+        admin_query = [i for i in items if str(i.get("capabilityName") or "") == "用户-查询详情"]
+        self.assertTrue(admin_query)
+        self.assertGreaterEqual(admin_query[0].get("callCount"), 3)
+        self.assertEqual(admin_query[0].get("sampleEntryId"), "e2")
+        self.assertEqual(admin_query[0].get("functionalGroup"), "用户")
+
+    def test_list_includes_registry_caps_without_log(self) -> None:
+        from web_call_log_replay import _REPLAYABLE_CAPS_CACHE, list_replayable_capabilities
+
+        _REPLAYABLE_CAPS_CACHE["token"] = None
+        _REPLAYABLE_CAPS_CACHE["payload"] = None
+        with patch("web_call_log_replay._load_entries", return_value=[]):
+            payload = list_replayable_capabilities(limit=5000)
+        self.assertGreater(payload["total"], 50)
+        names = {str(i.get("capabilityName") or "") for i in payload.get("items") or []}
+        self.assertIn("钻石-查询余额", names)
+        self.assertIn("Stage送礼-房间内", names)
+
+    def test_replay_spec_for_capability_without_entry(self) -> None:
+        from web_call_log_replay import replay_spec_for_capability
+
+        spec = replay_spec_for_capability("moa", "diamond_query_account")
+        self.assertTrue(spec.get("canReplay"))
+        self.assertEqual(spec.get("capabilityName"), "钻石-查询余额")
+        rows = spec.get("paramsRows") or []
+        by_key = {r["key"]: r for r in rows}
+        self.assertIn("userId", by_key)
+        self.assertEqual(by_key["userId"].get("value"), "")
+        self.assertEqual(by_key["userId"].get("placeholder"), by_key["userId"].get("label"))
+
+    def test_list_fast_registry_skips_log_scan(self) -> None:
+        from web_call_log_replay import list_replayable_capabilities
+
+        with patch("web_call_log_replay._load_entries") as load_entries:
+            payload = list_replayable_capabilities(limit=200, fast=True)
+        load_entries.assert_not_called()
+        self.assertEqual(payload.get("listPhase"), "registry")
+        self.assertGreater(payload.get("total") or 0, 200)
+
+    def test_direct_caps_crud_name_only(self) -> None:
+        from web_call_log_replay import (
+            _capability_has_params,
+            _is_crud_direct_capability_name,
+            _is_direct_replay_capability,
+            load_catalog,
+        )
+
+        self.assertTrue(_is_crud_direct_capability_name("钻石-查询余额"))
+        self.assertTrue(_is_crud_direct_capability_name("用户-按手机号查 userId"))
+        self.assertFalse(_is_crud_direct_capability_name("Stage送礼-房间内"))
+        self.assertFalse(_is_crud_direct_capability_name("代码×用例交叉审查"))
+        _, caps = load_catalog()
+        gift = next((c for c in caps.values() if (c.name or "") == "Stage送礼-房间内"), None)
+        if gift is not None:
+            can, _ = _is_direct_replay_capability(gift)
+            if _capability_has_params(gift):
+                self.assertTrue(can)
+            else:
+                self.assertFalse(can)
+
+    def test_list_excludes_capabilities_without_params(self) -> None:
+        from web_call_log_replay import _REPLAYABLE_CAPS_CACHE, list_replayable_capabilities
+
+        _REPLAYABLE_CAPS_CACHE["token"] = None
+        _REPLAYABLE_CAPS_CACHE["payload"] = None
+        with patch("web_call_log_replay._load_entries", return_value=[]):
+            payload = list_replayable_capabilities(limit=5000)
+        names = {str(i.get("capabilityName") or "") for i in payload.get("items") or []}
+        self.assertIn("钻石-查询余额", names)
+        self.assertNotIn("礼物-查询列表", names)
+
+    def test_direct_caps_favorites_store(self) -> None:
+        from direct_caps_favorites_store import (
+            load_direct_caps_favorites,
+            normalize_direct_caps_favorites_payload,
+            save_direct_caps_favorites,
+        )
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fav.json"
+            save_direct_caps_favorites({"version": 1, "keys": []}, path=path)
+            self.assertEqual(load_direct_caps_favorites(path).get("keys"), [])
+            norm = normalize_direct_caps_favorites_payload({
+                "keys": ["c:moa:diamond_query", "bad", "", "c:moa:diamond_query", "e:abc"],
+            })
+            assert norm is not None
+            self.assertEqual(norm["keys"], ["c:moa:diamond_query", "e:abc"])
+            save_direct_caps_favorites(norm, path=path)
+            self.assertEqual(load_direct_caps_favorites(path)["keys"], ["c:moa:diamond_query", "e:abc"])
+
+    def test_functional_group_from_category(self) -> None:
+        from web_call_log_replay import _functional_group_for_cap, find_capability_for_entry
+
+        entry = {
+            "source": "moa",
+            "environment": "test",
+            "operation": "钻石-查询余额",
+            "serviceUrl": "/service/voga-base-service-middle-pay-stage",
+            "method": "queryUserAccount",
+            "paramsSummary": "userId=100218396",
+        }
+        cap = find_capability_for_entry(entry)
+        self.assertIsNotNone(cap)
+        assert cap is not None
+        self.assertEqual(_functional_group_for_cap(cap, "test"), "支付")
+
+
 if __name__ == "__main__":
     unittest.main()

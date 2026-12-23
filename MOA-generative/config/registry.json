@@ -44,6 +44,17 @@
       "command": "python3 workflow/workflow_execute.py run moa-generative-run \\\n  --service-url /service/yaahlan-trick/external/app-task \\\n  --method signIn \\\n  --body-file MOA-generative/templates/example-signIn.body.json"
     },
     {
+      "id": "moa_generative_signin_list",
+      "name": "签到-列表查询",
+      "catalog": false,
+      "category": "生成式活动任务（app-task）",
+      "description": "HTTP /yaahlan/sign/signInList → /service/yaahlan-trick/external/app-task + method signInList。查签到进度/验收；body 见 templates/example-signInList.body.json（默认 lang=zh）。",
+      "prompts": [
+        "查询用户<userId|userId>签到列表"
+      ],
+      "command": "python3 MOA-generative/scripts/run_generative_moa.py \\\n  --url /service/yaahlan-trick/external/app-task \\\n  --method signInList \\\n  --body-file MOA-generative/templates/example-signInList.body.json"
+    },
+    {
       "id": "moa_generative_like_example",
       "name": "生成式MOA-点赞示例",
       "catalog": false,

@@ -202,6 +202,17 @@
       "command": "python3 Admin/admin_execute.py \\\n  --reset-custom-prop-cooldown \\\n  --custom-prop-remote-id <userId> \\\n  --custom-prop-type HEADER_FRAME"
     },
     {
+      "id": "delete_custom_prop",
+      "name": "定制头像框-清除当前定制",
+      "category": "定制道具（yaahlan-admin）",
+      "description": "清除用户当前定制道具（deleteCustomProp；params=remoteId、propType）。头像框默认 HEADER_FRAME；上传新定制头像框前须先执行。测试环境偶发 ec=500 时可再 resetCoolDownProp。",
+      "prompts": [
+        "清除 <userId|用户 ID> 当前定制头像框",
+        "删除用户 <userId> HEADER_FRAME 定制装扮"
+      ],
+      "command": "python3 Admin/admin_execute.py \\\n  --delete-custom-prop \\\n  --custom-prop-remote-id <userId> \\\n  --custom-prop-type HEADER_FRAME"
+    },
+    {
       "id": "query_family",
       "name": "家族-查询信息",
       "category": "Admin家族（melon-gateway）",

@@ -191,37 +191,13 @@ def is_run_thread_alive(run_id: str) -> bool:
     return thread is not None and thread.is_alive()
 
 
-def _python_can_import_cursor_sdk(python: Path) -> bool:
-    try:
-        proc = subprocess.run(
-            [str(python), "-c", "import cursor_sdk"],
-            capture_output=True,
-            timeout=5,
-            check=False,
-        )
-        return proc.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 def _resolve_python_executable() -> str:
     global _PYTHON_EXECUTABLE
     if _PYTHON_EXECUTABLE:
         return _PYTHON_EXECUTABLE
-    candidates = (
-        GATEWAY_DIR / ".venv" / "bin" / "python3",
-        REPO_ROOT / ".venv" / "bin" / "python3",
-    )
-    fallback: str | None = None
-    for path in candidates:
-        if not path.is_file() or not os.access(path, os.X_OK):
-            continue
-        resolved = str(path)
-        if _python_can_import_cursor_sdk(path):
-            _PYTHON_EXECUTABLE = resolved
-            return resolved
-        fallback = fallback or resolved
-    _PYTHON_EXECUTABLE = fallback or sys.executable
+    from web_agent_worker_python import resolve_worker_python_executable
+
+    _PYTHON_EXECUTABLE = resolve_worker_python_executable()
     return _PYTHON_EXECUTABLE
 
 
@@ -388,6 +364,12 @@ def _execute_web_run_body(
         except (ImportError, OSError, ValueError):
             pass
     os.environ["WEB_AGENT_RUN_ID"] = run_id
+    try:
+        from cursor_usage_run_delta import capture_run_usage_before_async
+
+        capture_run_usage_before_async(run_id)
+    except Exception:  # noqa: BLE001
+        pass
     author_id = (getattr(meta, "author_id", None) or "").strip()
     author_label = (getattr(meta, "author_label", None) or "").strip()
     if author_id:
@@ -447,6 +429,18 @@ def _execute_web_run_body(
         terminal_seq += 1
         _emit(store, run_id, {"type": "terminal", "chunk": piece, "seq": terminal_seq})
 
+    def _terminal_fields_for_event() -> dict[str, Any]:
+        snap = store.get_snapshot(run_id)
+        if snap is None:
+            return {}
+        text = str(getattr(snap, "last_terminal_text", "") or "").strip()
+        if not text:
+            return {}
+        return {
+            "terminal_text": text,
+            "terminal_seq": int(getattr(snap, "last_terminal_seq", 0) or 0),
+        }
+
     def _append_assistant(text: str) -> list[dict[str, object]]:
         output_files = consume_pending_outputs(session_id)
         file_payload = [item.to_message_dict() for item in output_files]
@@ -454,6 +448,7 @@ def _execute_web_run_body(
             session_id,
             text,
             files=file_payload,
+            run_id=run_id,
         ):
             return file_payload
         session_store.append_message(
@@ -461,8 +456,19 @@ def _execute_web_run_body(
             "assistant",
             text,
             files=file_payload,
+            run_id=run_id,
         )
         return file_payload
+
+    def _finalize_run_reply(body: str, elapsed: float, *, run_status: str) -> str:
+        return finalize_web_reply_text(
+            body,
+            elapsed,
+            task_kind=task_kind,
+            prompt=meta.message,
+            reply_mode=meta.reply_mode,
+            user_key=user_key,
+        )
 
     try:
         from command_router import try_route  # noqa: WPS433
@@ -482,14 +488,7 @@ def _execute_web_run_body(
                 reply_files: list[dict[str, object]] = []
             else:
                 body = routed.output or "任务已完成。"
-                final_text = finalize_web_reply_text(
-                    body,
-                    elapsed,
-                    task_kind=task_kind,
-                    prompt=meta.message,
-                    reply_mode=meta.reply_mode,
-                    user_key=user_key,
-                )
+                final_text = _finalize_run_reply(body, elapsed, run_status=RUN_STATUS_DONE)
                 reply_files = _append_assistant(final_text)
             fresh_meta = store.get_run(run_id) or meta
             dingtalk_push = (
@@ -497,7 +496,12 @@ def _execute_web_run_body(
                 if defer_restart
                 else _maybe_push_result_to_dingtalk(fresh_meta, final_text, success=True)
             )
-            done_event: dict[str, Any] = {"type": "done", "text": final_text}
+            done_event: dict[str, Any] = {
+                "type": "done",
+                "text": final_text,
+                "run_id": run_id,
+                **_terminal_fields_for_event(),
+            }
             if defer_restart:
                 done_event["deferred_web_agent_restart"] = True
             if reply_files:
@@ -537,18 +541,16 @@ def _execute_web_run_body(
         )
         elapsed = time.monotonic() - started_at
         body = final or last_markdown
-        final_text = finalize_web_reply_text(
-            body,
-            elapsed,
-            task_kind=task_kind,
-            prompt=meta.message,
-            reply_mode=meta.reply_mode,
-            user_key=user_key,
-        )
+        final_text = _finalize_run_reply(body, elapsed, run_status=RUN_STATUS_DONE)
         reply_files = _append_assistant(final_text)
         fresh_meta = store.get_run(run_id) or meta
         dingtalk_push = _maybe_push_result_to_dingtalk(fresh_meta, final_text, success=True)
-        done_event: dict[str, Any] = {"type": "done", "text": final_text}
+        done_event = {
+            "type": "done",
+            "text": final_text,
+            "run_id": run_id,
+            **_terminal_fields_for_event(),
+        }
         if reply_files:
             done_event["files"] = reply_files
         if dingtalk_push is not None:
@@ -559,25 +561,41 @@ def _execute_web_run_body(
         _record_chat_complete(meta, session_id=session_id, run_id=run_id, reply_text=final_text)
         status = "ok"
         return 0
-    except TaskInterrupted:
+    except TaskInterrupted as interrupt_exc:
         if user_key:
             kill_run_child_processes(user_key)
         elapsed = time.monotonic() - started_at
+        snap = store.get_snapshot(run_id)
+        terminal_text = str(getattr(snap, "last_terminal_text", "") or "") if snap else ""
         body = build_run_stop_reply(
             INTERRUPT_REPLY,
             user_key=user_key,
             stream_markdown=last_markdown,
+            batch_line=str(getattr(snap, "last_batch_line", "") or "") if snap else "",
+            external_line=str(getattr(snap, "last_external_line", "") or "") if snap else "",
+            terminal_text=terminal_text,
         )
-        final_text = finalize_web_reply_text(
-            body,
-            elapsed,
-            task_kind=task_kind,
-            prompt=meta.message,
-            reply_mode=meta.reply_mode,
-            user_key=user_key,
-        )
+        try:
+            from cursor_usage_run_delta import append_usage_footer, footer_for_interrupted_run
+
+            footer = str(getattr(interrupt_exc, "usage_footer", "") or "").strip()
+            if not footer:
+                footer = footer_for_interrupted_run(run_id, wait_s=12.0)
+            body = append_usage_footer(body, footer)
+        except Exception:  # noqa: BLE001
+            pass
+        final_text = _finalize_run_reply(body, elapsed, run_status=RUN_STATUS_INTERRUPTED)
         _append_assistant(final_text)
-        _emit(store, run_id, {"type": "done", "text": final_text})
+        _emit(
+            store,
+            run_id,
+            {
+                "type": "done",
+                "text": final_text,
+                "run_id": run_id,
+                **_terminal_fields_for_event(),
+            },
+        )
         store.mark_status(run_id, RUN_STATUS_INTERRUPTED)
         _notify_open_api_terminal(run_id)
         status = "interrupted"
@@ -587,26 +605,29 @@ def _execute_web_run_body(
         err_msg = str(exc)
         logger.exception("Web chat run failed run=%s session=%s", run_id, session_id)
         if is_agent_timeout_message(err_msg):
+            snap = store.get_snapshot(run_id)
             body = build_run_stop_reply(
                 timeout_headline_from_message(err_msg),
                 user_key=user_key,
                 stream_markdown=last_markdown,
+                batch_line=str(getattr(snap, "last_batch_line", "") or "") if snap else "",
+                external_line=str(getattr(snap, "last_external_line", "") or "") if snap else "",
+                terminal_text=str(getattr(snap, "last_terminal_text", "") or "") if snap else "",
             )
         else:
             body = f"⚠️ {err_msg}\n\n{RETRY_HINT}"
-        final_text = finalize_web_reply_text(
-            body,
-            elapsed,
-            task_kind=task_kind,
-            prompt=meta.message,
-            reply_mode=meta.reply_mode,
-            user_key=user_key,
-        )
+        final_text = _finalize_run_reply(body, elapsed, run_status=RUN_STATUS_ERROR)
         _append_assistant(final_text)
         _emit(
             store,
             run_id,
-            {"type": "error", "message": err_msg, "text": final_text},
+            {
+                "type": "error",
+                "message": err_msg,
+                "text": final_text,
+                "run_id": run_id,
+                **_terminal_fields_for_event(),
+            },
         )
         store.mark_status(run_id, RUN_STATUS_ERROR)
         _notify_open_api_terminal(run_id)

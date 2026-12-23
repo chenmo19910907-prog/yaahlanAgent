@@ -28,7 +28,7 @@
 
   function onlyEditShort(meta) {
     const names = onlyEditFields(meta);
-    return names.length ? `仅修改 ${names.join('、')}，其他字段请勿改动。` : '';
+    return names.length ? `业务主改字段：${names.join('、')}（MSE 合并写库范围；提问栏中的全部参数值均须执行）。` : '';
   }
 
   /** 场景说明正文：usage_note + example（example 未写入 usage 时追加） */
@@ -272,7 +272,7 @@
         const active = editFields.has(name);
         if (label) label.classList.toggle('is-primary-field', active);
         if (label) label.classList.toggle('is-secondary-field', !active);
-        if (tag) tag.textContent = active ? '需修改' : '保持不动';
+        if (tag) tag.textContent = active ? '业务主改' : '可照抄提问值';
       });
     },
 
@@ -370,7 +370,10 @@
       const userNote = root.querySelector('[data-gp-user-note]')?.value?.trim() || '';
       const lines = [
         `请执行公会盘古配置：场景「${name}」（${key}），预上线 stage 保存并全量发布。`,
-        only ? `仅修改字段：${only}；其他字段保持当前值不变。` : '',
+        only
+          ? `【操作人备忘】业务主改字段：${only}（指 MSE 合并时主要关注的项；勿据此忽略下方已给出的参数）。`
+          : '',
+        '【铁律】须用下方列出的全部字段值调用工作流（含 whiteUsers / 时间戳）；有值就必须写入并发布，不得因「其他字段保持不变」而省略。',
       ];
       if (usage) {
         lines.push('', '【场景说明（仓库）】', usage);

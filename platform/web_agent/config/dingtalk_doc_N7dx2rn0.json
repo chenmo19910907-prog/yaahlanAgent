@@ -1,0 +1,17 @@
+{
+  "node_id": "N7dx2rn0JbZQqA9ACbl07qgYJMGjLRb3",
+  "doc_key": "bEnBVGPEyJJBznP1",
+  "url": "https://alidocs.dingtalk.com/i/nodes/N7dx2rn0JbZQqA9ACbl07qgYJMGjLRb3",
+  "markdown_file": "platform/web_agent/config/yaahlan_agent_award_draft.md",
+  "source_of_truth": "dingtalk_online_manual_edits",
+  "edit_policy": "必须先 pull 在线正文到 markdown_file，仅做用户要求的增量修改后再 push；禁止用 /tmp 或历史整篇模板直接 overwriteContent",
+  "do_not_restore": [
+    "正文一级标题「Yaahlan 智能测试 Agent（技术评优稿）」——钉钉文档标题栏已展示，勿在正文覆写",
+    "文末脚注「整理自《Yaahlan 智能工具平台 Agent》；数据统计截至 …」",
+    "批量造数 / 自动化验收 的表格版（已改为分条文案）",
+    "Top10 用户、日 PV 等明细表",
+    "用户已在在线文档中手动删除的任意段落、统计块、副标题"
+  ],
+  "sync_script": "platform/web_agent/scripts/yaahlan_award_dingtalk_sync.py",
+  "note": "仓库 yaahlan_agent_award_draft.md 在 last_pull_at 为空时仅供参考，不作为覆写依据"
+}

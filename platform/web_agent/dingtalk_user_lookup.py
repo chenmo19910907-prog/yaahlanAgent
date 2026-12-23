@@ -174,18 +174,50 @@ def resolve_staff_display_name(
     return chinese_display_name(best)
 
 
+def resolve_staff_display_name_with_api(
+    staff_id: str,
+    *,
+    known_labels: dict[str, str] | None = None,
+    fallback_label: str = "",
+) -> str:
+    """展示名：本地映射优先；纯英文/无中文时再走钉钉 API。"""
+    resolved = resolve_staff_display_name(
+        staff_id,
+        known_labels=known_labels,
+        fallback_label=fallback_label,
+        try_api=False,
+    )
+    if (staff_id or "").strip() and not _has_cjk(resolved):
+        resolved = resolve_staff_display_name(
+            staff_id,
+            known_labels=known_labels,
+            fallback_label=fallback_label,
+            try_api=True,
+        )
+    return resolved
+
+
 def lookup_staff_public_name(
     staff_id: str,
     fallback_label: str = "",
     *,
     sessions: list[SessionMeta] | None = None,
+    known_labels: dict[str, str] | None = None,
+    try_api: bool = True,
 ) -> str:
     """按多元汇总返回对外展示名（含未知用户兜底）。"""
-    known = collect_all_staff_labels(sessions or [])
+    if known_labels is not None:
+        known = known_labels
+    else:
+        known = collect_all_staff_labels(
+            sessions or [],
+            try_api_for_ascii=try_api,
+        )
     resolved = resolve_staff_display_name(
         staff_id,
         known_labels=known,
         fallback_label=fallback_label,
+        try_api=False,
     )
     return _public_display_name(resolved or fallback_label, staff_id)
 
@@ -215,6 +247,8 @@ def lookup_auth_user_display_name(
     session_display_name: str = "",
     *,
     sessions: list[SessionMeta] | None = None,
+    known_labels: dict[str, str] | None = None,
+    try_api: bool = True,
 ) -> str:
     """当前登录用户展示名：优先中文名；本地管理员与 API 兜底不显示「未知用户」。"""
     uid = (staff_id or "").strip()
@@ -222,16 +256,27 @@ def lookup_auth_user_display_name(
     if session_label in _COLLABORATOR_EXCLUDED_DISPLAY_NAMES or session_label == uid:
         session_label = ""
     fallback = session_label or uid
-    name = lookup_staff_public_name(uid, fallback, sessions=sessions)
+    name = lookup_staff_public_name(
+        uid,
+        fallback,
+        sessions=sessions,
+        known_labels=known_labels,
+        try_api=try_api,
+    )
     if name != "未知用户":
         return name
 
-    known = collect_all_staff_labels(sessions or [])
-    api_name = resolve_dingtalk_name(uid, known=known, try_api=True)
-    if api_name:
-        pub = _public_display_name(api_name, uid)
-        if pub != "未知用户":
-            return pub
+    if try_api:
+        known = (
+            known_labels
+            if known_labels is not None
+            else collect_all_staff_labels(sessions or [])
+        )
+        api_name = resolve_dingtalk_name(uid, known=known, try_api=True)
+        if api_name:
+            pub = _public_display_name(api_name, uid)
+            if pub != "未知用户":
+                return pub
 
     if session_label and session_label != uid:
         pub = _public_display_name(session_label, uid)
@@ -922,6 +967,16 @@ def filter_staff_users(
     return filtered
 
 
+def _collaborator_hidden_staff_ids() -> frozenset[str]:
+    """管理员列表隐藏 + 离职清理写入的 staffId（共同对话/分享钉钉共用）。"""
+    try:
+        from web_admin_manage import load_admin_list_hidden_staff_ids
+
+        return load_admin_list_hidden_staff_ids()
+    except Exception:  # noqa: BLE001
+        return frozenset()
+
+
 def list_selectable_staff_users(
     sessions: list[SessionMeta],
     *,
@@ -934,11 +989,14 @@ def list_selectable_staff_users(
     known = collect_all_staff_labels(sessions, try_api_for_ascii=try_api_for_ascii)
     exclude = (exclude_staff_id or "").strip()
     hidden_admin = localhost_admin_staff_id() if exclude_localhost_admin else ""
+    hidden_staff = _collaborator_hidden_staff_ids()
     users: list[dict[str, str]] = []
     seen: set[str] = set()
     for uid, label in known.items():
         staff_id = (uid or "").strip()
         if not staff_id or staff_id in seen or staff_id == exclude:
+            continue
+        if staff_id in hidden_staff:
             continue
         if hidden_admin and staff_id == hidden_admin:
             continue

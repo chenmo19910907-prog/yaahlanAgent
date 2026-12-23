@@ -52,34 +52,40 @@ class InterruptIsolationTests(unittest.TestCase):
 
         with mock.patch("server.get_run_store", return_value=store):
             with mock.patch("server.get_session_store", return_value=session_store):
-                with mock.patch("server._notify_run_interrupted", return_value=True):
-                    with mock.patch(
-                        "run_child_processes.kill_run_child_processes",
-                        return_value=0,
-                    ) as kill_children:
+                with mock.patch(
+                    "server._append_interrupt_usage_footer",
+                    side_effect=lambda _rid, body: body + "\n\n本次思考消耗 1 次（1→2）",
+                ):
+                    with mock.patch("server._notify_run_interrupted", return_value=True) as notify:
                         with mock.patch(
-                            "web_run_executor._terminate_worker_process",
-                        ) as terminate_worker:
+                            "run_child_processes.kill_run_child_processes",
+                            return_value=0,
+                        ) as kill_children:
                             with mock.patch(
-                                "web_run_executor.is_shared_worker_daemon_pid",
-                                return_value=False,
-                            ):
+                                "web_run_executor._terminate_worker_process",
+                            ) as terminate_worker:
                                 with mock.patch(
-                                    "user_agent_pool.get_user_agent_pool",
-                                ) as pool_factory:
-                                    pool = mock.Mock()
-                                    pool_factory.return_value = pool
-                                    with mock.patch.object(
-                                        run.task_session,
-                                        "request_cancel",
-                                    ) as request_cancel:
-                                        self.assertTrue(_interrupt_active_run(run))
+                                    "web_run_executor.is_shared_worker_daemon_pid",
+                                    return_value=False,
+                                ):
+                                    with mock.patch(
+                                        "user_agent_pool.get_user_agent_pool",
+                                    ) as pool_factory:
+                                        pool = mock.Mock()
+                                        pool_factory.return_value = pool
+                                        with mock.patch.object(
+                                            run.task_session,
+                                            "request_cancel",
+                                        ) as request_cancel:
+                                            self.assertTrue(_interrupt_active_run(run))
 
         request_cancel.assert_not_called()
         store.request_cancel.assert_called_once_with("run_a")
         kill_children.assert_called_once_with("web:sess_a", extra_root_pids=[4242])
         terminate_worker.assert_called_once_with(4242)
         pool.invalidate.assert_called_once_with("web:sess_a")
+        notify_body = notify.call_args[0][1]
+        self.assertIn("本次思考消耗 1 次（1→2）", notify_body)
 
 
 if __name__ == "__main__":

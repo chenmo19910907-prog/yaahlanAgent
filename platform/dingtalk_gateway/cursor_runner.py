@@ -41,6 +41,7 @@ from task_session import TaskInterrupted, TaskSession, safe_cancel_run
 from web_agent_audit_env import pop_web_agent_audit_env, push_web_agent_audit_env
 
 REPO_ROOT = GATEWAY_DIR.parent.parent
+WEB_AGENT_DIR = GATEWAY_DIR.parent / "web_agent"
 EXECUTOR_CONFIG = GATEWAY_DIR / "config" / "executor.local.json"
 # 多用户 Agent 并行时共用 os.environ，须串行化审计 env + Agent 调用，避免 MOA 落库串号
 _AGENT_AUDIT_LOCK = threading.RLock()
@@ -155,6 +156,33 @@ def _next_agent_deadline(
     return waive_agent_timeout_deadline(deadline, user_key)
 
 
+def _load_web_agent_usage_delta():
+    try:
+        if str(WEB_AGENT_DIR) not in sys.path:
+            sys.path.insert(0, str(WEB_AGENT_DIR))
+        import cursor_usage_run_delta as mod  # noqa: WPS433
+
+        return mod
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("dingtalk-gateway").debug("用量差值模块未加载: %s", exc)
+        return None
+
+
+def _spawn_cursor_usage_threshold_check() -> None:
+    """思考增量时检查桥接 Cursor 账号本月用量（节流、失败静默）。"""
+    try:
+        if str(WEB_AGENT_DIR) not in sys.path:
+            sys.path.insert(0, str(WEB_AGENT_DIR))
+        from cursor_usage_threshold_notify import spawn_maybe_check_on_thinking
+
+        spawn_maybe_check_on_thinking()
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("dingtalk-gateway").debug(
+            "用量阈值检查未加载: %s",
+            exc,
+        )
+
+
 def _consume_run_stream(
     run,
     *,
@@ -168,13 +196,28 @@ def _consume_run_stream(
     card_compact: bool = False,
     web_stream: bool = False,
     render_min_interval_s: float = 2.0,
-) -> AgentStreamRenderer:
+) -> tuple[AgentStreamRenderer, Any]:
     """消费 run.events()，节流回调 on_render；结束后 run.wait() 可取终态。"""
     renderer = AgentStreamRenderer(show_thinking=show_thinking)
+    usage_mod = _load_web_agent_usage_delta() if show_thinking else None
+    usage_tracker = None
+    if usage_mod is not None:
+        usage_tracker = usage_mod.maybe_create_usage_tracker()
+        if usage_tracker is not None:
+            usage_tracker.start()
+    thinking_end_marked = False
     deadline = time.monotonic() + timeout_s if timeout_s > 0 else None
     rendered = False
     seen_tool_steps: set[str] = set()
     last_render_at = 0.0
+
+    def _mark_thinking_end_if_needed() -> None:
+        nonlocal thinking_end_marked
+        if thinking_end_marked or usage_tracker is None:
+            return
+        thinking_end_marked = True
+        usage_tracker.mark_thinking_end()
+
 
     def _emit_status_phase(hint: str) -> bool:
         text = (hint or "").strip()
@@ -197,8 +240,6 @@ def _consume_run_stream(
         if not on_render:
             return
         md = _render_markdown()
-        if card_compact and not web_stream and not md:
-            return
         now = time.monotonic()
         # Web 流式：每次增量都下推，避免思考区长时间冻结在首帧。
         if (
@@ -208,8 +249,11 @@ def _consume_run_stream(
             and now - last_render_at < render_min_interval_s
         ):
             return
+        proc: dict[str, Any] | None = renderer.web_process_payload() if web_stream else None
+        if card_compact and not web_stream and not (md or "").strip():
+            return
         if web_stream:
-            on_render(md, renderer.web_process_payload())
+            on_render(md, proc)
         else:
             on_render(md)
         last_render_at = now
@@ -240,6 +284,7 @@ def _consume_run_stream(
     )
     heartbeat_thread.start()
 
+    stream_interrupt: TaskInterrupted | None = None
     try:
         for event in run.events():
             if session:
@@ -268,6 +313,8 @@ def _consume_run_stream(
                 utype = getattr(update, "type", "") if not isinstance(update, Mapping) else str(update.get("type") or "")
                 if utype in ("tool-call-started", "tool-call-completed"):
                     force_render = True
+                    if utype == "tool-call-started":
+                        _mark_thinking_end_if_needed()
 
             sdk_message = event.sdk_message
             if sdk_message is not None:
@@ -281,6 +328,7 @@ def _consume_run_stream(
                     chunk = assistant_text_chunk(sdk_message)
                     if renderer.update_answer(chunk):
                         changed = True
+                        _mark_thinking_end_if_needed()
                 elif msg_type == "status":
                     status = str(getattr(sdk_message, "status", "") or "")
                     if status in ("running", "in_progress", "IN_PROGRESS"):
@@ -297,6 +345,8 @@ def _consume_run_stream(
                 thinking = thinking_text_from_step(step)
                 if thinking and renderer.update_thinking(thinking):
                     changed = True
+                    if show_thinking:
+                        _spawn_cursor_usage_threshold_check()
                 name = tool_name_from_step(step)
                 if name:
                     key = f"{getattr(step, 'type', '')}:{name}"
@@ -305,19 +355,34 @@ def _consume_run_stream(
                         if renderer.append_tool_step(name):
                             changed = True
                             force_render = True
+                            _mark_thinking_end_if_needed()
 
             if changed:
                 _maybe_render(force=force_render)
 
             if event.done and event.result is not None and event.result_is_full:
                 break
+    except TaskInterrupted as exc:
+        stream_interrupt = exc
     finally:
         stop_heartbeat.set()
         heartbeat_thread.join(timeout=0.2)
 
     if on_render and not rendered:
         _maybe_render(force=True)
-    return renderer
+    if usage_tracker is not None:
+        usage_tracker.finish_run()
+    if stream_interrupt is not None:
+        usage_footer = str(getattr(stream_interrupt, "usage_footer", "") or "")
+        if not usage_footer and usage_tracker is not None:
+            try:
+                usage_footer = usage_tracker.footer_for_answer(wait_s=12.0)
+            except Exception:  # noqa: BLE001
+                usage_footer = ""
+        if usage_footer and not str(getattr(stream_interrupt, "usage_footer", "") or ""):
+            raise TaskInterrupted(usage_footer=usage_footer) from stream_interrupt
+        raise stream_interrupt
+    return renderer, usage_tracker
 
 
 def _finalize_run_result(result, *, session: TaskSession | None) -> str:
@@ -430,6 +495,7 @@ def run_agent_prompt(
     render_min_interval_s: float = 2.0,
     include_process_in_final: bool = False,
     reply_mode: str | None = None,
+    skip_api_key_switch: bool = False,
 ) -> str:
     """运行本地 Agent，返回 assistant 最终文本。支持附图（最多 5 张）与链接上下文。"""
     text = prompt.strip()
@@ -438,6 +504,15 @@ def run_agent_prompt(
         raise ValueError("prompt 与附图不能同时为空")
 
     inject_scripts_path()
+    if not skip_api_key_switch:
+        try:
+            if str(WEB_AGENT_DIR) not in sys.path:
+                sys.path.insert(0, str(WEB_AGENT_DIR))
+            from cursor_usage_threshold_notify import run_usage_alerts_and_maybe_switch_api_key
+
+            run_usage_alerts_and_maybe_switch_api_key()
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Agent 运行前用量提醒/Key 轮换跳过: %s", exc)
     api_key = require_env("CURSOR_API_KEY")
     workdir = cwd or repo_cwd()
     if not Path(workdir).is_dir():
@@ -617,8 +692,9 @@ def _run_agent_prompt_impl(
             if session:
                 session.register_run(agent, run)
                 session.check_cancelled()
+            usage_tracker = None
             if stream:
-                renderer = _consume_run_stream(
+                renderer, usage_tracker = _consume_run_stream(
                     run,
                     timeout_s=float(timeout_s),
                     session=session,
@@ -650,14 +726,26 @@ def _run_agent_prompt_impl(
                 process_md = renderer.process_summary_markdown()
                 if process_md:
                     final_text = append_process_summary(final_text, process_md)
+            if usage_tracker is not None:
+                footer = usage_tracker.footer_for_answer()
+                if footer and footer not in final_text:
+                    final_text = final_text.rstrip() + footer
             last_error = None
             break
-        except TaskInterrupted:
+        except TaskInterrupted as interrupt_exc:
             interrupted = True
             keep_agent_open = False
             safe_cancel_run(active_run)
             if use_pool and pool is not None and user_key:
                 pool.invalidate(user_key)
+            usage_footer = str(getattr(interrupt_exc, "usage_footer", "") or "")
+            if not usage_footer and usage_tracker is not None:
+                try:
+                    usage_footer = usage_tracker.footer_for_answer(wait_s=12.0)
+                except Exception:  # noqa: BLE001
+                    usage_footer = ""
+            if usage_footer and not str(getattr(interrupt_exc, "usage_footer", "") or ""):
+                raise TaskInterrupted(usage_footer=usage_footer) from interrupt_exc
             raise
         except Exception as exc:
             last_error = exc
@@ -725,6 +813,7 @@ def run_agent_prompt_streaming(
     on_phase: Callable[[str], None] | None = None,
     on_terminal: Callable[[str], None] | None = None,
     reply_mode: str | None = None,
+    skip_api_key_switch: bool = False,
 ) -> str:
     """流式运行 Agent：thinking/text/tool 事件经 on_render 推送，返回最终文本。"""
     from agent_stream_card import DEFAULT_MIN_INTERVAL_S, WEB_STREAM_RENDER_INTERVAL_S
@@ -758,6 +847,7 @@ def run_agent_prompt_streaming(
         ),
         include_process_in_final=include_process_in_final,
         reply_mode=reply_mode,
+        skip_api_key_switch=skip_api_key_switch,
     )
 
 

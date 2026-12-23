@@ -193,22 +193,54 @@
       border-color: var(--success-border);
       background: var(--success-bg);
     }
-    .divider {
-      display: flex;
+    .scan-section { display: none; margin-bottom: 4px; }
+    .scan-section.show { display: block; }
+    .scan-login-btn {
+      width: 100%;
+      display: inline-flex;
       align-items: center;
-      gap: 12px;
-      margin: 18px 0;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: #0089ff;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .scan-login-btn:hover { background: #0070d9; }
+    .scan-login-btn:active { transform: scale(0.99); }
+    .scan-login-btn svg { width: 22px; height: 22px; flex-shrink: 0; }
+    .scan-hint {
+      margin-top: 10px;
       color: var(--muted);
       font-size: 0.82rem;
+      line-height: 1.5;
+      text-align: center;
     }
-    .divider.hidden { display: none; }
-    .divider::before,
-    .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: var(--border);
+    .auth-switch {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
     }
+    .auth-switch:hover {
+      color: var(--accent);
+      border-color: rgba(91, 140, 255, 0.45);
+      background: var(--accent-soft);
+    }
+    .auth-switch.hidden { display: none; }
     .otp-section { display: block; }
     .otp-section.hidden { display: none; }
     .step {
@@ -534,7 +566,18 @@
 
     <div class="oauth-status" id="oauthStatus">正在通过钉钉验证身份…</div>
 
-    <div class="otp-section" id="otpSection">
+    <div class="scan-section show" id="scanSection">
+      <button type="button" class="scan-login-btn" id="scanLoginBtn">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C6.48 2 2 6.03 2 11.02c0 2.83 1.45 5.36 3.72 7.05L5 22l4.18-2.09c.9.25 1.85.39 2.82.39 5.52 0 10-4.03 10-9.02S17.52 2 12 2zm-3.2 11.7c-.83 0-1.5-.7-1.5-1.56s.67-1.56 1.5-1.56 1.5.7 1.5 1.56-.67 1.56-1.5 1.56zm6.4 0c-.83 0-1.5-.7-1.5-1.56s.67-1.56 1.5-1.56 1.5.7 1.5 1.56-.67 1.56-1.5 1.56z"/>
+        </svg>
+        钉钉登录
+      </button>
+      <p class="scan-hint">扫码，或浏览器已登录钉钉时点头像授权</p>
+      <button type="button" class="auth-switch" id="switchToOtpBtn">切换验证码登录</button>
+    </div>
+
+    <div class="otp-section hidden" id="otpSection">
       <p class="step">1. 复制下方文案，发送给【智能工具人yaahlan】或【群内@智能工具人yaahlan】</p>
       <div class="phrase-row">
         <div class="phrase-box" id="loginPhrase">请求访问Yaahlan 智能工具 Agent</div>
@@ -554,6 +597,7 @@
       </div>
 
       <p class="hint">重新向机器人发送上述文案会更新验证码，并使此前网页登录失效。</p>
+      <button type="button" class="auth-switch hidden" id="switchToDingBtn">切换钉钉登录</button>
     </div>
 
     <p class="error" id="errorBox"></p>
@@ -633,19 +677,58 @@
     const errorBox = document.getElementById('errorBox');
     const oauthStatus = document.getElementById('oauthStatus');
     const otpSection = document.getElementById('otpSection');
-    let oauthConfig = { enabled: false, clientId: '', corpId: '' };
+    const scanSection = document.getElementById('scanSection');
+    const scanLoginBtn = document.getElementById('scanLoginBtn');
+    const switchToOtpBtn = document.getElementById('switchToOtpBtn');
+    const switchToDingBtn = document.getElementById('switchToDingBtn');
+    let oauthConfig = { enabled: false, clientId: '', corpId: '', scanEnabled: false };
+    let loginMode = 'dingtalk';
 
     function initThemeSettings() {
       WebAgentTheme.initThemeSettings();
     }
 
-    function showOtpFallback() {
-      otpSection.classList.remove('hidden');
+    function preferredLoginMode() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'otp' || window.location.hash === '#otp') return 'otp';
+      return 'dingtalk';
+    }
+
+    function syncLoginModeUrl() {
+      const url = new URL(window.location.href);
+      if (loginMode === 'otp') {
+        url.hash = 'otp';
+      } else if (url.hash === '#otp') {
+        url.hash = '';
+      }
+      if (url.searchParams.get('mode') === 'otp' && loginMode !== 'otp') {
+        url.searchParams.delete('mode');
+      }
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+
+    function applyLoginMode() {
+      const scanOn = !!oauthConfig.scanEnabled;
+      if (!scanOn) loginMode = 'otp';
+      const showScan = scanOn && loginMode !== 'otp';
+      scanSection.classList.toggle('show', showScan);
+      otpSection.classList.toggle('hidden', showScan);
+      switchToDingBtn.classList.toggle('hidden', !scanOn || showScan);
       oauthStatus.classList.remove('show');
+      syncLoginModeUrl();
+    }
+
+    function setLoginMode(mode) {
+      loginMode = mode === 'otp' ? 'otp' : 'dingtalk';
+      applyLoginMode();
+      if (loginMode === 'otp') {
+        try { codeInput.focus(); } catch (_) {}
+      }
     }
 
     function hideOtpForOAuth() {
       otpSection.classList.add('hidden');
+      scanSection.classList.remove('show');
     }
 
     function oauthClientReady() {
@@ -679,16 +762,15 @@
           ? await DingtalkOAuth.tryDingTalkOAuthLogin(oauthConfig)
           : false;
         if (!ok) {
-          showOtpFallback();
+          applyLoginMode();
           return false;
         }
         showOauthMessage('登录成功，正在进入…', 'success');
         window.location.replace('/');
         return true;
       } catch (err) {
-        showOauthMessage('钉钉自动登录失败，请使用下方验证码登录');
-        showOtpFallback();
-        showError(err.message || '钉钉登录失败');
+        applyLoginMode();
+        showError(err.message || '钉钉登录失败，可切换验证码登录');
         return false;
       }
     }
@@ -708,13 +790,16 @@
           renderLoginPhrase(data.loginPhrase);
         }
         oauthConfig = data.dingtalkOAuth || oauthConfig;
+        loginMode = preferredLoginMode();
+        const oauthError = new URLSearchParams(window.location.search).get('oauth_error');
+        if (oauthError) showError(oauthError);
         if (oauthConfig.enabled && oauthClientReady() && DingtalkOAuth.isLikelyDingTalkClient()) {
           const ok = await tryDingTalkOAuth();
           if (ok) return;
         }
-        showOtpFallback();
+        applyLoginMode();
       } catch (_) {
-        showOtpFallback();
+        // 状态接口失败时保持页面默认钉钉登录视图
       }
     }
 
@@ -773,6 +858,17 @@
       }
     }
 
+    scanLoginBtn.addEventListener('click', () => {
+      window.location.href = oauthConfig.scanLoginPath || '/api/auth/dingtalk-login';
+    });
+    switchToOtpBtn.addEventListener('click', () => {
+      errorBox.classList.remove('show');
+      setLoginMode('otp');
+    });
+    switchToDingBtn.addEventListener('click', () => {
+      errorBox.classList.remove('show');
+      setLoginMode('dingtalk');
+    });
     loginBtn.addEventListener('click', doLogin);
     codeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') doLogin();
@@ -785,7 +881,7 @@
       }
     });
 
-    showOtpFallback();
+    loginMode = preferredLoginMode();
     try {
       if (typeof initThemeSettings === 'function') initThemeSettings();
     } catch (_) { /* theme.js 未加载时不阻断验证码登录 */ }

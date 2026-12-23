@@ -1,0 +1,47 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/vas/external/sing-contest",
+  "method": "castVote",
+  "header": "{\"userId\":\"100465989\",\"remoteUserId\":\"100079102\",\"stage\":\"final6to3\",\"lang\":\"en\",\"voteNum\":1,\"appVersion\":\"999\",\"area\":\"MENA\"}",
+  "params": [
+    {
+      "title": "req",
+      "name": "1",
+      "type": "json",
+      "json": "{\"userId\":\"100465989\",\"remoteUserId\":\"100079102\",\"stage\":\"final6to3\",\"lang\":\"en\",\"voteNum\":1,\"appVersion\":\"999\",\"area\":\"MENA\"}",
+      "value": {
+        "userId": "100465989",
+        "remoteUserId": "100079102",
+        "stage": "final6to3",
+        "lang": "en",
+        "voteNum": 1,
+        "appVersion": "999",
+        "area": "MENA"
+      }
+    }
+  ],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "sing_contest_popup_cast_vote",
+    "name": "歌唱大赛-投票弹窗投一票",
+    "category": "歌唱比赛",
+    "description": "H5 投票半屏弹窗投票（castVote + 可选 votePreview）。HTTP POST /yaahlan/activity/singContest/castVote → /service/vas/external/sing-contest。body：userId、remoteUserId（选手）、stage、voteNum、lang/appVersion/area。votePreview 预检用 targetUserId（非 remoteUserId）。对齐 100465989 决赛弹窗给 100079102 投 1 票（MOA 实测 ec=200）；Tunnel 若 401 以 MOA 为准。",
+    "prompts": [
+      "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+      "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId> voteNum=<voteNum>",
+      "100465989 在投票弹窗给 100079102 投 1 票"
+    ]
+  }
+}

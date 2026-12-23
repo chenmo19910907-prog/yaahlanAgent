@@ -797,6 +797,7 @@ class ChatMessage:
     author_id: str = ""
     author_label: str = ""
     source_tag: str = ""
+    run_id: str = ""
 
 
 @dataclass
@@ -1010,6 +1011,8 @@ def resolve_user_message_author(
     meta: SessionMeta,
     *,
     sessions: list[SessionMeta] | None = None,
+    known_labels: dict[str, str] | None = None,
+    try_api: bool = True,
 ) -> tuple[str, str]:
     """解析 user 消息对外展示的作者 id / 姓名（含钉钉同步会话补全）。"""
     if msg.role != "user":
@@ -1032,6 +1035,8 @@ def resolve_user_message_author(
         author_id,
         fallback,
         sessions=sessions,
+        known_labels=known_labels,
+        try_api=try_api,
     )
     return author_id, resolved
 
@@ -1248,6 +1253,7 @@ class WebSessionStore:
         author_id = str(item.get("author_id") or item.get("authorId") or "").strip()
         author_label = str(item.get("author_label") or item.get("authorLabel") or "").strip()
         source_tag = str(item.get("source_tag") or item.get("sourceTag") or "").strip()
+        run_id = str(item.get("run_id") or item.get("runId") or "").strip()
         return ChatMessage(
             role=role,
             content=content,
@@ -1257,6 +1263,7 @@ class WebSessionStore:
             author_id=author_id,
             author_label=author_label,
             source_tag=source_tag,
+            run_id=run_id,
         )
 
     def _write_tail_sidecar(self, session_id: str, messages: list[ChatMessage]) -> None:
@@ -1275,6 +1282,7 @@ class WebSessionStore:
                 **({"author_id": m.author_id} if m.author_id else {}),
                 **({"author_label": m.author_label} if m.author_label else {}),
                 **({"source_tag": m.source_tag} if m.source_tag else {}),
+                **({"run_id": m.run_id} if m.run_id else {}),
             }
             for m in tail_msgs
         ]
@@ -1491,6 +1499,7 @@ class WebSessionStore:
                 **({"author_id": m.author_id} if m.author_id else {}),
                 **({"author_label": m.author_label} if m.author_label else {}),
                 **({"source_tag": m.source_tag} if m.source_tag else {}),
+                **({"run_id": m.run_id} if m.run_id else {}),
             }
             for m in messages
         ]
@@ -1820,6 +1829,8 @@ class WebSessionStore:
                         "offset": max(0, total - len(slice_msgs)),
                     }
                 messages = self._load_messages(session_id)
+                if messages and file_size > _TAIL_SIDECAR_SMALL_FILE_BYTES:
+                    self._write_tail_sidecar(session_id, messages)
 
             total = len(messages)
             slice_msgs = messages[-tail_n:]
@@ -1911,6 +1922,7 @@ class WebSessionStore:
         content: str,
         *,
         files: list[dict[str, object]] | None = None,
+        run_id: str = "",
     ) -> bool:
         """同轮 user 提问已有失败 assistant 时覆盖，避免自动重试落盘多条相同报错。"""
         from run_progress_reply import is_run_failure_reply
@@ -1931,7 +1943,9 @@ class WebSessionStore:
             messages[-1] = ChatMessage(
                 role="assistant",
                 content=text,
+                timestamp=messages[-1].timestamp,
                 files=file_list or messages[-1].files,
+                run_id=(run_id or messages[-1].run_id or "").strip(),
             )
             self._save_messages(session_id, messages)
             reverted_custom_titles: set[str] = set()
@@ -2150,6 +2164,39 @@ class WebSessionStore:
                 self._collaborators_touched.discard(session_id)
         return True, ""
 
+    def leave_web_collaboration(
+        self,
+        session_id: str,
+        *,
+        staff_id: str,
+    ) -> tuple[bool, str]:
+        """共建成员主动退出（从共建列表移除本人）。"""
+        uid = (staff_id or "").strip()
+        if not uid:
+            return False, "missing staff id"
+        with self._exclusive_index():
+            meta = self._sessions.get(session_id)
+            if meta is None:
+                return False, "session not found"
+            if meta.source != "web":
+                return False, "only web sessions support collaborators"
+            if meta.open_api_session:
+                return False, "forbidden"
+            if not meta.is_collaborator(uid):
+                return False, "not a collaborator"
+            meta.web_collaborator_ids = [
+                collab_id
+                for collab_id in meta.web_collaborator_ids
+                if (collab_id or "").strip() and collab_id.strip() != uid
+            ]
+            meta.updated_at = _now_iso()
+            self._collaborators_touched.add(session_id)
+            try:
+                self._save_index()
+            finally:
+                self._collaborators_touched.discard(session_id)
+        return True, ""
+
     def is_read_only_for_viewer(
         self,
         session_id: str,
@@ -2177,6 +2224,7 @@ class WebSessionStore:
         author_id: str = "",
         author_label: str = "",
         source_tag: str = "",
+        run_id: str = "",
     ) -> ChatMessage | None:
         text = (content or "").strip()
         image_list = [path.strip() for path in (images or []) if str(path).strip()]
@@ -2197,6 +2245,7 @@ class WebSessionStore:
                 author_id=(author_id or "").strip(),
                 author_label=(author_label or "").strip(),
                 source_tag=normalized_source_tag,
+                run_id=(run_id or "").strip(),
             )
             if normalized_source_tag == "API":
                 meta.open_api_session = True

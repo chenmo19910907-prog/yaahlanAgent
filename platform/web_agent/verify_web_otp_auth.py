@@ -39,6 +39,8 @@ class WebOtpAuthTest(unittest.TestCase):
         self.assertTrue(is_public_auth_path("/api/auth/miniapp-bridge"))
         self.assertTrue(is_public_auth_path("/assets/dingtalk-group-qr.png"))
         self.assertTrue(is_public_auth_path("/api/auth/status"))
+        self.assertTrue(is_public_auth_path("/api/auth/dingtalk-login"))
+        self.assertTrue(is_public_auth_path("/api/auth/dingtalk-callback"))
         self.assertFalse(is_public_auth_path("/chat.html"))
 
     def test_issue_verify_and_invalidate_sessions(self) -> None:

@@ -182,6 +182,7 @@ class RunSnapshot:
     final_text: str = ""
     deferred_web_agent_restart: bool = False
     error: str | None = None
+    usage_before_used: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -199,12 +200,20 @@ class RunSnapshot:
         }
         if isinstance(self.last_process, dict):
             payload["last_process"] = self.last_process
+        if self.usage_before_used is not None:
+            payload["usage_before_used"] = int(self.usage_before_used)
         return payload
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> RunSnapshot:
         err = data.get("error")
         proc = data.get("last_process")
+        before_raw = data.get("usage_before_used")
+        before_used: int | None
+        try:
+            before_used = int(before_raw) if before_raw is not None else None
+        except (TypeError, ValueError):
+            before_used = None
         return cls(
             last_ack_line=str(data.get("last_ack_line") or ""),
             last_elapsed_line=str(data.get("last_elapsed_line") or ""),
@@ -218,6 +227,7 @@ class RunSnapshot:
             final_text=str(data.get("final_text") or ""),
             deferred_web_agent_restart=bool(data.get("deferred_web_agent_restart")),
             error=str(err) if err else None,
+            usage_before_used=before_used,
         )
 
 
@@ -237,6 +247,55 @@ def _apply_terminal_event_to_snapshot(snap: RunSnapshot, event: dict[str, Any]) 
     snap.last_terminal_text = f"{snap.last_terminal_text}{chunk}"
     if len(snap.last_terminal_text) > TERMINAL_LOG_MAX_CHARS:
         snap.last_terminal_text = snap.last_terminal_text[-TERMINAL_LOG_MAX_CHARS:]
+
+
+def _pick_richer_text(memory: str, disk: str) -> str:
+    mem = memory or ""
+    dsk = disk or ""
+    return mem if len(mem) >= len(dsk) else dsk
+
+
+def merge_run_snapshots_for_flush(
+    memory: RunSnapshot | None,
+    disk: RunSnapshot,
+) -> RunSnapshot:
+    """刷盘时合并内存与磁盘 snapshot。
+
+    HTTP 进程 create_run 后内存常是空 snapshot，worker 子进程已把
+    last_markdown / usage_before_used 写到磁盘。mark_status 若直接把空缓存
+    写回，会冲掉思考前计数，中断回复就拼不出「本次思考消耗」。
+    """
+    if memory is None:
+        return disk
+    out = RunSnapshot.from_dict(disk.to_dict())
+    out.last_ack_line = memory.last_ack_line or out.last_ack_line
+    out.last_elapsed_line = memory.last_elapsed_line or out.last_elapsed_line
+    out.last_batch_line = memory.last_batch_line or out.last_batch_line
+    out.last_external_line = memory.last_external_line or out.last_external_line
+    out.last_phase_line = memory.last_phase_line or out.last_phase_line
+    out.last_markdown = _pick_richer_text(memory.last_markdown, out.last_markdown)
+    if isinstance(memory.last_process, dict) and memory.last_process:
+        out.last_process = memory.last_process
+    mem_term = memory.last_terminal_text or ""
+    disk_term = out.last_terminal_text or ""
+    if memory.last_terminal_seq > out.last_terminal_seq or (
+        memory.last_terminal_seq == out.last_terminal_seq and len(mem_term) >= len(disk_term)
+    ):
+        if mem_term:
+            out.last_terminal_text = mem_term
+            out.last_terminal_seq = memory.last_terminal_seq
+    elif len(mem_term) > len(disk_term):
+        out.last_terminal_text = mem_term
+        out.last_terminal_seq = max(memory.last_terminal_seq, out.last_terminal_seq)
+    if memory.final_text:
+        out.final_text = memory.final_text
+    if memory.deferred_web_agent_restart:
+        out.deferred_web_agent_restart = True
+    if memory.error:
+        out.error = memory.error
+    if out.usage_before_used is None and memory.usage_before_used is not None:
+        out.usage_before_used = int(memory.usage_before_used)
+    return out
 
 
 def _apply_event_to_snapshot(snap: RunSnapshot, event: dict[str, Any]) -> None:
@@ -412,11 +471,16 @@ class WebRunStore:
         return snap
 
     def _write_snapshot_to_disk(self, run_id: str, snap: RunSnapshot) -> None:
-        self._snapshot_path(run_id).write_text(
+        path = self._snapshot_path(run_id)
+        path.write_text(
             json.dumps(snap.to_dict(), ensure_ascii=False, separators=_COMPACT_JSON),
             encoding="utf-8",
         )
         self._snapshot_flush_at[run_id] = time.monotonic()
+        try:
+            self._snapshot_disk_mtime[run_id] = float(path.stat().st_mtime)
+        except OSError:
+            pass
 
     def _should_flush_snapshot(self, run_id: str, etype: str | None) -> bool:
         if etype in _IMMEDIATE_SNAPSHOT_EVENTS:
@@ -428,12 +492,37 @@ class WebRunStore:
         with self._lock:
             return self._get_cached_snapshot(run_id)
 
+    def get_usage_before_used(self, run_id: str) -> int | None:
+        with self._lock:
+            snap = self._get_cached_snapshot(run_id)
+            if snap.usage_before_used is None:
+                disk = self._load_snapshot_from_disk(run_id)
+                if disk.usage_before_used is not None:
+                    snap.usage_before_used = int(disk.usage_before_used)
+                    self._snapshot_cache[run_id] = snap
+            if snap.usage_before_used is None:
+                return None
+            return int(snap.usage_before_used)
+
+    def set_usage_before_used(self, run_id: str, used: int) -> None:
+        """首次写入思考前 Included 计数（已有值不覆盖，保证中断 Δ 口径一致）。"""
+        rid = (run_id or "").strip()
+        if not rid:
+            return
+        with self._lock:
+            snap = self._get_cached_snapshot(rid)
+            if snap.usage_before_used is not None:
+                return
+            snap.usage_before_used = int(used)
+            self._snapshot_cache[rid] = snap
+            self._write_snapshot_to_disk(rid, snap)
+
     def flush_snapshot(self, run_id: str) -> None:
         with self._lock:
-            snap = self._snapshot_cache.get(run_id)
-            if snap is None:
-                snap = self._load_snapshot_from_disk(run_id)
-                self._snapshot_cache[run_id] = snap
+            disk = self._load_snapshot_from_disk(run_id)
+            memory = self._snapshot_cache.get(run_id)
+            snap = merge_run_snapshots_for_flush(memory, disk)
+            self._snapshot_cache[run_id] = snap
             self._write_snapshot_to_disk(run_id, snap)
 
     def update_snapshot(self, run_id: str, event: dict[str, Any]) -> RunSnapshot:

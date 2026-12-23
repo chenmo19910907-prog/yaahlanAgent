@@ -1,0 +1,57 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "settings": {
+    "time": 20000,
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "url": "/service/room/external/room-blacklist-stage",
+  "method": "removeUserFromBlacklist",
+  "header": "{\"userId\":\"100465989\",\"roomId\":\"38826842\",\"remoteUserId\":\"100305533\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+  "params": [
+    {
+      "name": 0,
+      "title": 0,
+      "txt": "",
+      "json": "{\"userId\":\"100465989\",\"roomId\":\"38826842\",\"remoteUserId\":\"100305533\",\"lang\":\"en\",\"area\":\"MENA\",\"appId\":\"2005\",\"os\":\"android\",\"osType\":\"android\",\"channelKey\":\"primary\",\"country\":\"B1\"}",
+      "type": "json",
+      "value": {
+        "userId": "100465989",
+        "roomId": "38826842",
+        "remoteUserId": "100305533",
+        "lang": "en",
+        "area": "MENA",
+        "appId": "2005",
+        "os": "android",
+        "osType": "android",
+        "channelKey": "primary",
+        "country": "B1"
+      }
+    }
+  ],
+  "_meta": {
+    "serviceAgentRef": "room-blacklist-stage.removeUserFromBlacklist",
+    "tunnelAlign": "/yaahlan/room/blacklist/removeUserFromBlacklist",
+    "tunnelRef": "100465989（13311111111）列表 `_id=VWRSQKIB0MxPP6PXODyA` getBlackUsers roomId=38826842；移除 body 对齐 MOA removeUserFromBlacklist（2026-12-04 实测 ec=200 data.flag=1）"
+  },
+  "_registry": {
+    "id": "room_blacklist_remove_user",
+    "name": "房间-移除黑名单",
+    "category": "房间-黑名单（room/external/room-blacklist-stage）",
+    "description": "房主/房管将用户从房间拉黑黑名单移除（removeUserFromBlacklist，对齐 /yaahlan/room/blacklist/removeUserFromBlacklist）。body 需 userId、roomId、remoteUserId。与 kick out 踢出禁入名单无关；踢出名单用 kickOutOfRoomUsers / removeKickOutOfRoomUser。Tunnel getBlackUsers + MOA 100465989 实测 ec=200。",
+    "prompts": [
+      "房间 <roomId> 房主 <userId> 从黑名单移除用户 <remoteUserId>",
+      "踢人后移除房间黑名单 roomId=<roomId> remoteUserId=<remoteUserId>",
+      "执行 房间-移除黑名单"
+    ],
+    "cli": "--room-blacklist-remove-user-id <userId> --room-blacklist-remove-room-id <roomId> --room-blacklist-remove-remote-user-id <remoteUserId>"
+  }
+}

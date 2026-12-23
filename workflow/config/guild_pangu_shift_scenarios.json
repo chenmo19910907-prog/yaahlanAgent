@@ -7,13 +7,14 @@
     "env_hint": "预上线 stage：改参后保存并全量发布。",
     "field_help": {
       "whiteUsers": "逗号分隔 userId；仅白名单账号走该条配置的偏移/窗口逻辑。"
-    }
+    },
+    "agent_note": "提问含「公会盘古」「guild_pangu_shift_config」或面板生成的参数块时：「业务主改字段/仅修改字段」是操作人备忘（MSE 合并关注项），不是可省略参数的指令；须用提问中给出的 whiteUsers、fixedTimeSec、expireTimeSec、shiftTime 及文末 workflow 命令原样执行。"
   },
   "env": {
     "region": "alpha",
     "cluster": "stage",
     "env": "alpha",
-    "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas"
+    "app_key": "momo.bpm.biz.gameplatform.overseas-voga-mts-room"
   },
   "scenarios": [
     {
@@ -35,14 +36,14 @@
       "doc_index": 2,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
-      "only_edit_fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
+      "only_edit_fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec"],
       "field_help": {
         "whiteUsers": "须填写待测公会长的 userId（逗号分隔）；仅白名单账号走该条配置的偏移/窗口逻辑。"
       },
       "usage_note": "预上线：改 voga-common.shiftTime.tradeUnion。业务上主要改 fixedTimeSec（公会统一时间偏移）控制公会长当前是否可移除主播；expireTimeSec 需尽量设大（一般 2029 年之后，避免窗口过早失效）。whiteUsers 须填公会长 ID。验收：公会长端移除主播按钮/接口在窗口内可操作、窗口外被拦截。举例：fixedTimeSec=1794931200（11 月 18 日）；expireTimeSec=1919865600（2030 年）。",
       "example": "fixedTimeSec=1794931200（11 月 18 日）；expireTimeSec=1919865600（2030 年）",
-      "prompt": "设置盘古公会长移除主播窗口 fixedTimeSec=<fixedTimeSec> expireTimeSec=<expireTimeSec> 并发布"
+      "prompt": "设置盘古公会长移除主播窗口 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> expireTimeSec=<expireTimeSec> 并发布"
     },
     {
       "key": "salary_day_no_transfer",
@@ -51,10 +52,10 @@
       "doc_index": 3,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec"],
       "example": "",
-      "prompt": "设置盘古算薪日禁转会退会 fixedTimeSec=<fixedTimeSec> 并发布"
+      "prompt": "设置盘古算薪日禁转会退会 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 并发布"
     },
     {
       "key": "anchor_expire_display",
@@ -63,10 +64,10 @@
       "doc_index": 4,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec"],
       "example": "fixedTimeSec=1789423200",
-      "prompt": "设置盘古主播到期展示 fixedTimeSec=<fixedTimeSec> 并发布"
+      "prompt": "设置盘古主播到期展示 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 并发布"
     },
     {
       "key": "gift_statistic_date",
@@ -75,10 +76,10 @@
       "doc_index": 5,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec"],
       "example": "",
-      "prompt": "设置盘古收礼statistic_date fixedTimeSec=<fixedTimeSec> 并发布"
+      "prompt": "设置盘古收礼statistic_date whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 并发布"
     },
     {
       "key": "heartbeat_effective_day",
@@ -87,10 +88,10 @@
       "doc_index": 6,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec"],
       "example": "",
-      "prompt": "设置盘古心跳有效在麦日 fixedTimeSec=<fixedTimeSec> 并发布"
+      "prompt": "设置盘古心跳有效在麦日 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 并发布"
     },
     {
       "key": "quit_super_trade",
@@ -99,10 +100,10 @@
       "doc_index": 7,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec", "expireTimeSec"],
       "example": "",
-      "prompt": "设置盘古子公会退出母公会 fixedTimeSec=<fixedTimeSec> expireTimeSec=<expireTimeSec> 并发布"
+      "prompt": "设置盘古子公会退出母公会 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> expireTimeSec=<expireTimeSec> 并发布"
     },
     {
       "key": "subtrade_salary_period",
@@ -111,10 +112,10 @@
       "doc_index": 8,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec"],
       "example": "",
-      "prompt": "设置盘古子公会薪资当前周期 fixedTimeSec=<fixedTimeSec> 并发布"
+      "prompt": "设置盘古子公会薪资当前周期 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 并发布"
     },
     {
       "key": "merge_trade_time",
@@ -123,11 +124,11 @@
       "doc_index": 9,
       "config_key": "shiftTime.tradeUnion",
       "namespace": "voga-common",
-      "fields": ["fixedTimeSec", "expireTimeSec"],
+      "fields": ["whiteUsers", "fixedTimeSec", "expireTimeSec", "shiftTime"],
       "only_edit_fields": ["fixedTimeSec"],
       "extra_note": "并会需同时准备两个公会 ID；时间为北京时间戳。",
       "example": "fixedTimeSec=1793567100（11 月 2 日 0 点后）；fixedTimeSec=1792357500（10 月 19 日）",
-      "prompt": "设置盘古并会时间 fixedTimeSec=<fixedTimeSec> 并发布"
+      "prompt": "设置盘古并会时间 whiteUsers=<whiteUsers> fixedTimeSec=<fixedTimeSec> 并发布"
     }
   ]
 }

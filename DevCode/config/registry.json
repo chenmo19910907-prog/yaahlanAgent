@@ -73,15 +73,15 @@
       "id": "code_testcase_review",
       "name": "代码×用例交叉审查",
       "category": "开发代码（代码开发中）",
-      "description": "五阶段：读钉钉用例 A:E → DevCode 拉 voga-repos（9 仓）→ 按 E 列分流扫描 Java/Android/iOS/H5 与用例比对 → E 列标 fail → 末尾补用例；Agent Skill 串行执行",
+      "description": "五阶段：拉代码基线 → 读用例并按功能推断仓/分支（不读表 C/D）→ voga-repos/fe H5 比对 → 整理 O/P fail 与补用例草案 → 用户确认后写表",
       "panel_config": "DevCode/config/code_testcase_review_panel.json",
       "skill": ".cursor/skills/code-testcase-review/SKILL.md",
       "workflow": [
-        {"step": 1, "name": "读用例", "detail": "AliDocs workbookId+Sheet，A–E；备注解析 voga/* 或 git.wemomo.com/yaahlan-fe 仓库与分支"},
-        {"step": 2, "name": "拉代码", "detail": "python3 DevCode/voga_pull_execute.py → voga-repos/；按 E 列 checkout/pull"},
+        {"step": 1, "name": "拉代码", "detail": "python3 DevCode/voga_pull_execute.py 九仓基线；读用例定仓后 --repo / fe_pull --feature checkout"},
+        {"step": 2, "name": "读用例", "detail": "sheet-info 仅布局；读 A–F；按 B 列功能+grep/KB 推断仓与分支；禁止覆盖率行 C/D"},
         {"step": 3, "name": "比对比", "detail": "Biz/Service/Controller·multiLang | Android strings/VM | iOS Localizable/VC | yaahlan-fe i18n/locale；行为清单↔用例"},
-        {"step": 4, "name": "标注", "detail": "不符 → E列 fail、F列原因；A–D 只读"},
-        {"step": 5, "name": "补用例", "detail": "未覆盖 → 末尾 A–D 追加、编号续接；写后 GET 验证"}
+        {"step": 4, "name": "标注", "detail": "不符 → 草案 O fail、P 原因；A–D 只读；默认不写表"},
+        {"step": 5, "name": "补用例", "detail": "草案 A–D；append_start_row；用户确认写回后再 append-cases；写后 GET"}
       ],
       "prompts": [
         "用例覆盖率分析 <钉钉用例表URL|表格链接>",
@@ -93,7 +93,7 @@
         "H5用例代码交叉审查 <表格链接>",
         "前端用例代码交叉审查 <表格链接>"
       ],
-      "command": "# Agent Skill：.cursor/skills/code-testcase-review/SKILL.md\n# 1读用例→2拉代码→3比对比→4标注fail→5补用例\n# 前置：python3 DevCode/voga_pull_execute.py\n# 代码仓只读；表仅写 E/F\n"
+      "command": "# Skill：.cursor/skills/code-testcase-review/SKILL.md（写回须用户确认）\n# sheet-info：python3 DevCode/scripts/code_testcase_review_execute.py sheet-info --url <alidocs> --sheet <名>\n# 确认后：mark-fail / append-cases 见 Skill §写回确认门\n# 拉仓：DevCode/voga_pull_execute.py · fe_pull_execute.py\n"
     },
     {
       "id": "moa_source_anchor",

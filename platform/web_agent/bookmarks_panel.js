@@ -5,6 +5,18 @@
 (function (global) {
   'use strict';
 
+  function webConfirm(message, options) {
+    const dlg = global.WebAgentDialog;
+    if (dlg) return dlg.confirm(message, options);
+    return Promise.resolve(global.confirm(message));
+  }
+  function webAlert(message, options) {
+    const dlg = global.WebAgentDialog;
+    if (dlg) return dlg.alert(message, options);
+    global.alert(message);
+    return Promise.resolve();
+  }
+
   const LEGACY_STORAGE_KEY = 'web_agent_bookmarks_custom';
   const LONG_PRESS_MS = 500;
   const CATEGORY_EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
@@ -696,7 +708,7 @@
       return true;
     } catch (err) {
       cat.items = (cat.items || []).filter((entry) => entry.id !== item.id);
-      window.alert(err instanceof Error ? err.message : '保存失败');
+      await webAlert(err instanceof Error ? err.message : '保存失败');
       return false;
     }
   };
@@ -741,7 +753,7 @@
         }
         sourceCat.items = [...(sourceCat.items || []), item];
       }
-      window.alert(err instanceof Error ? err.message : '保存失败');
+      await webAlert(err instanceof Error ? err.message : '保存失败');
       return false;
     }
   };
@@ -762,7 +774,7 @@
       return true;
     } catch (err) {
       cat.label = prevLabel;
-      window.alert(err instanceof Error ? err.message : '保存失败');
+      await webAlert(err instanceof Error ? err.message : '保存失败');
       return false;
     }
   };
@@ -807,7 +819,7 @@
 
   BookmarksPanel.prototype.deleteItem = async function deleteItem(itemId, categoryId, label) {
     const name = label || itemId;
-    if (!window.confirm(`确定删除「${name}」？`)) return;
+    if (!(await webConfirm(`确定删除「${name}」？`))) return;
     const categories = this.defaultData?.categories || [];
     const cat = categories.find((entry) => entry.id === categoryId);
     if (!cat) return;
@@ -818,7 +830,7 @@
       this.render();
     } catch (err) {
       cat.items = prevItems;
-      window.alert(err instanceof Error ? err.message : '删除失败');
+      await webAlert(err instanceof Error ? err.message : '删除失败');
     }
   };
 
@@ -834,7 +846,7 @@
   BookmarksPanel.prototype.importLegacyStore = async function importLegacyStore(legacy, options) {
     const opts = options || {};
     if (!legacy?.items?.length && !legacy?.categories?.length) {
-      if (opts.alertEmpty) window.alert('本机未找到可恢复的个人收藏（localStorage 为空）');
+      if (opts.alertEmpty) await webAlert('本机未找到可恢复的个人收藏（localStorage 为空）');
       return { imported_count: 0 };
     }
     const res = await fetch('/api/bookmarks/import-legacy', {
@@ -866,13 +878,13 @@
       const data = await this.importLegacyStore(legacy, { alertEmpty: true });
       const count = Number(data?.imported_count || 0);
       if (count > 0) {
-        window.alert(`已从本机恢复 ${count} 条快捷入口到团队配置`);
+        await webAlert(`已从本机恢复 ${count} 条快捷入口到团队配置`);
       } else if ((legacy.items || []).length || (legacy.categories || []).length) {
-        window.alert('本机收藏已在团队配置中，无需重复导入');
+        await webAlert('本机收藏已在团队配置中，无需重复导入');
       }
       return data;
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : '恢复失败');
+      await webAlert(err instanceof Error ? err.message : '恢复失败');
       return null;
     }
   };

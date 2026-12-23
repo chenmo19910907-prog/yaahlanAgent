@@ -10,8 +10,7 @@
       "prompts": [
         "给房间<roomId|roomId>增加<exp|经验值>经验值"
       ],
-      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间经验值-backdoor.json \\\n  --service-url /service/voga-mts-room-backdoor \\\n  --moa-method execute \\\n  --room-id <roomId> \\\n  --exp <exp>\n",
-      "source_tag": "online"
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间经验值-backdoor.json \\\n  --service-url /service/voga-mts-room-backdoor \\\n  --moa-method execute \\\n  --room-id <roomId> \\\n  --exp <exp>\n"
     },
     {
       "id": "room_level_upgrade",
@@ -32,6 +31,18 @@
         "查询房间 <roomId> 当前等级经验值"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间经验值-backdoor.json \\\n  --service-url /service/voga-mts-room-backdoor \\\n  --moa-method execute \\\n  --room-id <roomId> \\\n  --query-current\n"
+    },
+    {
+      "id": "room_query_in_room_users",
+      "name": "房间-查询在房用户",
+      "category": "房间经验值（voga-mts-room-backdoor）",
+      "description": "测试环境查询语音房当前在房 userId 与人数（roomUserDao.getInRoomUserList / queryInRoomUserCount；voga-mts-room-backdoor execute）。默认附带 Admin queryUserDetail 昵称与手机号。roomId=83652563 已验收。",
+      "prompts": [
+        "查看房间<roomId|roomId>在房用户有哪些",
+        "查看房间<roomId|roomId>有多少个在房用户",
+        "查询房间 <roomId> 在房用户列表"
+      ],
+      "command": "python3 MOA/scripts/room_in_users_query.py \\\n  --room-id <roomId> \\\n  [--no-profile]"
     },
     {
       "id": "room_set_level",
@@ -884,6 +895,17 @@
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/3周年-砸金蛋测试.json \\\n  --anniversary-egg-user-id <userId> \\\n  --anniversary-egg-lang en"
     },
     {
+      "id": "year_end_gala_event_progress",
+      "name": "年末盛典-查事件进度",
+      "category": "活动（2026年末盛典）",
+      "description": "voga-mts-vas-backdoor execute；yearEndGalaService.getEventProgress(userId, roomId, area) 查神秘卡牌个人/房间/平台进度与炸弹/幸运星/圣诞房间计数（remain/nextTrigger）。MSE 分享：https://src.cn/N0EHiD",
+      "prompts": [
+        "年末盛典查事件进度 用户<userId> 房间<roomId>",
+        "查年末盛典用户房间平台次数 userId=<userId> roomId=<roomId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/年末盛典-查事件进度.json \\\n  --year-end-gala-event-user-id <userId> \\\n  --year-end-gala-event-room-id <roomId> \\\n  [--year-end-gala-event-area MENA]"
+    },
+    {
       "id": "recharge_rebate_simulate_recharge",
       "name": "充值返利-模拟充值",
       "category": "活动（Ultra Recharge / 充值返利）",
@@ -953,6 +975,28 @@
         "查用户<userId|userId>资料页背景装扮 道具类型<propTypeCode|道具类型>"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-查询用户拥有道具.json \\\n  --user-prop-query-user-id <userId> \\\n  --user-prop-type-code <propTypeCode>\n"
+    },
+    {
+      "id": "user_prop_wear",
+      "name": "装扮-佩戴道具",
+      "category": "用户装扮（mdp-prop/user-prop-api-service-test）",
+      "description": "佩戴或卸下用户已拥有装扮（updatePropWearState；HTTP 等价 propStore/updatePropWearState）。wearState：1 佩戴、0 卸下；propId 为背包/装扮中心条目 id（非 propTypeCode）。抓包 100079102 VIP4-NEW propId=30002492 Tunnel aEMGO6IBR2LVRzbvYeTs。",
+      "prompts": [
+        "用户 <userId> 佩戴装扮 propId=<propId>",
+        "用户 <userId> 卸下装扮 propId=<propId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-佩戴道具.json \\\n  --user-prop-wear-user-id <userId> \\\n  --user-prop-wear-prop-id <propId> \\\n  [--user-prop-wear-state <0|1>]\n"
+    },
+    {
+      "id": "custom_avatar_frame_upload",
+      "name": "装扮-上传定制头像框",
+      "category": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
+      "description": "测试环境上传定制头像框。必填：头像框名 name、样式 frameStyleId、铭牌 nameplateId、铭牌文案 frameText；frameUrl/preViewUrl 须 H5 合成。先 Admin 清除 HEADER_FRAME。",
+      "prompts": [
+        "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+        "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+      ],
+      "command": "python3 MOA/scripts/upload_custom_avatar_frame.py \\\n  --user-id <userId> \\\n  --name <name> \\\n  --frame-style-id <frameStyleId> \\\n  --nameplate-id <nameplateId> \\\n  --frame-text <frameText> \\\n  --frame-url <frameUrl> \\\n  --preview-url <preViewUrl> \\\n  [--effect-id <effectId>] [--upload-level <uploadLevel>]\n"
     },
     {
       "id": "activity_mock_gift",
@@ -1358,7 +1402,7 @@
         "房间 <roomId> 发红包 userId <userId> <diamondAmount>钻 <count>个",
         "sendRedPacket <roomId> <userId>"
       ],
-      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-发红包.json\n"
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-发红包.json \\\n  --red-packet-send-user-id <userId> \\\n  --red-packet-send-room-id <roomId> \\\n  --red-packet-send-diamond-amount <diamondAmount> \\\n  --red-packet-send-count <count>\n"
     },
     {
       "id": "room_red_packet_claim",
@@ -1368,7 +1412,7 @@
       "prompts": [
         "房间 <roomId> 抢红包 userId <userId> packetId <packetId>"
       ],
-      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-抢红包.json\n"
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-抢红包.json \\\n  --red-packet-claim-user-id <userId> \\\n  --red-packet-claim-room-id <roomId> \\\n  --red-packet-claim-packet-id <packetId>\n"
     },
     {
       "id": "feed_publish",
@@ -1920,6 +1964,435 @@
         "双人幸运大富翁造数 掷骰次数 <num>"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/幸运大富翁-双人增加掷骰次数.json \\\n  --expr \\\n  'dao=context.getBean(\"luckyRichManCPDao\");svc=context.getBean(\"luckyRichManCPService\");v=svc.ver();id=\"<intimateId>\";return \\\n  dao.updateLotteryNum(v,id,\"<userIdA>\",<num>L)+\",\"+dao.updateLotteryNum(v,id,\"<userIdB>\",<num>L);'\n"
+    },
+    {
+      "id": "guild_clear_super_trade_president_daily_invite_record",
+      "name": "公会-清除母公会长当日邀请记录",
+      "category": "MOA公会（yaahalan-cms-backdoor）",
+      "description": "测试环境删除母公会长当日邀请计数 Redis 键（yaahalan-cms-backdoor execute；userNodeDao.del(\"1\",\"sub:trade:invite:record:{yyyyMMdd}:{userId}\")）。用于邀请好友上限/当日次数验收造数。",
+      "prompts": [
+        "清除母公会长当日邀请记录 日期<inviteRecordDate|20261113> ID<presidentUserId|公会长userId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/公会-清除母公会长当日邀请记录.json \\\n  --guild-super-trade-invite-record-date \\\n  <inviteRecordDate> \\\n  --guild-super-trade-invite-record-user-id \\\n  <presidentUserId>\n"
+    },
+    {
+      "id": "房间_删除公屏消息",
+      "name": "房间-删除公屏消息",
+      "category": "房间-红包（room/external/room-share-stage）",
+      "description": "deleteRoomMessage（/service/room/external/room-manage-stage）",
+      "prompts": [
+        "执行 房间-删除公屏消息"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-删除公屏消息.json\n"
+    },
+    {
+      "id": "first_recharge_wheel_reset_not_drawn",
+      "name": "首充转盘-重置未抽奖",
+      "category": "首充转盘（voga-mts-vas-backdoor · FirstRechargeWheelDao）",
+      "description": "测试环境将用户首充转盘从「已抽奖待支付」（firstRechargeWheelPage status=2）恢复为「未抽奖」（status=1）。后门 execute：FirstRechargeWheelDao.delWheelStatus + setWheelStatus。Tunnel 对照 firstRechargeWheelInfo.buttonText=免费抽奖。",
+      "prompts": [
+        "首充转盘重置未抽奖 <userId>",
+        "将 <userId> 首充转盘改成没有抽奖状态",
+        "firstRechargeWheel 恢复免费抽奖 <userId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/首充转盘-重置未抽奖.json \\\n  --expr \\\n  'dao=context.getBean(\"firstRechargeWheelDao\"); \\\n  dao.delWheelStatus(\"<userId>\"); \\\n  dao.setWheelStatus(\"<userId>\"); \\\n  return \\\n  \"status=\"+dao.getWheelStatus(\"<userId>\");'\n"
+    },
+    {
+      "id": "room_apply_seat",
+      "name": "房间-上麦",
+      "category": "房间-麦位（room/external/room-seat-stage）",
+      "description": "测试环境用户申请上麦（applySeat，对齐 /yaahlan/room/apply/applySeat）。body 需 userId、roomId、seatId；用户须在房内且麦位空闲。已在麦上常见 ec=20210111 You're on the mic。Tunnel 100465989 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 在房间 <roomId> 上麦 seatId=<seatId>",
+        "房间 <roomId> 上麦 userId <userId> 麦位 <seatId>",
+        "执行 房间-上麦"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-上麦.json \\\n  --room-apply-seat-user-id \\\n  <userId> \\\n  --room-apply-seat-room-id \\\n  <roomId> \\\n  --room-apply-seat-id \\\n  <seatId>\n"
+    },
+    {
+      "id": "room_switch_seat",
+      "name": "房间-换麦",
+      "category": "房间-麦位（room/external/room-seat-stage）",
+      "description": "测试环境已在麦用户换到指定麦位（applySeat，对齐 /yaahlan/room/apply/applySeat）。body 需 userId、roomId、目标 seatId；成功常见 data.type=1、data.fromSeatId 为原麦位。Tunnel 100465989 1→2 号麦实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 在房间 <roomId> 换麦到 <seatId>",
+        "房间 <roomId> 换麦 userId <userId> 目标麦位 <seatId>",
+        "执行 房间-换麦"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-换麦.json \\\n  --room-apply-seat-user-id \\\n  <userId> \\\n  --room-apply-seat-room-id \\\n  <roomId> \\\n  --room-apply-seat-id \\\n  <seatId>\n"
+    },
+    {
+      "id": "room_leave_seat",
+      "name": "房间-下麦",
+      "category": "房间-麦位（room/external/room-seat-stage）",
+      "description": "测试环境用户下麦（leaveSeat，对齐 /yaahlan/room/seat/exit/leaveSeat）。body 需 userId、roomId；用户须在房内且在麦。未在麦常见业务失败。Tunnel 100465989 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 在房间 <roomId> 下麦",
+        "房间 <roomId> 下麦 userId <userId>",
+        "执行 房间-下麦"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-下麦.json \\\n  --room-leave-seat-user-id \\\n  <userId> \\\n  --room-leave-seat-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "room_set_close_status",
+      "name": "房间-设置关闭状态",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "房主设置房间关闭开关（setCloseStatus，对齐 /yaahlan/room/enter2/setCloseStatus）。body 需 userId（房主）、roomId、status（1=关闭 0=开启）。Tunnel 100465989 status=1 实测 ec=200。",
+      "prompts": [
+        "房间 <roomId> 房主 <userId> 设置关闭状态 status=<status>",
+        "关闭房间开关 roomId=<roomId> userId=<userId> status=1",
+        "执行 房间-设置关闭状态"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-设置关闭状态.json \\\n  --room-close-status-user-id <userId> \\\n  --room-close-status-room-id <roomId> \\\n  --room-close-status <status>\n"
+    },
+    {
+      "id": "room_kick_user",
+      "name": "房间-踢出用户",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "房主将用户踢出房间（kickOutOfRoom，对齐 /yaahlan/room/kick/kickOutOfRoom）。body 需 userId（须为房主）、roomId、remoteUserId、kickDurationHours；管理员不可用。CLI 校验 userId 的 ownedRoomId=roomId。Tunnel 100465989 实测 ec=200。",
+      "prompts": [
+        "房间 <roomId> 房主 <userId> 踢出用户 <remoteUserId>",
+        "用户 <remoteUserId> 从房间 <roomId> 被踢出 kickHours=<kickDurationHours>",
+        "执行 房间-踢出用户"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-踢出用户.json \\\n  --room-kick-user-id <userId> \\\n  --room-kick-room-id <roomId> \\\n  --room-kick-remote-user-id <remoteUserId> \\\n  --room-kick-duration-hours <kickDurationHours>\n"
+    },
+    {
+      "id": "room_leave_room",
+      "name": "房间-退出房间",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "用户主动退出语音房（leaveRoom，对齐 /yaahlan/room/leave/leaveRoom）。body 需 userId、roomId；须在房内。Tunnel 100465989 实测 ec=200 data.flag=1。",
+      "prompts": [
+        "用户 <userId> 退出房间 <roomId>",
+        "房间 <roomId> 退房 userId <userId>",
+        "执行 房间-退出房间"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-退出房间.json \\\n  --room-leave-room-user-id \\\n  <userId> \\\n  --room-leave-room-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "room_create",
+      "name": "房间-创建房间",
+      "category": "房间-资料（room/external/room-profile-stage）",
+      "description": "用户创建/获取本人语音房（getUserCreateRoom，对齐 /yaahlan/room/myself/getUserCreateRoom）。body 需 userId；返回 data.roomId 等。Tunnel 100465989 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 创建房间",
+        "13311111111 建房 getUserCreateRoom",
+        "执行 房间-创建房间"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-创建房间.json \\\n  --room-create-user-id \\\n  <userId>\n"
+    },
+    {
+      "id": "room_clear_room_msg",
+      "name": "房间-清屏",
+      "category": "房间-管理（room/external/room-manage-stage）",
+      "description": "语音房公屏清屏（clearRoomMsg，对齐 /yaahlan/room/manage/clearRoomMsg）。body 需 userId（房主/管理员/超管）、roomId；须在目标房间内。Tunnel 100305533 实测 ec=200 data.flag=1。",
+      "prompts": [
+        "用户 <userId> 在房间 <roomId> 清屏",
+        "房间 <roomId> 公屏清屏 操作者 <userId>",
+        "执行 房间-清屏"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-清屏.json \\\n  --room-clear-user-id \\\n  <userId> \\\n  --room-clear-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "yaha_task_door_add_companion_users",
+      "name": "Yaha主播任务-添加到任务用户列表",
+      "category": "Yaha-MOA（yaahlan-trick/internal/yaha-task）",
+      "description": "Yaha 包专用：doorAdCompanionTaskUserId 将用户加入主播任务「获取列表」后门（/service/yaahlan-trick/internal/yaha-task）。params[0]=任务/活动配置 id（string）；params[1]=userId JSON 数组。仅 2 参，勿传空第三参。",
+      "prompts": [
+        "Yaha每日任务 将用户 <userId> 加入主播ID <主播id> 的获取任务列表"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/Yaha主播任务-添加到任务用户列表.json \\\n  --yaha-task-door-task-id \\\n  <taskId> \\\n  --yaha-task-door-user-ids \\\n  <userId>[,<userId>...]\n"
+    },
+    {
+      "id": "yaha_appsflyer_set_user_tag",
+      "name": "Yaha买量归因-设置用户标签",
+      "category": "Yaha-MOA（yaahlan/user/appsflyer-moa）",
+      "description": "Yaha 包注册买量归因身份：setUserTag（/service/yaahlan/user/appsflyer-moa）。params[0]=userId；params[1]=gcc（写死）；params[2]=social（写死）。仅 3 参，勿传空第四参。",
+      "prompts": [
+        "Yaha每日任务 为用户 <userId> 设置买量归因身份（gcc / social）"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/Yaha买量归因-设置用户标签.json \\\n  --yaha-appsflyer-user-id \\\n  <userId>\n"
+    },
+    {
+      "id": "room_gift_combo_send",
+      "name": "礼物-房内连击送礼",
+      "category": "Stage HTTP私聊送礼（/v2/gift/send · Stage HTTP）",
+      "description": "测试环境语音房内礼物连击（HTTP /v2/gift/send；ext.comboId + comboIndex 递增）。抓包 100006869 房 83652563 → 100305533 giftId=2005000583 连击共 3 次 ec=200。执行 Gift --combo-total 或 moa_execute --gift-room-combo。",
+      "prompts": [
+        "用户 <senderUserId> 在房间 <roomId> 给 <receiverUserId> 连击送 <giftId> 共 <comboTotal> 次",
+        "房内礼物连击 combo 送礼",
+        "复现抓包 comboId comboIndex 连送"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/礼物-房内连击送礼.json\n"
+    },
+    {
+      "id": "bd_center_update_bigr_settle_date",
+      "name": "BD挖猎-设置大R结算日期",
+      "category": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+      "description": "将挖猎大R从「周期内」推到「周期外」：updateBigrSettleDate(bigrUserId, settleDate yyyyMMdd, 空)；结算日后须再跑调度【BD大R结算】。",
+      "prompts": [
+        "BD大R挖猎 设置结算日期 大R=<bigrUserId|100486506> 日期=<yyyyMMdd|20261203>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/BD挖猎-设置大R结算日期.json \\\n  --bd-bigr-settle-user-id <bigrUserId> \\\n  --bd-bigr-settle-date <yyyyMMdd>\n"
+    },
+    {
+      "id": "bd_center_trigger_trade_settle_by_period_start",
+      "name": "BD挖猎-触发公会周期薪资结算",
+      "category": "BD挖猎（yaahlan-cms/bd-center-moa-stage）",
+      "description": "将公会历史周期薪资同步到公会挖猎列表：triggerTradeSettleByPeriodStart(返利起算日 yyyyMMdd int, tradeUnionId long)。返利起算日与后台绑定一致。",
+      "prompts": [
+        "BD公会挖猎 同步周期薪资 起算日=<yyyyMMdd|20261101> 公会=<tradeUnionId|3063032098>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/BD挖猎-触发公会周期薪资结算.json \\\n  --bd-guild-settle-period-start <yyyyMMdd> \\\n  --bd-guild-settle-trade-union-id <tradeUnionId>\n"
+    },
+    {
+      "id": "custom_avatar_frame_upload_2",
+      "name": "装扮-上传定制头像框",
+      "category": "Stage HTTP定制装扮（/v2/custom/uploadCustomAvatarFrame）",
+      "description": "测试环境上传定制头像框。抓包 100465989 Tunnel AxTUK6IBpk1mjMPPY9wi；无 MOA httpproxy，先 Admin 清除 HEADER_FRAME 再 CMDB yaahlan-web POST。",
+      "prompts": [
+        "用户 <userId> 上传定制头像框 名称 <name> 样式 <frameStyleId> 铭牌 <nameplateId> 铭牌文案 <frameText>",
+        "清除并上传定制头像框 userId=<userId> 须含头像框名/样式/铭牌/铭牌文案"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/装扮-上传定制头像框.json\n"
+    },
+    {
+      "id": "room_blacklist_remove_user",
+      "name": "房间-移除黑名单",
+      "category": "房间-黑名单（room/external/room-blacklist-stage）",
+      "description": "房主/房管将用户从房间黑名单移除（removeUserFromBlacklist，对齐 /yaahlan/room/blacklist/removeUserFromBlacklist）。body 需 userId（操作者）、roomId、remoteUserId。踢人后需移除黑名单以便再次进房。Tunnel getBlackUsers + MOA 100465989 实测 ec=200。",
+      "prompts": [
+        "房间 <roomId> 房主 <userId> 从黑名单移除用户 <remoteUserId>",
+        "踢人后移除房间黑名单 roomId=<roomId> remoteUserId=<remoteUserId>",
+        "执行 房间-移除黑名单"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-移除黑名单.json \\\n  --room-blacklist-remove-user-id \\\n  <userId> \\\n  --room-blacklist-remove-room-id \\\n  <roomId> \\\n  --room-blacklist-remove-remote-user-id \\\n  <remoteUserId>\n"
+    },
+    {
+      "id": "room_kick_out_list",
+      "name": "房间-踢出名单列表",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "查询房间 kick out 踢出禁入名单（kickOutOfRoomUsers，对齐 /yaahlan/room/behave/kickOutOfRoomUsers）。body 需 userId（房主/房管）、roomId、offset（分页，默认 0）；返回 data.list[]/total。与房间拉黑黑名单 getBlackUsers 不同。Tunnel 13311111111 实测 ec=200。",
+      "prompts": [
+        "房间 <roomId> 查询踢出 kick out 名单 userId=<userId>",
+        "13311111111 打开 kick out 黑名单列表",
+        "执行 房间-踢出名单列表"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-踢出名单列表.json \\\n  --room-kick-out-list-user-id \\\n  <userId> \\\n  --room-kick-out-list-room-id \\\n  <roomId> \\\n  [--room-kick-out-list-offset \\\n  <offset>]\n"
+    },
+    {
+      "id": "medal_dispatch",
+      "name": "徽章-下发",
+      "category": "徽章/勋章（vas/internal/gift-wall-stage）",
+      "description": "测试环境为用户下发活动/游戏勋章（GiftWallMoaService.dispatchMedalToUser → ActivityMedalService）。medalId 为勋章配置表主键；days 有效天数（-1 永久）；orderId 幂等单号每次换新。",
+      "prompts": [
+        "给用户 <userId|userId> 下发徽章 <medalId|徽章id> 有效 <days|天数> 天",
+        "测试环境下发勋章 medalId=<medalId> userId=<userId> days=<days>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/徽章-下发.json \\\n  --medal-dispatch-user-id \\\n  <userId> \\\n  --medal-dispatch-medal-id \\\n  <medalId> \\\n  [--medal-dispatch-days \\\n  <days>] \\\n  [--medal-dispatch-order-id \\\n  <orderId>]\n"
+    },
+    {
+      "id": "bustan_visit_friend",
+      "name": "园圃-拜访好友",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境 Bustan 好友客态拜访结算（visitFriend）。body：userId（访客）、hostId（园主）；MOA 实测 100461128→100383253 ec=200。无批量 MOA，批量拜访请循环改 userId 多次调用。",
+      "prompts": [
+        "园圃 <userId|访客> 拜访好友农场 <hostId|园主>",
+        "Bustan 用户 <userId> 拜访 <hostId> 的农场",
+        "执行 园圃-拜访好友"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-拜访好友.json\n"
+    },
+    {
+      "id": "bustan_browse_farm",
+      "name": "园圃-浏览好友农场",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境 Bustan 好友客态进入农场（browseFarm）。body：userId（访客）、hostId（园主）；MOA 实测 100461128→100383253 ec=200。",
+      "prompts": [
+        "园圃 <userId|访客> 浏览好友农场 <hostId|园主>",
+        "Bustan 用户 <userId> 进入 <hostId> 的农场",
+        "执行 园圃-浏览好友农场"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-浏览好友农场.json\n"
+    },
+    {
+      "id": "sing_contest_test_clear_all_data",
+      "name": "歌唱大赛-清理后台数据",
+      "category": "歌唱比赛",
+      "description": "测试环境清理歌唱大赛后台业务数据（testClearAllData；/service/vas/internal/sing-contest）。无参 MOA。切换 MSE activityConfig.SingContest 的 dataVersion 并发布成功后须自动调用。",
+      "prompts": [
+        "歌唱大赛清理后台数据",
+        "testClearAllData 歌唱大赛清数据",
+        "切换歌唱大赛版本后清理后台"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-清理后台数据.json\n"
+    },
+    {
+      "id": "sing_contest_cron_update_stage_send_prize",
+      "name": "歌唱大赛-赛程结算发奖",
+      "category": "歌唱比赛",
+      "description": "定时任务结算上一赛段名次并发奖（cronUpdateStageAndSendPrize；/service/vas/internal/sing-contest）。模板默认两参可直接试跑；会推进赛程/发奖，须确认赛段状态后再调。",
+      "prompts": [
+        "结算当前赛段",
+        "执行歌唱大赛赛程结算 MOA"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-赛程结算发奖.json\n"
+    },
+    {
+      "id": "sing_contest_signup_submit",
+      "name": "歌唱大赛-报名提交",
+      "category": "歌唱比赛",
+      "description": "歌唱比赛报名提交（signupSubmit；HTTP POST /yaahlan/activity/singingContest/signupSubmit → /service/vas/external/sing-contest）。调用前自动解除活动风控：Risk release-activity-risk（black）+ release-activity-account-risk（white）。默认对齐 Tunnel 100079102：userId=100079102、roomId=50861924（房主房间）、whatsapp=1111111、audios 为抓包 opus guid。批量改参：--sing-contest-signup-user-id / --sing-contest-signup-room-id。已报名再调常见 ec=20210111。",
+      "prompts": [
+        "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
+        "signupSubmit 歌唱大赛报名",
+        "100079102 歌唱大赛报名 MOA",
+        "歌唱大赛报名<数量>个用户"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-报名提交.json \\\n  --sing-contest-signup-user-id <userId> \\\n  --sing-contest-signup-room-id <roomId>\n"
+    },
+    {
+      "id": "sing_contest_approve_contestant",
+      "name": "歌唱大赛-审核通过选手",
+      "category": "歌唱比赛",
+      "description": "CMS 审核通过选手报名（approveContestant；对齐后台 POST /backend/vas/singContest/approveContestant）。须 userId、recordId（=contestant.record_id 且待审）。前置：报名成功进入待审核，通过后报名完成。默认 userId=100414599、recordId=33（13311111117 抓包）。",
+      "prompts": [
+        "歌唱大赛审核通过 userId=<userId> recordId=<recordId>",
+        "approveContestant 选手 <userId> 音频记录 <recordId> 审核通过",
+        "歌唱大赛将报名待审用户全部审核通过"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-审核通过选手.json\n"
+    },
+    {
+      "id": "sing_contest_reject_contestant",
+      "name": "歌唱大赛-审核拒绝选手",
+      "category": "歌唱比赛",
+      "description": "CMS 审核拒绝选手报名音频（rejectContestant；对齐后台 /backend/vas/singContest/rejectContestant）。须 userId、recordId（=contestant.record_id 且待审）、rejectReason。前置 apply_status=审核中、record 待审。",
+      "prompts": [
+        "歌唱大赛审核拒绝 userId=<userId> recordId=<recordId> 原因=<rejectReason>",
+        "rejectContestant 选手 <userId> 音频记录 <recordId> 拒绝原因 <rejectReason>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-审核拒绝选手.json\n"
+    },
+    {
+      "id": "sing_contest_list_contestants",
+      "name": "歌唱大赛-报名用户列表",
+      "category": "歌唱比赛",
+      "description": "CMS 分页查询歌唱比赛报名选手列表（listContestants；对齐后台 POST /backend/vas/singContest/listContestants）。body：page、size、untilTime（活动截止毫秒时间戳，可与 shiftTime 对齐）。默认 page=1 size=20 untilTime=1796985350418（13311111117 抓包）。",
+      "prompts": [
+        "歌唱大赛报名用户列表 page=<page> size=<size>",
+        "listContestants 查询歌唱比赛报名选手 untilTime=<untilTime>",
+        "歌唱大赛 CMS 查看报名列表"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-报名用户列表.json\n"
+    },
+    {
+      "id": "sing_contest_test_update_apply_status",
+      "name": "歌唱大赛-更新报名状态",
+      "category": "歌唱比赛",
+      "description": "测试环境强制更新歌唱大赛报名状态（testUpdateApplyStatus）。params[0]=userId string；params[1]=applyStatus int（0未报名/1待审核/2报名成功/3报名失败/4取消参赛资格）。",
+      "prompts": [
+        "歌唱大赛更新报名状态 userId=<userId> applyStatus=<0|1|2|3|4>",
+        "testUpdateApplyStatus 用户 <userId> 报名状态改为 <applyStatus>",
+        "歌唱大赛造数 报名成功 status=2 userId=<userId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-更新报名状态.json\n"
+    },
+    {
+      "id": "sing_contest_get_all_contestants",
+      "name": "歌唱大赛-参赛选手榜",
+      "category": "歌唱比赛",
+      "description": "H5 活动页参赛选手榜（getAllContestants；HTTP POST /yaahlan/activity/singContest/getAllContestants → /service/vas/external/sing-contest）。body：stage、lastOffset、votedContestants、keyword、pageSize。未传 stage 时脚本先 homePage 取 currentStage。对齐 H5 打开榜单 userId=100465989、当前赛段 sea（MOA 实测 ec=200）。",
+      "prompts": [
+        "歌唱大赛 userId=<userId> 查看当前赛段选手列表",
+        "getAllContestants 歌唱大赛参赛选手榜 stage=<stage>",
+        "100465989 歌唱大赛 H5 选手榜"
+      ],
+      "command": "python3 MOA/scripts/sing_contest_list_stage_contestants.py \\\n  --user-id <userId>\n"
+    },
+    {
+      "id": "sing_contest_popup_cast_vote",
+      "name": "歌唱大赛-投票弹窗投一票",
+      "category": "歌唱比赛",
+      "description": "H5 投票半屏弹窗投票（castVote + 可选 votePreview）。HTTP POST /yaahlan/activity/singContest/castVote → /service/vas/external/sing-contest。body：userId、remoteUserId（选手）、stage、voteNum。votePreview 预检用 targetUserId。对齐 100465989 决赛弹窗给 100079102 投 1 票（MOA ec=200）。",
+      "prompts": [
+        "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+        "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId>",
+        "100465989 在投票弹窗给 100079102 投 1 票"
+      ],
+      "command": "python3 MOA/scripts/sing_contest_popup_vote.py \\\n  --voter-user-id <voterUserId> \\\n  --contestant-user-id <contestantUserId> \\\n  --vote-num <voteNum>\n"
+    },
+    {
+      "id": "room_enter_room",
+      "name": "房间-进房",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "测试环境用户进入语音房（enterRoom，对齐 /yaahlan/room/enter/enterRoom）。body 需 userId、roomId。申请上麦前须再调「房间-进房基础信息」enterRoomBasicInfo。MOA 100383113 roomId=33991370 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 进入房间 <roomId>",
+        "房间 <roomId> 进房 userId <userId>",
+        "执行 房间-进房"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-进房.json \\\n  --room-enter-room-user-id \\\n  <userId> \\\n  --room-enter-room-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "room_enter_room_basic_info",
+      "name": "房间-进房基础信息",
+      "category": "房间-行为（room/external/room-behave-stage）",
+      "description": "进房第二步（enterRoomBasicInfo）。须在 enterRoom 之后调用，再申请上麦（applySeat）前 heartbeat.inRoomStatus 方为 1。MOA roomId=33991370 实测 ec=200。",
+      "prompts": [
+        "用户 <userId> 进房基础信息 房间 <roomId>",
+        "房间 <roomId> enterRoomBasicInfo userId <userId>",
+        "执行 房间-进房基础信息"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/房间-进房基础信息.json \\\n  --room-enter-basic-user-id \\\n  <userId> \\\n  --room-enter-basic-room-id \\\n  <roomId>\n"
+    },
+    {
+      "id": "sing_contest_popup_cast_vote_2",
+      "name": "歌唱大赛-投票弹窗投一票",
+      "category": "歌唱比赛",
+      "description": "H5 投票半屏弹窗投票（castVote + 可选 votePreview）。HTTP POST /yaahlan/activity/singContest/castVote → /service/vas/external/sing-contest。body：userId、remoteUserId（选手）、stage、voteNum、lang/appVersion/area。votePreview 预检用 targetUserId（非 remoteUserId）。对齐 100465989 决赛弹窗给 100079102 投 1 票（MOA 实测 ec=200）；Tunnel 若 401 以 MOA 为准。",
+      "prompts": [
+        "歌唱大赛 <voterUserId> 投票弹窗给 <contestantUserId> 投 <voteNum|1> 票",
+        "castVote 歌唱大赛 userId=<voterUserId> remoteUserId=<contestantUserId> voteNum=<voteNum>",
+        "100465989 在投票弹窗给 100079102 投 1 票"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-投票弹窗投一票.json\n"
+    },
+    {
+      "id": "sing_contest_update_contestant",
+      "name": "歌唱大赛-调整选手赛段票数",
+      "category": "歌唱比赛",
+      "description": "CMS 调整选手当前赛段票数（updateContestant；对齐后台 POST /backend/vas/singContest/updateContestant）。body：userId、roomId、phoneCountry、whatsapp、diffStageVoteNum（正值加票、负值减票）。默认对齐 100082569 抓包 +10。",
+      "prompts": [
+        "歌唱大赛调整选手票数 userId=<userId> diffStageVoteNum=<±票数>",
+        "updateContestant 选手 <userId> 当前赛段票数增减 <diffStageVoteNum>",
+        "歌唱大赛 CMS 给选手加票 roomId=<roomId> diff=<diffStageVoteNum>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-调整选手赛段票数.json \\\n  --sing-contest-update-user-id \\\n  <userId> \\\n  --sing-contest-update-room-id \\\n  <roomId> \\\n  --sing-contest-update-diff-vote-num \\\n  <diffStageVoteNum> \\\n  [--sing-contest-update-phone-country \\\n  <phoneCountry>] \\\n  [--sing-contest-update-whatsapp \\\n  <whatsapp>]\n"
+    },
+    {
+      "id": "sing_contest_draw_lottery",
+      "name": "歌唱大赛-抽奖",
+      "category": "歌唱比赛",
+      "description": "H5 活动页抽奖一次（drawLottery；HTTP POST /yaahlan/activity/singContest/drawLottery → /service/vas/external/sing-contest）。body：userId、lang、appVersion、area。须有可用抽奖券。对齐 100465989 实测 ec=200（rewardName=农场1 badge=3days）。",
+      "prompts": [
+        "歌唱大赛 <userId> 抽奖一次",
+        "drawLottery 歌唱大赛 userId=<userId>",
+        "100465989 歌唱大赛抽奖"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-抽奖.json \\\n  --sing-contest-draw-lottery-user-id \\\n  <userId>\n"
+    },
+    {
+      "id": "sing_contest_get_all_contestants_2",
+      "name": "歌唱大赛-参赛选手榜",
+      "category": "歌唱比赛",
+      "description": "H5 活动页参赛选手榜（getAllContestants；HTTP POST /yaahlan/activity/singContest/getAllContestants → /service/vas/external/sing-contest）。body：stage、lastOffset、votedContestants、keyword、pageSize。未传 stage 时脚本先 homePage 取 currentStage。对齐 H5 打开榜单 userId=100465989、当前赛段 sea（MOA 实测 ec=200）。",
+      "prompts": [
+        "歌唱大赛 userId=<userId> 查看当前赛段选手列表",
+        "getAllContestants 歌唱大赛参赛选手榜 stage=<stage>",
+        "100465989 歌唱大赛 H5 选手榜"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-参赛选手榜.json\n"
     }
   ]
 }

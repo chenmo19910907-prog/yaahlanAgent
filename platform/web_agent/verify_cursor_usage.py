@@ -22,7 +22,9 @@ from cursor_usage import (
     clear_user_today_live_cache,
     dashboard_usage_url,
     get_usage_date_bounds,
+    list_accounts_included_request_usage,
     parse_cursor_session_input,
+    parse_dashboard_included_request_usage,
     should_clear_usage_cache_on_credential_update,
     summarize_user_usage,
 )
@@ -72,6 +74,56 @@ class CursorUsageTest(unittest.TestCase):
         self.assertIn("startDate=2026-07-15", url)
         self.assertIn("endDate=2026-08-13", url)
 
+    def test_parse_included_request_usage_legacy(self) -> None:
+        parsed = parse_dashboard_included_request_usage(
+            summary={"limitType": "user"},
+            legacy_usage={"gpt-4": {"numRequests": 235, "maxRequestUsage": 500}},
+        )
+        self.assertEqual(parsed, (235, 500))
+
+    def test_parse_included_request_usage_team_spend(self) -> None:
+        parsed = parse_dashboard_included_request_usage(
+            summary={
+                "limitType": "team",
+                "individualUsage": {"plan": {"used": 940}},
+            },
+            legacy_usage={"gpt-4": {"numRequests": 0, "maxRequestUsage": 500}},
+            request_quota_per_seat=1.0,
+        )
+        self.assertEqual(parsed, (235, 500))
+
+    def test_parse_included_request_usage_no_quota(self) -> None:
+        parsed = parse_dashboard_included_request_usage(
+            summary={"limitType": "user"},
+            legacy_usage={"gpt-4": {"numRequests": 0, "maxRequestUsage": None}},
+        )
+        self.assertIsNone(parsed)
+
+    @patch("cursor_usage.fetch_dashboard_included_request_usage_pair")
+    @patch("cursor_usage.get_cursor_usage_store")
+    def test_list_accounts_included_request_usage(
+        self, mock_store_fn: MagicMock, mock_fetch: MagicMock
+    ) -> None:
+        mock_store = MagicMock()
+        mock_store_fn.return_value = mock_store
+        mock_store.list_accounts.return_value = [
+            {"id": "a1", "label": "甲"},
+            {"id": "a2", "label": "乙"},
+        ]
+
+        def _pair(*, account_id: str, daily_scope: str = "") -> tuple[int, int] | None:
+            if account_id == "a1":
+                return (301, 500)
+            return None
+
+        mock_fetch.side_effect = _pair
+        rows = list_accounts_included_request_usage()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["accountId"], "a1")
+        self.assertEqual(rows[0]["includedStatus"], "ok")
+        self.assertEqual(rows[0]["includedRequestsUsed"], 301)
+        self.assertEqual(rows[1]["includedStatus"], "expired")
+
     def test_get_usage_date_bounds_from_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             from cursor_usage_daily_store import CursorUsageDailyStore
@@ -88,9 +140,13 @@ class CursorUsageTest(unittest.TestCase):
                         "2026-07-01": {"requests": 0, "tokens": 0},
                     },
                 )
+            cred_store = CursorUsageCredentialStore(
+                path=Path(tmp) / "creds_bounds.json"
+            )
             with patch("cursor_usage.get_cursor_usage_daily_store", return_value=store):
-                with patch("analytics_store._now_bj", return_value=fake_now):
-                    bounds = get_usage_date_bounds("alice")
+                with patch("cursor_usage.get_cursor_usage_store", return_value=cred_store):
+                    with patch("analytics_store._now_bj", return_value=fake_now):
+                        bounds = get_usage_date_bounds("alice")
             self.assertEqual(bounds["maxDate"], "2026-08-20")
             self.assertEqual(bounds["minDate"], "2026-03-01")
             self.assertEqual(bounds["earliestWithData"], "2026-03-01")
