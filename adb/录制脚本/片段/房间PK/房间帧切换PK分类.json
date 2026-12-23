@@ -1,13 +1,40 @@
 {
   "id": "room-pk-chip",
   "name": "房间帧切换PK分类",
-  "recordedOn": { "width": 1080, "height": 2340 },
+  "recordedOn": {
+    "width": 1080,
+    "height": 2340
+  },
   "capture": "never",
   "description": "Room Explore → PK 分类 chip",
-  "kbRef": ["documents/房间.md（PK 分类）"],
+  "kbRef": [
+    "documents/房间.md（PK 分类）"
+  ],
   "steps": [
-    { "run_script": "切换房间底栏" },
-    { "tap_pct": [0.491, 0.405], "note": "PK chip（530,948）" },
-    { "sleep_ms": 600 }
+    {
+      "run_script": "切换房间底栏"
+    },
+    {
+      "tap_pct": [
+        0.491,
+        0.405
+      ],
+      "note": "PK chip（530,948）",
+      "resourceId": "root",
+      "bounds": "[0,363][1080,1101]",
+      "className": "android.widget.LinearLayout",
+      "fallback_tap_pct": [
+        0.491,
+        0.394875
+      ],
+      "fallback_tap": [
+        530,
+        947
+      ],
+      "locatorLearnedAt": "2026-11-13T10:55:08Z"
+    },
+    {
+      "sleep_ms": 600
+    }
   ]
 }

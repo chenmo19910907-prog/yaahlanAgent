@@ -1,13 +1,40 @@
 {
   "id": "room-game-chip",
   "name": "房间帧切换Game分类",
-  "recordedOn": { "width": 1080, "height": 2340 },
+  "recordedOn": {
+    "width": 1080,
+    "height": 2340
+  },
   "capture": "never",
   "description": "Room Explore → Game 分类 chip",
-  "kbRef": ["documents/房间.md（Game 分类）"],
+  "kbRef": [
+    "documents/房间.md（Game 分类）"
+  ],
   "steps": [
-    { "run_script": "切换房间底栏" },
-    { "tap_pct": [0.674, 0.405], "note": "Game chip（728,948）" },
-    { "sleep_ms": 600 }
+    {
+      "run_script": "切换房间底栏"
+    },
+    {
+      "tap_pct": [
+        0.674,
+        0.405
+      ],
+      "note": "Game chip（728,948）",
+      "resourceId": "root",
+      "bounds": "[0,363][1080,1101]",
+      "className": "android.widget.LinearLayout",
+      "fallback_tap_pct": [
+        0.674,
+        0.394875
+      ],
+      "fallback_tap": [
+        727,
+        947
+      ],
+      "locatorLearnedAt": "2026-11-13T10:54:20Z"
+    },
+    {
+      "sleep_ms": 600
+    }
   ]
 }

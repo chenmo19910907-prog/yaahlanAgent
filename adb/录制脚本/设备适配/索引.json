@@ -26,6 +26,14 @@
       "deviceModel": "IN2010",
       "width": 1080,
       "height": 2400
+    },
+    {
+      "id": "pdpm00",
+      "name": "OPPO PDPM00",
+      "file": "档案/pdpm00.json",
+      "deviceModel": "PDPM00",
+      "width": 1080,
+      "height": 2400
     }
   ]
 }

@@ -20,9 +20,9 @@
         0.405
       ],
       "note": "Hot chip（352,948）",
-      "resourceId": "activity_bg",
-      "bounds": "[14,878][1066,1130]",
-      "className": "android.widget.ImageView",
+      "resourceId": "root",
+      "bounds": "[0,363][1080,1101]",
+      "className": "android.widget.LinearLayout",
       "fallback_tap_pct": [
         0.326,
         0.394875
@@ -31,7 +31,7 @@
         352,
         947
       ],
-      "locatorLearnedAt": "2026-10-09T10:14:49Z"
+      "locatorLearnedAt": "2026-11-13T10:50:52Z"
     },
     {
       "sleep_ms": 600

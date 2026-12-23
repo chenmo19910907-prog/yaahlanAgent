@@ -1,13 +1,43 @@
 {
   "id": "game-enter-event-center",
   "name": "游戏帧进入活动中心",
-  "recordedOn": { "width": 1080, "height": 2340 },
+  "recordedOn": {
+    "width": 1080,
+    "height": 2340
+  },
   "capture": "end",
   "description": "Game 帧右上角 iv_event_center → EventActivity(Activity Lobby)",
-  "kbRef": ["testcase-kb/活动中心.md"],
+  "kbRef": [
+    "testcase-kb/活动中心.md"
+  ],
   "steps": [
-    { "run_script": "切换游戏底栏" },
-    { "tap_pct": [0.801, 0.087], "note": "右上角活动中心（865,203）" },
-    { "wait_activity": { "short_name": "EventActivity", "timeout_ms": 3000 } }
+    {
+      "run_script": "切换游戏底栏"
+    },
+    {
+      "tap_pct": [
+        0.801,
+        0.087
+      ],
+      "note": "右上角活动中心（865,203）",
+      "resourceId": "iv_event_center",
+      "bounds": "[819,158][912,251]",
+      "className": "android.widget.ImageView",
+      "fallback_tap_pct": [
+        0.801,
+        0.084825
+      ],
+      "fallback_tap": [
+        865,
+        203
+      ],
+      "locatorLearnedAt": "2026-11-13T10:46:49Z"
+    },
+    {
+      "wait_activity": {
+        "short_name": "EventActivity",
+        "timeout_ms": 3000
+      }
+    }
   ]
 }

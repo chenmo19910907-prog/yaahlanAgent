@@ -27,8 +27,8 @@
         0.085
       ],
       "note": "右上角搜索入口",
-      "resourceId": "iv_event_center",
-      "bounds": "[836,148][923,235]",
+      "resourceId": "search_room",
+      "bounds": "[819,153][927,261]",
       "className": "android.widget.ImageView",
       "fallback_tap_pct": [
         0.833,
@@ -38,7 +38,7 @@
         899,
         198
       ],
-      "locatorLearnedAt": "2026-10-09T09:58:02Z"
+      "locatorLearnedAt": "2026-11-13T10:57:54Z"
     },
     {
       "sleep_ms": 800
@@ -80,9 +80,9 @@
         0.161
       ],
       "note": "输入框右侧 Search 按钮（930,377；勿点键盘右下角搜索）",
-      "resourceId": "top_bg",
-      "bounds": "[0,0][1080,470]",
-      "className": "android.view.View",
+      "resourceId": "search_btn",
+      "bounds": "[840,354][1020,462]",
+      "className": "android.widget.TextView",
       "fallback_tap_pct": [
         0.861,
         0.161
@@ -91,7 +91,8 @@
         929,
         376
       ],
-      "locatorLearnedAt": "2026-10-09T09:58:26Z"
+      "locatorLearnedAt": "2026-11-13T10:58:10Z",
+      "uiText": "Search"
     },
     {
       "sleep_ms": 1500,
@@ -103,9 +104,9 @@
         0.222
       ],
       "note": "搜索结果首条（540,520；yyy/67686209 等 ID 搜索行中心），勿点顶部输入框 y≈0.13",
-      "resourceId": "item_root",
-      "bounds": "[359,404][676,727]",
-      "className": "android.widget.RelativeLayout",
+      "resourceId": "scroll_view",
+      "bounds": "[0,490][1080,2161]",
+      "className": "android.widget.ScrollView",
       "fallback_tap_pct": [
         0.5,
         0.222
@@ -114,7 +115,7 @@
         540,
         519
       ],
-      "locatorLearnedAt": "2026-10-09T09:58:30Z"
+      "locatorLearnedAt": "2026-11-13T10:58:17Z"
     },
     {
       "sleep_ms": 4000,

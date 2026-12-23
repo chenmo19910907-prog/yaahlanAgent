@@ -52,6 +52,20 @@ SKIP=()
 perf_log() { echo "[$(date +%H:%M:%S)] $*"; }
 bookmark() { perf_log "[PERF-${1}]"; }
 
+# 跑前校验当前帧（observe 文案 + 必要时切底栏），避免未在首页就滑动
+ensure_frame() {
+  local frame="$1"
+  [[ "$DRY" == "1" ]] && return 0
+  local extra=()
+  [[ -n "$SERIAL" ]] && extra+=(--serial "$SERIAL")
+  if python3 "$ROOT/scripts/perf_frame_verify.py" "$frame" "${extra[@]}" --ensure; then
+    perf_log "帧校验 OK: $frame"
+    return 0
+  fi
+  perf_log "帧校验 FAIL: $frame（未在目标页，本场景中止）"
+  return 1
+}
+
 is_need_image_scene() {
   local num="$1"
   [[ "$SKIP_NEED_IMAGE" == "1" ]] || return 1
@@ -87,6 +101,14 @@ run_scene() {
     wait_tail
     perf_log "  -> FAIL"
   fi
+}
+
+section_has_scenes() {
+  local n
+  for n in "$@"; do
+    should_run "$n" && return 0
+  done
+  return 1
 }
 
 should_run() {
@@ -163,26 +185,59 @@ preflight() {
   do_macro_soft 冷启动回首页
   do_macro_soft 冷启动回首页
   do_macro_soft 关闭Me页弹窗
-  perf_log "force-stop $PKG（不清登录态）"
-  "${ADB_SHELL[@]}" shell am force-stop "$PKG" >/dev/null 2>&1
+  if [[ "${PERF_SKIP_FORCE_STOP:-0}" == "1" ]]; then
+    perf_log "跳过 force-stop（PERF_SKIP_FORCE_STOP=1，便于观察连续路径）"
+    "${ADB_SHELL[@]}" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+    sleep 2
+  else
+    perf_log "force-stop $PKG（不清登录态）"
+    "${ADB_SHELL[@]}" shell am force-stop "$PKG" >/dev/null 2>&1
+    sleep 2
+  fi
+  ensure_frame game || perf_log "WARN: 前置未能校验 Game 首页（后续场景将再 ensure）"
+}
+
+# 段落切换：统一走 perf_frame_verify（BACK 回 Main + 点底栏），避免子页 Profile/房内时点 Tab 无效
+para_a() {
+  ensure_frame room || return 1
+  sleep 2
+}
+
+para_b() {
+  ensure_frame message || return 1
+  sleep 2
+}
+
+para_c() {
+  ensure_frame moment || return 1
+  sleep 2
+}
+
+para_d() {
+  ensure_frame me || return 1
+  do_macro_soft 关闭Me页弹窗
   sleep 2
 }
 
 scene_01() {
   do_macro 冷启动回首页 || return 1
   sleep 5
+  ensure_frame game || return 1
 }
 
 scene_02() {
+  ensure_frame game || return 1
   do_swipe_v_30s
 }
 
 scene_03() {
+  ensure_frame game || return 1
   perf_log "场景03：游戏帧下拉刷新（手势占位，待补「游戏帧下拉刷新」片段）"
   do_pull_refresh "$PULL_REFRESH_N"
 }
 
 scene_04() {
+  ensure_frame game || return 1
   local i
   for ((i = 0; i < PROFILE_LOOP; i++)); do
     do_macro 游戏帧进入个人资料 || return 1
@@ -193,14 +248,17 @@ scene_04() {
 }
 
 scene_05() {
+  ensure_frame game || return 1
   wait_idle
 }
 
 scene_06() {
+  ensure_frame room || return 1
   do_swipe_v_30s
 }
 
 scene_07() {
+  ensure_frame room || return 1
   local r
   for ((r = 0; r < SUB_TAB_ROUNDS; r++)); do
     do_macro 房间帧切换Hot分类 || return 1
@@ -210,6 +268,7 @@ scene_07() {
 }
 
 scene_08() {
+  ensure_frame room || return 1
   local r
   for ((r = 0; r < SUB_TAB_ROUNDS; r++)); do
     do_macro 房间帧切换Hot分类 || return 1
@@ -221,11 +280,13 @@ scene_08() {
 }
 
 scene_09() {
+  ensure_frame room || return 1
   perf_log "场景09：房间列表下拉刷新（手势占位，待补「房间帧下拉刷新」片段）"
   do_pull_refresh "$PULL_REFRESH_N"
 }
 
 scene_10() {
+  ensure_frame room || return 1
   local i
   for ((i = 0; i < ROOM_LOOP; i++)); do
     do_macro 搜索进房 --text "$ROOM_ID" || return 1
@@ -235,6 +296,7 @@ scene_10() {
 }
 
 scene_11() {
+  ensure_frame room || return 1
   do_macro 房间帧切换Hot分类 || return 1
   do_macro 房间帧点击首个房间卡片 || return 1
   perf_log "房内浸泡 ${SOAK_IN_ROOM_SEC}s"
@@ -243,12 +305,14 @@ scene_11() {
 }
 
 scene_12() {
+  ensure_frame in_room || return 1
   do_macro 房内打开在线用户列表 || return 1
   do_swipe_v_30s
   back
 }
 
 scene_13() {
+  ensure_frame in_room || return 1
   do_macro 房内打开在线用户列表 || return 1
   do_macro 房内在线列表切换NobilityTab || return 1
   do_swipe_v_30s
@@ -257,6 +321,7 @@ scene_13() {
 }
 
 scene_14() {
+  ensure_frame in_room || return 1
   do_macro 房内打开在线用户列表 || return 1
   do_macro 房内在线列表切换MembersTab || return 1
   do_swipe_v_30s
@@ -266,39 +331,22 @@ scene_14() {
 
 scene_15() {
   do_macro_soft 退出房间
+  ensure_frame room || true
   wait_idle
 }
 
-para_a() {
-  do_macro 切换房间底栏 || return 1
-  sleep 5
-}
-
-para_b() {
-  do_macro 切换消息底栏 || return 1
-  sleep 5
-}
-
-para_c() {
-  do_macro 切换动态底栏 || return 1
-  sleep 5
-}
-
-para_d() {
-  do_macro 切换我的底栏 || return 1
-  do_macro_soft 关闭Me页弹窗
-  sleep 5
-}
-
 scene_16() {
+  ensure_frame message || return 1
   do_swipe_v_30s
 }
 
 scene_17() {
+  ensure_frame message || return 1
   wait_idle
 }
 
 scene_18() {
+  ensure_frame message || return 1
   local i
   for ((i = 0; i < CHAT_LOOP; i++)); do
     do_macro 消息帧进入家族群聊 || return 1
@@ -307,16 +355,19 @@ scene_18() {
 }
 
 scene_19() {
+  ensure_frame moment || return 1
   do_macro_soft 动态帧切换DiscoverTab
   do_swipe_v_30s
 }
 
 scene_20() {
+  ensure_frame moment || return 1
   do_macro 切换动态关注tab || return 1
   do_swipe_v_30s
 }
 
 scene_21() {
+  ensure_frame moment || return 1
   local i
   do_macro_soft 动态帧切换DiscoverTab
   for ((i = 0; i < LIKE_N; i++)); do
@@ -326,12 +377,14 @@ scene_21() {
 }
 
 scene_22() {
+  ensure_frame moment || return 1
   do_macro 动态帧Discover进入动态详情 || return 1
   do_swipe_v_30s
   back
 }
 
 scene_23() {
+  ensure_frame moment || return 1
   perf_log "场景23：收礼 Tab 无片段 → SKIP 路径（保留 PerfDog 书签位）"
   SKIP+=("23|动态详情收礼Tab滑|需补图 动态详情切换收礼Tab")
   do_macro_soft 动态帧Discover进入动态详情
@@ -341,14 +394,17 @@ scene_23() {
 }
 
 scene_24() {
+  ensure_frame moment || return 1
   wait_idle
 }
 
 scene_25() {
+  ensure_frame me || return 1
   sleep 5
 }
 
 scene_26() {
+  ensure_frame me || return 1
   do_macro 进入好友列表 || return 1
   do_swipe_v_30s
   back
@@ -361,6 +417,7 @@ scene_26() {
 }
 
 scene_27() {
+  ensure_frame me || return 1
   local i
   for ((i = 0; i < PROFILE_LOOP; i++)); do
     do_macro 我的页进入个人资料详情 || return 1
@@ -369,10 +426,12 @@ scene_27() {
 }
 
 scene_28() {
+  ensure_frame me || return 1
   wait_idle
 }
 
 scene_29() {
+  ensure_frame game || return 1
   local r m
   for ((r = 0; r < FIVE_TAB_ROUNDS; r++)); do
     for m in 切换游戏底栏 切换房间底栏 切换消息底栏 切换动态底栏 切换我的底栏; do
@@ -397,8 +456,10 @@ main() {
   run_scene "03" "Game帧下拉刷新" scene_03
   run_scene "04" "Game帧进出子页内存" scene_04
   run_scene "05" "Game帧静置" scene_05
-  perf_log "-------- 段落A·切房间帧 --------"
-  [[ "$DRY" != "1" ]] && para_a
+  if section_has_scenes 06 07 08 09 10 11 12 13 14 15; then
+    perf_log "-------- 段落A·切房间帧 --------"
+    [[ "$DRY" != "1" ]] && para_a
+  fi
   run_scene "06" "房间列表快滑" scene_06
   run_scene "07" "房间Hot/Mine/Egypt Tab" scene_07
   run_scene "08" "房间子分类 Tab" scene_08
@@ -409,21 +470,27 @@ main() {
   run_scene "13" "房内贵族列表" scene_13
   run_scene "14" "房内成员列表" scene_14
   run_scene "15" "退房回列表静置" scene_15
-  perf_log "-------- 段落B·切消息帧 --------"
-  [[ "$DRY" != "1" ]] && para_b
+  if section_has_scenes 16 17 18; then
+    perf_log "-------- 段落B·切消息帧 --------"
+    [[ "$DRY" != "1" ]] && para_b
+  fi
   run_scene "16" "消息列表快滑" scene_16
   run_scene "17" "消息列表静置" scene_17
   run_scene "18" "会话进出压测" scene_18
-  perf_log "-------- 段落C·切动态帧 --------"
-  [[ "$DRY" != "1" ]] && para_c
+  if section_has_scenes 19 20 21 22 23 24; then
+    perf_log "-------- 段落C·切动态帧 --------"
+    [[ "$DRY" != "1" ]] && para_c
+  fi
   run_scene "19" "动态Discover快滑" scene_19
   run_scene "20" "动态Following快滑" scene_20
   run_scene "21" "动态点赞刷新" scene_21
   run_scene "22" "动态详情评论滑" scene_22
   run_scene "23" "动态详情收礼Tab滑" scene_23
   run_scene "24" "动态列表静置" scene_24
-  perf_log "-------- 段落D·切我的帧 --------"
-  [[ "$DRY" != "1" ]] && para_d
+  if section_has_scenes 25 26 27 28 29; then
+    perf_log "-------- 段落D·切我的帧 --------"
+    [[ "$DRY" != "1" ]] && para_d
+  fi
   run_scene "25" "Me首屏静置" scene_25
   run_scene "26" "好友/关注/粉丝" scene_26
   run_scene "27" "个人资料进出" scene_27

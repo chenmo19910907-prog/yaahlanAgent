@@ -1,13 +1,40 @@
 {
   "id": "room-mine-tab",
   "name": "房间帧切换MineTab",
-  "recordedOn": { "width": 1080, "height": 2340 },
+  "recordedOn": {
+    "width": 1080,
+    "height": 2340
+  },
   "capture": "never",
   "description": "Room → Mine 我的房间 tab",
-  "kbRef": ["documents/房间.md（Mine）"],
+  "kbRef": [
+    "documents/房间.md（Mine）"
+  ],
   "steps": [
-    { "run_script": "切换房间底栏" },
-    { "tap_pct": [0.552, 0.344], "note": "Mine 顶栏（dump bounds 529,771-664,837 → 596,804）" },
-    { "sleep_ms": 600 }
+    {
+      "run_script": "切换房间底栏"
+    },
+    {
+      "tap_pct": [
+        0.552,
+        0.344
+      ],
+      "note": "Mine 顶栏（dump bounds 529,771-664,837 → 596,804）",
+      "resourceId": "iv_room_avatar_status",
+      "bounds": "[596,718][746,868]",
+      "className": "android.widget.ImageView",
+      "fallback_tap_pct": [
+        0.552,
+        0.3354
+      ],
+      "fallback_tap": [
+        596,
+        804
+      ],
+      "locatorLearnedAt": "2026-11-13T10:51:06Z"
+    },
+    {
+      "sleep_ms": 600
+    }
   ]
 }

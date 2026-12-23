@@ -10,6 +10,8 @@ REPORT="${ROOT}/.tmp/perf_case优化_full_report.txt"
 LOG="${ROOT}/.tmp/perf_case优化_trial_run.log"
 
 export PERF_SKIP_NEED_IMAGE=1
+# 避免环境里残留的 PERF_ONLY 导致跳场景、底栏上下文错乱
+unset PERF_ONLY
 # 试跑加速（正式 PerfDog 测勿用）
 export PERF_IDLE_SEC="${PERF_IDLE_SEC:-10}"
 export PERF_SOAK_IN_ROOM_SEC="${PERF_SOAK_IN_ROOM_SEC:-30}"

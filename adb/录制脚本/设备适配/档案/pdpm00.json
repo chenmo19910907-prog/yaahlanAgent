@@ -1,0 +1,37 @@
+{
+  "id": "pdpm00",
+  "name": "OPPO PDPM00",
+  "deviceModel": "PDPM00",
+  "calibratedAt": "2026-11-13T00:00:00+00:00",
+  "updatedAt": "2026-11-13T00:00:00+00:00",
+  "notes": "同宽 1080；高度 2400 vs 基准 2340，Y 按 2340/2400=0.975 初算（性能 OPPO 试点）",
+  "lastChangeReason": "initial",
+  "match": {
+    "models": ["PDPM00"],
+    "serials": ["999f1753"]
+  },
+  "device": {
+    "serial": "999f1753",
+    "model": "PDPM00",
+    "manufacturer": "OPPO",
+    "brand": "OPPO",
+    "productDevice": "OP4B79",
+    "width": 1080,
+    "height": 2400
+  },
+  "reference": {
+    "id": "reference",
+    "width": 1080,
+    "height": 2340,
+    "name": "录制基准机",
+    "model": ""
+  },
+  "reusePolicy": "use_saved_transform",
+  "transform": {
+    "type": "pct_linear",
+    "x": { "scale": 1.0, "offset": 0.0 },
+    "y": { "scale": 0.975, "offset": 0.0 }
+  },
+  "anchors": [],
+  "history": []
+}

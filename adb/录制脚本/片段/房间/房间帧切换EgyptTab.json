@@ -1,13 +1,41 @@
 {
   "id": "room-egypt-tab",
   "name": "房间帧切换EgyptTab",
-  "recordedOn": { "width": 1080, "height": 2340 },
+  "recordedOn": {
+    "width": 1080,
+    "height": 2340
+  },
   "capture": "never",
   "description": "Room → Egypt 国家 tab（仍 MainActivity）",
-  "kbRef": ["documents/房间.md（国家 tab）"],
+  "kbRef": [
+    "documents/房间.md（国家 tab）"
+  ],
   "steps": [
-    { "run_script": "切换房间底栏" },
-    { "tap_pct": [0.355, 0.344], "note": "Egypt（383,804）" },
-    { "sleep_ms": 600 }
+    {
+      "run_script": "切换房间底栏"
+    },
+    {
+      "tap_pct": [
+        0.355,
+        0.344
+      ],
+      "note": "Egypt（383,804）",
+      "resourceId": "room_name",
+      "bounds": "[230,744][850,818]",
+      "className": "android.widget.TextView",
+      "fallback_tap_pct": [
+        0.355,
+        0.3354
+      ],
+      "fallback_tap": [
+        383,
+        804
+      ],
+      "locatorLearnedAt": "2026-11-13T10:52:09Z",
+      "uiText": "👀✨ ꧁زوجہِ نُورِ نَظَر  ✮⃝♡👀✨"
+    },
+    {
+      "sleep_ms": 600
+    }
   ]
 }
