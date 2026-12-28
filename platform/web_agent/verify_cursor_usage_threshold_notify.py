@@ -20,15 +20,18 @@ class CursorUsageThresholdNotifyTests(unittest.TestCase):
         text = notify.build_api_key_switch_alert_message(
             from_label="刘娜",
             from_usage=402,
+            from_email="liu@corp.com",
             to_label="陈墨",
             to_usage=120,
+            to_email="chen@corp.com",
             month_key="2026-12",
         )
-        self.assertIn("上个账号：刘娜", text)
+        self.assertIn("上个账号：刘娜（liu@corp.com）", text)
         self.assertIn("402 次", text)
-        self.assertIn("当前账号：陈墨", text)
+        self.assertIn("当前账号：陈墨（chen@corp.com）", text)
         self.assertIn("120 次", text)
         self.assertIn("2026-12", text)
+        self.assertNotIn("Included-request", text)
         self.assertNotIn("阈值", text)
 
     def test_notify_api_key_switch_calls_admins(self) -> None:

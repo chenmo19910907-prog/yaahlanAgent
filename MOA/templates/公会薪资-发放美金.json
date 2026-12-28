@@ -1,0 +1,40 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/yaahalan-cms-backdoor",
+  "method": "execute",
+  "header": "",
+  "params": [
+    {
+      "title": "参数1",
+      "name": "1",
+      "txt": "p = new com.immomo.moaservice.platform.reward.bean.param.TaskRewardNewParam(); p.setAppId(Integer.valueOf(2005)); p.setReceiveUserId(\"1541\"); p.setOutOrderId(\"gw-salary-1541-\" + System.currentTimeMillis()); p.setRewardMoney(new java.math.BigDecimal(\"1.00\")); p.setActivityId(\"2005057267\"); p.setActivityTypeId(Integer.valueOf(2005001654)); p.setOrderSettleType(com.immomo.mdp.share.common.api.enums.OrderSettleType.ALONE); p.setSign(com.immomo.mdp.base.core.utils.SignUtil.generateSign(p, \"c0fcfd3d448f4a96b8ad77e6bc3a1a97\", new String[]{\"sign\"})); return context.getBean(\"iPlatformRewardService\").taskRewardNewWithSign(p);",
+      "json": "",
+      "type": "string",
+      "value": "p = new com.immomo.moaservice.platform.reward.bean.param.TaskRewardNewParam(); p.setAppId(Integer.valueOf(2005)); p.setReceiveUserId(\"1541\"); p.setOutOrderId(\"gw-salary-1541-\" + System.currentTimeMillis()); p.setRewardMoney(new java.math.BigDecimal(\"1.00\")); p.setActivityId(\"2005057267\"); p.setActivityTypeId(Integer.valueOf(2005001654)); p.setOrderSettleType(com.immomo.mdp.share.common.api.enums.OrderSettleType.ALONE); p.setSign(com.immomo.mdp.base.core.utils.SignUtil.generateSign(p, \"c0fcfd3d448f4a96b8ad77e6bc3a1a97\", new String[]{\"sign\"})); return context.getBean(\"iPlatformRewardService\").taskRewardNewWithSign(p);"
+    }
+  ],
+  "settings": {
+    "time": "60000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "guild_salary_provide_usd",
+    "name": "公会薪资-发放美金",
+    "category": "公会薪资（yaahalan-cms-backdoor · taskRewardNewWithSign）",
+    "description": "测试环境给用户公会薪资钱包发放美金（CMS backdoor；iPlatformRewardService.taskRewardNewWithSign，主播薪资活动）。rewardMoney 单位为美元。用 --expr 覆盖 userId 与金额。验收看公会薪资余额。",
+    "prompts": [
+      "给 <userId> 公会薪资加 <amount> 美金",
+      "工会薪资加点钱 <userId> <amount>",
+      "发放公会薪资美金 <userId> <amount>"
+    ]
+  }
+}

@@ -36,9 +36,11 @@ APP_KEYS = {
 }
 
 # Token 交换 API
+# 测试/线上后台均改为 Admin `/admin/session/auth` 签发当前 JWT（与管理后台前端一致）。
+# lego / lego-test 仍可能签发旧 secret 的 JWT，live Admin 会返回 ec=401 请先登录。
 TOKEN_EXCHANGE_URLS = {
-    "yaahlan_staging": "https://lego-test.wemomo.com/api/session/auth/yaahlan",
-    "yaahlan_online": "https://lego.wemomo.com/api/session/auth/yaahlan",
+    "yaahlan_staging": "https://yaahlan-admin-alpha.wemomo.com/admin/session/auth",
+    "yaahlan_online": "https://yaahlan-admin.wemomo.com/admin/session/auth",
 }
 
 # 各平台默认 redirect URL
@@ -217,10 +219,21 @@ def sso_login(
     exchange_url = TOKEN_EXCHANGE_URLS.get(platform)
     if exchange_url:
         try:
+            exchange_headers = {"Accept": "application/json", "User-Agent": "Mozilla/5.0"}
+            if platform == "yaahlan_staging":
+                exchange_headers["Origin"] = "https://test-s.immomo.com"
+                exchange_headers["Referer"] = (
+                    "https://test-s.immomo.com/fep/momo/yaahlan-fe/yaahlan-operation-manager-platform/"
+                )
+            elif platform == "yaahlan_online":
+                exchange_headers["Origin"] = "https://www.yaahlan.fun"
+                exchange_headers["Referer"] = (
+                    "https://www.yaahlan.fun/fep/momo/yaahlan-fe/yaahlan-operation-manager-platform/"
+                )
             exchange_req = urllib.request.Request(
-                f"{exchange_url}?token={sso_token}",
+                f"{exchange_url}?token={urllib.parse.quote(sso_token, safe='')}",
                 method="GET",
-                headers={"Accept": "application/json"},
+                headers=exchange_headers,
             )
             with urllib.request.urlopen(exchange_req, timeout=10) as resp:
                 data = json.loads(resp.read().decode())

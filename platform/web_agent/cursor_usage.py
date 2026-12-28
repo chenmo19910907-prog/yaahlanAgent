@@ -1,4 +1,4 @@
-"""从 Cursor Dashboard / Admin API 拉取个人用量。"""
+"""从 Cursor Dashboard 拉取个人用量。"""
 
 from __future__ import annotations
 
@@ -44,7 +44,6 @@ CURSOR_USAGE_SUMMARY_URL = "https://cursor.com/api/usage-summary"
 CURSOR_USAGE_LEGACY_URL = "https://cursor.com/api/usage"
 CURSOR_AUTH_ME_URL = "https://cursor.com/api/auth/me"
 CURSOR_DASHBOARD_TEAMS_URL = "https://cursor.com/api/dashboard/teams"
-CURSOR_ADMIN_EVENTS_URL = "https://api.cursor.com/teams/filtered-usage-events"
 CURSOR_ORIGIN = "https://cursor.com"
 PAGE_SIZE = 100
 MAX_PAGES = 200
@@ -66,23 +65,6 @@ class CursorAuthError(RuntimeError):
 
 def _env(name: str) -> str:
     return os.environ.get(name, "").strip()
-
-
-def _admin_api_available() -> bool:
-    return bool(_env("CURSOR_API_KEY"))
-
-
-def _resolve_cursor_api_key(creds: dict[str, str] | None = None) -> str:
-    """账号绑定的 Admin API Key 优先，否则回退环境变量 CURSOR_API_KEY。"""
-    row = creds or {}
-    per_account = str(row.get("cursorApiKey") or "").strip()
-    if per_account:
-        return per_account
-    return _env("CURSOR_API_KEY")
-
-
-def _admin_api_available_for(creds: dict[str, str] | None = None) -> bool:
-    return bool(_resolve_cursor_api_key(creds))
 
 
 def _today_key_bj() -> str:
@@ -519,70 +501,13 @@ def _fetch_dashboard_usage(
     return {"requests": requests, "tokens": tokens, "daily": dict(daily)}
 
 
-def _fetch_admin_usage(
-    api_key: str,
-    *,
-    email: str,
-    start_ms: int,
-    end_ms: int,
-) -> dict[str, Any]:
-    key = (api_key or "").strip()
-    addr = (email or "").strip().lower()
-    if not key:
-        raise RuntimeError("缺少 Cursor Admin API Key（请为该账号绑定或配置 CURSOR_API_KEY）")
-    if not addr or "@" not in addr:
-        raise RuntimeError("缺少 Cursor 登录邮箱")
-
-    auth = base64.b64encode(f"{key}:".encode("utf-8")).decode("ascii")
-    headers = {"Authorization": f"Basic {auth}"}
-    requests = 0
-    tokens = 0
-    page = 1
-    total_count = 0
-    daily: dict[str, dict[str, int]] = defaultdict(lambda: {"requests": 0, "tokens": 0})
-
-    while page <= MAX_PAGES:
-        payload = _http_json(
-            url=CURSOR_ADMIN_EVENTS_URL,
-            method="POST",
-            body={
-                "startDate": start_ms,
-                "endDate": end_ms,
-                "email": addr,
-                "page": page,
-                "pageSize": PAGE_SIZE,
-            },
-            headers=headers,
-        )
-        if page == 1:
-            raw_total = payload.get("totalUsageEventsCount")
-            if isinstance(raw_total, (int, float)) and raw_total >= 0:
-                total_count = int(raw_total)
-                requests = total_count
-        events = _extract_events(payload)
-        if not events:
-            break
-        for event in events:
-            tokens += _event_tokens(event)
-            _accumulate_event_daily(daily, event)
-        pagination = payload.get("pagination")
-        has_next = isinstance(pagination, dict) and bool(pagination.get("hasNextPage"))
-        if not has_next and len(events) < PAGE_SIZE:
-            break
-        if total_count and page * PAGE_SIZE >= total_count:
-            break
-        page += 1
-
-    return {"requests": requests, "tokens": tokens, "daily": dict(daily)}
-
-
-def _resolve_credentials(staff_id: str) -> tuple[str, str, str, str, str]:
+def _resolve_credentials(staff_id: str) -> tuple[str, str, str, str]:
     return _resolve_credentials_for_account(staff_id, account_id="")
 
 
 def _resolve_credentials_for_account(
     daily_scope: str, *, account_id: str = ""
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str]:
     cred_store = get_cursor_usage_store()
     aid = (account_id or "").strip()
     if not aid and (daily_scope or "").startswith("acct_"):
@@ -597,10 +522,9 @@ def _resolve_credentials_for_account(
     cursor_email = (creds["cursorEmail"] or _env("CURSOR_USAGE_EMAIL")).strip().lower()
     team_id = (creds.get("teamId") or _env("CURSOR_TEAM_ID")).strip()
     workos_id = (creds.get("workosId") or "").strip()
-    api_key = _resolve_cursor_api_key(creds)
     if not workos_id and session_token:
         workos_id = _workos_user_id_from_token(session_token)
-    return session_token, cursor_email, team_id, workos_id, api_key
+    return session_token, cursor_email, team_id, workos_id
 
 
 def _daily_cache_day(
@@ -612,6 +536,27 @@ def _daily_cache_day(
     if scope == usage_account_scope(DEFAULT_ACCOUNT_ID):
         return daily_store.get_day(SHARED_USAGE_SCOPE, day_key)
     return None
+
+
+def _scope_cached_day_map(daily_store: Any, scope: str) -> dict[str, dict[str, int]]:
+    """一次读取账号按日缓存；默认账号缺日时回退团队共享缓存。"""
+    getter = getattr(daily_store, "get_days", None)
+    if callable(getter):
+        days = dict(getter(scope) or {})
+    else:
+        days = {}
+    if scope == usage_account_scope(DEFAULT_ACCOUNT_ID):
+        if callable(getter):
+            shared = getter(SHARED_USAGE_SCOPE) or {}
+        else:
+            shared = {}
+        for dk, row in shared.items():
+            if dk not in days and isinstance(row, dict):
+                days[dk] = {
+                    "requests": int(row.get("requests") or 0),
+                    "tokens": int(row.get("tokens") or 0),
+                }
+    return days
 
 
 def verify_session_token(
@@ -753,9 +698,9 @@ def fetch_dashboard_included_request_usage_pair(
     account_id: str = "",
     daily_scope: str = "",
 ) -> tuple[int, int] | None:
-    """Cursor 网页 Included-request usage（已用, 上限）；无套餐配额或查询失败时返回 None。"""
+    """Included-request usage（已用, 上限）；走 Dashboard Cookie。"""
     scope = (daily_scope or SHARED_USAGE_SCOPE).strip()
-    session_token, _cursor_email, team_id, workos_id, _api_key = _resolve_credentials_for_account(
+    session_token, _cursor_email, team_id, workos_id = _resolve_credentials_for_account(
         scope,
         account_id=account_id,
     )
@@ -850,15 +795,12 @@ def dashboard_usage_url(start: datetime, end: datetime) -> str:
 def _resolve_fetch_stats(
     *,
     session_token: str,
-    cursor_email: str,
     team_id: str,
     workos_id: str,
-    cursor_api_key: str = "",
     start_ms: int,
     end_ms: int,
 ) -> tuple[dict[str, Any] | None, str, str | None]:
     """返回 (stats, source, auth_error)。"""
-    admin_available = bool(cursor_api_key) and bool(cursor_email)
     stats: dict[str, Any] | None = None
     source = "cursor_dashboard"
     auth_error: str | None = None
@@ -873,27 +815,12 @@ def _resolve_fetch_stats(
                 workos_id=workos_id,
             )
             source = "cursor_dashboard"
+            auth_error = None
         except CursorAuthError as exc:
             auth_error = str(exc)
             logger.warning("Cursor Dashboard 会话失效")
         except RuntimeError as exc:
             logger.warning("Cursor Dashboard 用量查询失败: %s", exc)
-            raise
-
-    if stats is None and admin_available:
-        try:
-            stats = _fetch_admin_usage(
-                cursor_api_key,
-                email=cursor_email,
-                start_ms=start_ms,
-                end_ms=end_ms,
-            )
-            source = "cursor_admin_api"
-            auth_error = None
-        except RuntimeError as exc:
-            logger.warning("Cursor Admin 用量查询失败: %s", exc)
-            if auth_error:
-                return None, source, auth_error
             raise
 
     return stats, source, auth_error
@@ -904,10 +831,8 @@ def _fetch_and_cache_days(
     day_keys: list[str],
     *,
     session_token: str,
-    cursor_email: str,
     team_id: str,
     workos_id: str,
-    cursor_api_key: str = "",
 ) -> tuple[str, str | None, dict[str, dict[str, int]]]:
     """拉取缺失自然日；仅历史日写入按日缓存，本日只返回不落库。返回 (source, auth_error, fetched)。"""
     if not day_keys:
@@ -927,10 +852,8 @@ def _fetch_and_cache_days(
             end_ms = _day_end_ms(chunk[-1], now_bj=now_bj)
             stats, span_source, span_auth = _resolve_fetch_stats(
                 session_token=session_token,
-                cursor_email=cursor_email,
                 team_id=team_id,
                 workos_id=workos_id,
-                cursor_api_key=cursor_api_key,
                 start_ms=start_ms,
                 end_ms=end_ms,
             )
@@ -1192,21 +1115,18 @@ def _summarize_usage_scope(
     refresh: bool,
     cred_configured: bool,
 ) -> dict[str, Any]:
-    session_token, cursor_email, team_id, workos_id, cursor_api_key = (
+    session_token, _cursor_email, team_id, workos_id = (
         _resolve_credentials_for_account(scope, account_id=account_id)
     )
     has_env_session = bool(_env("CURSOR_SESSION_TOKEN"))
-    has_env_email = bool(_env("CURSOR_USAGE_EMAIL"))
-    admin_available = bool(cursor_api_key) and bool(cursor_email)
 
-    if not session_token and not admin_available:
+    if not session_token:
         return {
             "needsSetup": True,
             "configured": False,
             "setupHint": (
-                "请绑定 Cursor 账号：在 cursor.com/dashboard/usage 登录后，"
-                "复制 Cookie「WorkosCursorSessionToken」；"
-                "或填写登录邮箱并绑定与该邮箱对应的 Cursor API Key。"
+                "请绑定 Cursor 账号：在 cursor.com/dashboard/usage 登录后"
+                "复制 Cookie「WorkosCursorSessionToken」。"
             ),
         }
 
@@ -1221,12 +1141,13 @@ def _summarize_usage_scope(
         else:
             clear_user_today_live_cache(scope)
 
+    cached_days = _scope_cached_day_map(daily_store, scope)
     to_fetch: list[str] = []
     for dk in day_keys:
         if dk == today_key:
             if refresh or _get_cached_today(scope) is None:
                 to_fetch.append(dk)
-        elif refresh or _daily_cache_day(daily_store, scope, dk) is None:
+        elif dk not in cached_days:
             to_fetch.append(dk)
 
     source = "cursor_dashboard"
@@ -1238,17 +1159,16 @@ def _summarize_usage_scope(
                 scope,
                 to_fetch,
                 session_token=session_token,
-                cursor_email=cursor_email,
                 team_id=team_id,
                 workos_id=workos_id,
-                cursor_api_key=cursor_api_key,
             )
         except RuntimeError as exc:
             return {
                 "error": str(exc),
-                "configured": cred_configured or has_env_session or has_env_email,
+                "configured": cred_configured or has_env_session,
                 "needsSetup": False,
             }
+        cached_days = _scope_cached_day_map(daily_store, scope)
 
     daily_map: dict[str, dict[str, int]] = {}
     missing_after_fetch: list[str] = []
@@ -1265,14 +1185,14 @@ def _summarize_usage_scope(
                 else:
                     missing_after_fetch.append(dk)
             continue
-        row = _daily_cache_day(daily_store, scope, dk)
+        row = cached_days.get(dk)
         if row is None:
             missing_after_fetch.append(dk)
         else:
             daily_map[dk] = row
 
     if missing_after_fetch and not auth_error:
-        if not session_token and not admin_available:
+        if not session_token:
             auth_error = auth_error or "Cursor 会话无效，请重新绑定"
         elif missing_after_fetch == [today_key] and not daily_map:
             auth_error = auth_error or "Cursor 会话无效，请重新绑定"
@@ -1281,9 +1201,8 @@ def _summarize_usage_scope(
         return {
             "error": auth_error,
             "needsReauth": True,
-            "configured": cred_configured or has_env_session or has_env_email,
-            "needsSetup": not (cred_configured or has_env_session or has_env_email),
-            "adminApiAvailable": admin_available,
+            "configured": cred_configured or has_env_session,
+            "needsSetup": not (cred_configured or has_env_session),
         }
 
     requests = 0
@@ -1302,13 +1221,6 @@ def _summarize_usage_scope(
         "needsSetup": False,
         "daily": build_daily_series(start, end, daily_map),
     }
-    if session_token:
-        included = fetch_dashboard_included_request_usage_pair(
-            account_id=account_id,
-            daily_scope=scope,
-        )
-        if included is not None:
-            result["includedRequestsUsed"], result["includedRequestsLimit"] = included
     if account_id:
         result["accountId"] = account_id
     if auth_error:
@@ -1341,7 +1253,6 @@ def summarize_user_usage(
         "tokensSource": "none",
         "source": "cursor_dashboard",
         "dashboardUrl": dashboard_usage_url(start, end),
-        "adminApiAvailable": _admin_api_available(),
     }
     if not sid:
         base["error"] = "未登录"

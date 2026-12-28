@@ -1,0 +1,40 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/voga-mts-vas-backdoor",
+  "method": "execute",
+  "header": "",
+  "params": [
+    {
+      "title": "参数1",
+      "name": "1",
+      "txt": "req=new com.immomo.voga.mts.common.bean.BaseReq();req.setUserId(\"1541\");return context.getBean(\"tradeUnionApiServiceImpl\").accountBalance(req);",
+      "json": "",
+      "type": "string",
+      "value": "req=new com.immomo.voga.mts.common.bean.BaseReq();req.setUserId(\"1541\");return context.getBean(\"tradeUnionApiServiceImpl\").accountBalance(req);"
+    }
+  ],
+  "settings": {
+    "time": "60000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "guild_salary_query_balance",
+    "name": "公会薪资-查询余额",
+    "category": "公会薪资（voga-mts-vas-backdoor · accountBalance）",
+    "description": "测试环境查询用户公会薪资钱包余额（tradeUnionApiServiceImpl.accountBalance）。返回 balance 为可提现美金。用 --expr 覆盖 userId。",
+    "prompts": [
+      "查询 <userId> 公会薪资余额",
+      "工会薪资余额 <userId>",
+      "查公会薪资钱包 <userId>"
+    ]
+  }
+}

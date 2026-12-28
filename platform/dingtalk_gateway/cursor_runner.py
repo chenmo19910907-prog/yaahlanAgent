@@ -196,6 +196,9 @@ def _consume_run_stream(
     card_compact: bool = False,
     web_stream: bool = False,
     render_min_interval_s: float = 2.0,
+    sender_staff_id: str | None = None,
+    sender_name: str | None = None,
+    run_id_hint: str | None = None,
 ) -> tuple[AgentStreamRenderer, Any]:
     """消费 run.events()，节流回调 on_render；结束后 run.wait() 可取终态。"""
     renderer = AgentStreamRenderer(show_thinking=show_thinking)
@@ -379,10 +382,45 @@ def _consume_run_stream(
                 usage_footer = usage_tracker.footer_for_answer(wait_s=12.0)
             except Exception:  # noqa: BLE001
                 usage_footer = ""
+        if usage_footer:
+            _record_thinking_usage(
+                usage_footer,
+                sender_staff_id=sender_staff_id,
+                sender_name=sender_name,
+                run_id_hint=run_id_hint,
+            )
         if usage_footer and not str(getattr(stream_interrupt, "usage_footer", "") or ""):
             raise TaskInterrupted(usage_footer=usage_footer) from stream_interrupt
         raise stream_interrupt
     return renderer, usage_tracker
+
+
+def _record_thinking_usage(
+    text: str,
+    *,
+    sender_staff_id: str | None = None,
+    sender_name: str | None = None,
+    run_id_hint: str | None = None,
+    source: str = "",
+) -> None:
+    """把本次思考消耗记到提问人；失败不影响主流程。"""
+    body = str(text or "")
+    if "本次思考消耗" not in body:
+        return
+    try:
+        if str(WEB_AGENT_DIR) not in sys.path:
+            sys.path.insert(0, str(WEB_AGENT_DIR))
+        from user_thinking_usage_store import record_thinking_usage_from_reply
+
+        record_thinking_usage_from_reply(
+            body,
+            staff_id=str(sender_staff_id or ""),
+            display_name=str(sender_name or ""),
+            run_id=str(run_id_hint or os.environ.get("WEB_AGENT_RUN_ID") or ""),
+            source=(source or ("web" if os.environ.get("WEB_AGENT_RUN_ID") else "dingtalk")),
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("记录思考消耗跳过: %s", exc)
 
 
 def _finalize_run_result(result, *, session: TaskSession | None) -> str:
@@ -545,6 +583,8 @@ def run_agent_prompt(
                 user_key=user_key,
                 sender_name=sender_name,
                 sender_context=sender_context or "",
+                sender_staff_id=sender_staff_id,
+                run_id_hint=run_id_hint,
                 allow_code_modify=allow_code_modify,
                 allow_moa_registry=allow_moa_registry,
                 stream=stream,
@@ -583,6 +623,8 @@ def _run_agent_prompt_impl(
     user_key: str | None,
     sender_name: str | None,
     sender_context: str,
+    sender_staff_id: str | None = None,
+    run_id_hint: str | None = None,
     allow_code_modify: bool,
     allow_moa_registry: bool,
     stream: bool,
@@ -706,6 +748,9 @@ def _run_agent_prompt_impl(
                     card_compact=card_compact,
                     web_stream=web_stream,
                     render_min_interval_s=render_min_interval_s,
+                    sender_staff_id=sender_staff_id,
+                    sender_name=sender_name,
+                    run_id_hint=run_id_hint,
                 )
                 result = _wait_run(
                     run,
@@ -730,6 +775,12 @@ def _run_agent_prompt_impl(
                 footer = usage_tracker.footer_for_answer()
                 if footer and footer not in final_text:
                     final_text = final_text.rstrip() + footer
+            _record_thinking_usage(
+                final_text,
+                sender_staff_id=sender_staff_id,
+                sender_name=sender_name,
+                run_id_hint=run_id_hint,
+            )
             last_error = None
             break
         except TaskInterrupted as interrupt_exc:
@@ -744,6 +795,13 @@ def _run_agent_prompt_impl(
                     usage_footer = usage_tracker.footer_for_answer(wait_s=12.0)
                 except Exception:  # noqa: BLE001
                     usage_footer = ""
+            if usage_footer:
+                _record_thinking_usage(
+                    usage_footer,
+                    sender_staff_id=sender_staff_id,
+                    sender_name=sender_name,
+                    run_id_hint=run_id_hint,
+                )
             if usage_footer and not str(getattr(interrupt_exc, "usage_footer", "") or ""):
                 raise TaskInterrupted(usage_footer=usage_footer) from interrupt_exc
             raise

@@ -2242,7 +2242,7 @@
       "id": "sing_contest_signup_submit",
       "name": "歌唱大赛-报名提交",
       "category": "歌唱比赛",
-      "description": "歌唱比赛报名提交（signupSubmit；HTTP POST /yaahlan/activity/singingContest/signupSubmit → /service/vas/external/sing-contest）。调用前自动解除活动风控：Risk release-activity-risk（black）+ release-activity-account-risk（white）。默认对齐 Tunnel 100079102：userId=100079102、roomId=50861924（房主房间）、whatsapp=1111111、audios 为抓包 opus guid。批量改参：--sing-contest-signup-user-id / --sing-contest-signup-room-id。已报名再调常见 ec=20210111。",
+      "description": "歌唱比赛报名提交（signupSubmit；HTTP POST /yaahlan/activity/singingContest/signupSubmit → /service/vas/external/sing-contest）。调用前自动解除活动风控：Risk release-activity-risk（黑名单 delete + 白名单 add）。默认对齐 Tunnel 100079102：userId=100079102、roomId=50861924（房主房间）、whatsapp=1111111、audios 为抓包 opus guid。批量改参：--sing-contest-signup-user-id / --sing-contest-signup-room-id。已报名再调常见 ec=20210111。",
       "prompts": [
         "歌唱大赛报名提交 userId=<userId> roomId=<roomId> whatsapp=<whatsapp>",
         "signupSubmit 歌唱大赛报名",
@@ -2393,6 +2393,30 @@
         "100465989 歌唱大赛 H5 选手榜"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/歌唱大赛-参赛选手榜.json\n"
+    },
+    {
+      "id": "guild_salary_provide_usd",
+      "name": "公会薪资-发放美金",
+      "category": "公会薪资（yaahalan-cms-backdoor · taskRewardNewWithSign）",
+      "description": "测试环境给用户公会薪资钱包发放美金（CMS backdoor；iPlatformRewardService.taskRewardNewWithSign，主播薪资活动）。rewardMoney 单位为美元。用 --expr 覆盖 userId 与金额。验收看公会薪资余额。",
+      "prompts": [
+        "给 <userId> 公会薪资加 <amount> 美金",
+        "工会薪资加点钱 <userId> <amount>",
+        "发放公会薪资美金 <userId> <amount>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/公会薪资-发放美金.json\n"
+    },
+    {
+      "id": "guild_salary_query_balance",
+      "name": "公会薪资-查询余额",
+      "category": "公会薪资（voga-mts-vas-backdoor · accountBalance）",
+      "description": "测试环境查询用户公会薪资钱包余额（tradeUnionApiServiceImpl.accountBalance）。返回 balance 为可提现美金。用 --expr 覆盖 userId。",
+      "prompts": [
+        "查询 <userId> 公会薪资余额",
+        "工会薪资余额 <userId>",
+        "查公会薪资钱包 <userId>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/公会薪资-查询余额.json\n"
     }
   ]
 }

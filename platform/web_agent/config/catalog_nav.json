@@ -53,7 +53,7 @@
         {
           "kind": "folder",
           "id": "nav-yaha-accounts",
-          "label": "yaha每日任务",
+          "label": "yaha每日任务（以下按顺序执行即可）",
           "children": [
             {
               "kind": "cap",
@@ -67,7 +67,7 @@
               "kind": "cap",
               "moduleId": "yaha",
               "catIndex": 3,
-              "label": "Yaha每日任务-解除设备风控（一）",
+              "label": "Yaha每日任务-（一）解除新注册账号设备风控",
               "sourceId": "risk",
               "registryId": "yaha_daily_release_device"
             },
@@ -75,7 +75,7 @@
               "kind": "cap",
               "moduleId": "yaha",
               "catIndex": 4,
-              "label": "Yaha每日任务-解除账号风控（二）",
+              "label": "Yaha每日任务-（二）解除新注册账号风控",
               "sourceId": "risk",
               "registryId": "yaha_daily_release_account"
             },
@@ -83,7 +83,7 @@
               "kind": "cap",
               "moduleId": "yaha",
               "catIndex": 1,
-              "label": "Yaha买量归因-设置用户标签（三）",
+              "label": "Yaha买量归因-（三）设置新注册用户标签",
               "sourceId": "moa",
               "registryId": "yaha_appsflyer_set_user_tag"
             },
@@ -91,7 +91,7 @@
               "kind": "cap",
               "moduleId": "yaha",
               "catIndex": 0,
-              "label": "Yaha每日任务-添加到任务用户列表（四）",
+              "label": "Yaha每日任务-（四）将新用户添加到任务用户列表",
               "sourceId": "moa",
               "registryId": "yaha_task_door_add_companion_users"
             }
@@ -407,6 +407,11 @@
           "kind": "cap",
           "moduleId": "房间",
           "catIndex": 16
+        },
+        {
+          "kind": "cap",
+          "moduleId": "房间",
+          "catIndex": 17
         }
       ]
     },
@@ -1081,107 +1086,122 @@
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱比赛-读取主配置",
           "sourceId": "mse",
-          "registryId": "sing_contest_mse_get_config",
-          "label": "歌唱比赛-读取主配置"
+          "registryId": "sing_contest_mse_get_config"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱比赛-MSE控制台链接",
           "sourceId": "mse",
-          "registryId": "sing_contest_mse_share_link",
-          "label": "歌唱比赛-MSE控制台链接"
+          "registryId": "sing_contest_mse_share_link"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱比赛-切换比赛版本",
           "sourceId": "mse",
-          "registryId": "sing_contest_mse_switch_data_version",
-          "label": "歌唱比赛-切换比赛版本"
+          "registryId": "sing_contest_mse_switch_data_version"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-清理后台数据",
           "sourceId": "moa",
-          "registryId": "sing_contest_test_clear_all_data",
-          "label": "歌唱大赛-清理后台数据"
+          "registryId": "sing_contest_test_clear_all_data"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱比赛-读取时间偏移",
           "sourceId": "mse",
-          "registryId": "sing_contest_mse_get_shift_time",
-          "label": "歌唱比赛-读取时间偏移"
+          "registryId": "sing_contest_mse_get_shift_time"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱比赛-调时间偏移并发布",
           "sourceId": "mse",
-          "registryId": "sing_contest_mse_shift_time_publish",
-          "label": "歌唱比赛-调时间偏移并发布"
+          "registryId": "sing_contest_mse_shift_time_publish"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱比赛-改赛程并发布",
           "sourceId": "mse",
-          "registryId": "sing_contest_mse_set_schedule_publish",
-          "label": "歌唱比赛-改赛程并发布"
+          "registryId": "sing_contest_mse_set_schedule_publish"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-赛程结算发奖",
           "sourceId": "moa",
-          "registryId": "sing_contest_cron_update_stage_send_prize",
-          "label": "歌唱大赛-赛程结算发奖"
+          "registryId": "sing_contest_cron_update_stage_send_prize"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-报名提交",
           "sourceId": "moa",
-          "registryId": "sing_contest_signup_submit",
-          "label": "歌唱大赛-报名提交"
+          "registryId": "sing_contest_signup_submit"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-报名用户列表",
           "sourceId": "moa",
-          "registryId": "sing_contest_list_contestants",
-          "label": "歌唱大赛-报名用户列表"
+          "registryId": "sing_contest_list_contestants"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-审核通过选手",
           "sourceId": "moa",
-          "registryId": "sing_contest_approve_contestant",
-          "label": "歌唱大赛-审核通过选手"
+          "registryId": "sing_contest_approve_contestant"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-审核拒绝选手",
           "sourceId": "moa",
-          "registryId": "sing_contest_reject_contestant",
-          "label": "歌唱大赛-审核拒绝选手"
+          "registryId": "sing_contest_reject_contestant"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-更新报名状态",
           "sourceId": "moa",
-          "registryId": "sing_contest_test_update_apply_status",
-          "label": "歌唱大赛-更新报名状态"
+          "registryId": "sing_contest_test_update_apply_status"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-参赛选手榜",
           "sourceId": "moa",
-          "registryId": "sing_contest_get_all_contestants",
-          "label": "歌唱大赛-参赛选手榜"
+          "registryId": "sing_contest_get_all_contestants"
         },
         {
           "kind": "cap",
           "moduleId": "歌唱比赛",
+          "catIndex": 0,
+          "label": "歌唱大赛-房间内自投投票礼",
           "sourceId": "gift",
-          "registryId": "sing_contest_self_vote_gift",
-          "label": "歌唱大赛-房间内自投投票礼"
+          "registryId": "sing_contest_self_vote_gift"
         }
       ],
       "subfolder": true
@@ -1697,6 +1717,20 @@
       ]
     },
     {
+      "kind": "folder",
+      "id": "nav-intranet-sms-code",
+      "label": "内网查真实手机号验证码",
+      "children": [
+        {
+          "kind": "cap",
+          "moduleId": "日志",
+          "label": "内网查真实手机号验证码",
+          "sourceId": "log",
+          "registryId": "discover_sms_code_by_phone"
+        }
+      ]
+    },
+    {
       "kind": "module",
       "moduleId": "yaahlan-日志",
       "children": [
@@ -1725,6 +1759,28 @@
         {
           "kind": "cap",
           "moduleId": "首充转盘",
+          "catIndex": 0
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "moduleId": "园圃游戏",
+      "children": [
+        {
+          "kind": "cap",
+          "moduleId": "园圃游戏",
+          "catIndex": 0
+        }
+      ]
+    },
+    {
+      "kind": "module",
+      "moduleId": "徽章-勋章",
+      "children": [
+        {
+          "kind": "cap",
+          "moduleId": "徽章-勋章",
           "catIndex": 0
         }
       ]

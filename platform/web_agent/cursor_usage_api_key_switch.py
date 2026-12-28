@@ -12,6 +12,7 @@ logger = logging.getLogger("web-agent")
 DEFAULT_STEP_SIZE = 100
 DEFAULT_MAX_STEP = 400
 DEFAULT_HIGH_WATER = 480
+LAST_SWITCH_NAME = "cursor_api_key_last_switch.json"
 _switch_lock = threading.Lock()
 
 
@@ -156,11 +157,60 @@ def pick_next_account_under_limit(
     return None
 
 
+def _last_switch_path():
+    from pathlib import Path
+
+    try:
+        from web_session_store import resolve_web_agent_data_dir
+
+        return resolve_web_agent_data_dir() / LAST_SWITCH_NAME
+    except Exception:  # noqa: BLE001
+        return Path(__file__).resolve().parent / "data" / LAST_SWITCH_NAME
+
+
+def mark_api_key_switched(*, from_account_id: str = "", to_account_id: str = "") -> None:
+    """记录最近一次桥接账号切换，供本轮思考消耗跳过跨账号差值。"""
+    import json
+    import time
+
+    path = _last_switch_path()
+    payload = {
+        "ts": time.time(),
+        "fromAccountId": (from_account_id or "").strip(),
+        "toAccountId": (to_account_id or "").strip(),
+    }
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    except OSError as exc:
+        logger.debug("写入 API Key 切换时间失败: %s", exc)
+
+
+def last_api_key_switch_ts() -> float:
+    """最近一次桥接账号切换的 unix 时间；无记录返回 0。"""
+    import json
+
+    path = _last_switch_path()
+    if not path.is_file():
+        return 0.0
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        return 0.0
+    if not isinstance(data, dict):
+        return 0.0
+    try:
+        return float(data.get("ts") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def apply_bridge_cursor_api_key(
     api_key: str,
     *,
     target_account_id: str = "",
     target_label: str = "",
+    from_account_id: str = "",
 ) -> None:
     """写入 gateway .env.local 的 CURSOR_API_KEY，并清空内存 Agent 句柄。"""
     key = (api_key or "").strip()
@@ -177,6 +227,10 @@ def apply_bridge_cursor_api_key(
 
     update_env_local("CURSOR_API_KEY", key)
     get_user_agent_pool().clear_live_agents()
+    mark_api_key_switched(
+        from_account_id=from_account_id,
+        to_account_id=target_account_id,
+    )
     label = (target_label or "").strip() or target_account_id or "?"
     logger.info(
         "已切换桥接 CURSOR_API_KEY 至账号 %s（%s）",
@@ -212,19 +266,25 @@ def manual_switch_cursor_api_key(account_id: str) -> dict[str, Any]:
             resolve_bridge_usage_account,
         )
 
-        from_id, from_label, _ = resolve_bridge_usage_account()
+        from_id, from_label, from_email = resolve_bridge_usage_account()
         from_usage = fetch_account_month_requests(from_id)
         to_usage = fetch_account_month_requests(aid)
+        to_email = (creds.get("cursorEmail") or "").strip()
         apply_bridge_cursor_api_key(
             api_key,
             target_account_id=aid,
             target_label=label,
+            from_account_id=from_id,
         )
         notify_api_key_switch(
             from_label=from_label,
             from_usage=from_usage,
+            from_email=from_email,
+            from_account_id=from_id,
             to_label=label,
             to_usage=to_usage,
+            to_email=to_email,
+            to_account_id=aid,
         )
         return {"accountId": aid, "label": label, "alreadyActive": False}
 
@@ -249,7 +309,7 @@ def maybe_auto_switch_cursor_api_key(
                 resolve_bridge_usage_account,
             )
 
-            aid, label, _email = resolve_bridge_usage_account()
+            aid, label, from_email = resolve_bridge_usage_account()
             if (current_account_id or "").strip():
                 aid = (current_account_id or "").strip()
             usage_map = usage_by_id
@@ -309,10 +369,18 @@ def maybe_auto_switch_cursor_api_key(
                 next_label = store_labels.get(next_id, next_id)
                 if active_key == api_key:
                     return None
+            next_email = (
+                store.get_account_credentials(next_id).get("cursorEmail") or ""
+            ).strip()
+            if (current_account_id or "").strip():
+                from_email = (
+                    store.get_account_credentials(aid).get("cursorEmail") or from_email or ""
+                ).strip()
             apply_bridge_cursor_api_key(
                 api_key,
                 target_account_id=next_id,
                 target_label=next_label,
+                from_account_id=aid,
             )
             try:
                 from cursor_usage_threshold_notify import notify_api_key_switch
@@ -320,8 +388,12 @@ def maybe_auto_switch_cursor_api_key(
                 notify_api_key_switch(
                     from_label=label,
                     from_usage=used,
+                    from_email=from_email,
+                    from_account_id=aid,
                     to_label=next_label,
                     to_usage=next_used,
+                    to_email=next_email,
+                    to_account_id=next_id,
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.debug("切换后钉钉提醒未发送: %s", exc)

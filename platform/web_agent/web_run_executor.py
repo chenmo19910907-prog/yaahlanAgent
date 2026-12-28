@@ -93,7 +93,7 @@ def _notify_open_api_terminal(run_id: str) -> None:
         pass
 
 
-def _terminate_worker_process(worker_pid: int) -> None:
+def _terminate_worker_process(worker_pid: int, *, wait_s: float = 3.0) -> None:
     """终止 worker 及其子进程（Agent Shell / python 脚本）。"""
     from run_child_processes import terminate_process_tree
 
@@ -101,7 +101,7 @@ def _terminate_worker_process(worker_pid: int) -> None:
     if pid <= 0 or pid == os.getpid():
         return
     try:
-        terminate_process_tree(pid)
+        terminate_process_tree(pid, wait_s=wait_s)
     except OSError as exc:
         logger.debug("终止 worker 进程树 pid=%s 失败: %s", pid, exc)
 
@@ -293,6 +293,23 @@ def _maybe_push_result_to_dingtalk(meta: Any, text: str, *, success: bool) -> di
             exc,
         )
         return {"ok": False, "error": str(exc)}
+
+
+def _record_thinking_usage(meta: Any, *, session_id: str, run_id: str, reply_text: str) -> None:
+    try:
+        from user_thinking_usage_store import record_thinking_usage_from_reply
+
+        record_thinking_usage_from_reply(
+            reply_text,
+            staff_id=str(getattr(meta, "author_id", "") or ""),
+            display_name=str(getattr(meta, "author_label", "") or ""),
+            run_id=run_id,
+            session_id=session_id,
+            source="web",
+            question_preview=str(getattr(meta, "display_message", "") or getattr(meta, "message", "") or ""),
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("记录思考消耗跳过 run=%s: %s", run_id, exc)
 
 
 def _record_chat_complete(meta: Any, *, session_id: str, run_id: str, reply_text: str) -> None:
@@ -511,6 +528,12 @@ def _execute_web_run_body(
             _emit(store, run_id, done_event)
             store.mark_status(run_id, RUN_STATUS_DONE)
             _notify_open_api_terminal(run_id)
+            _record_thinking_usage(
+                meta,
+                session_id=session_id,
+                run_id=run_id,
+                reply_text=final_text,
+            )
             _record_chat_complete(
                 meta,
                 session_id=session_id,
@@ -558,6 +581,7 @@ def _execute_web_run_body(
         _emit(store, run_id, done_event)
         store.mark_status(run_id, RUN_STATUS_DONE)
         _notify_open_api_terminal(run_id)
+        _record_thinking_usage(meta, session_id=session_id, run_id=run_id, reply_text=final_text)
         _record_chat_complete(meta, session_id=session_id, run_id=run_id, reply_text=final_text)
         status = "ok"
         return 0
@@ -576,12 +600,12 @@ def _execute_web_run_body(
             terminal_text=terminal_text,
         )
         try:
-            from cursor_usage_run_delta import append_usage_footer, footer_for_interrupted_run
+            from cursor_usage_run_delta import append_usage_footer
 
+            # 中断热路径不拉 Dashboard（单次请求最长 20s）；用量由 HTTP 后台补。
             footer = str(getattr(interrupt_exc, "usage_footer", "") or "").strip()
-            if not footer:
-                footer = footer_for_interrupted_run(run_id, wait_s=12.0)
-            body = append_usage_footer(body, footer)
+            if footer:
+                body = append_usage_footer(body, footer)
         except Exception:  # noqa: BLE001
             pass
         final_text = _finalize_run_reply(body, elapsed, run_status=RUN_STATUS_INTERRUPTED)
@@ -598,6 +622,7 @@ def _execute_web_run_body(
         )
         store.mark_status(run_id, RUN_STATUS_INTERRUPTED)
         _notify_open_api_terminal(run_id)
+        _record_thinking_usage(meta, session_id=session_id, run_id=run_id, reply_text=final_text)
         status = "interrupted"
         return 0
     except Exception as exc:  # noqa: BLE001
@@ -631,6 +656,7 @@ def _execute_web_run_body(
         )
         store.mark_status(run_id, RUN_STATUS_ERROR)
         _notify_open_api_terminal(run_id)
+        _record_thinking_usage(meta, session_id=session_id, run_id=run_id, reply_text=final_text)
         return 1
     finally:
         global _ACTIVE_SESSION

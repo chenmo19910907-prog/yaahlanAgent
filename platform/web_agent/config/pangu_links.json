@@ -1,0 +1,644 @@
+{
+  "version": 2,
+  "folderId": "nav-mxyjzqffk3m7",
+  "items": [
+    {
+      "id": "pangu-room-box",
+      "name": "房间宝箱配置",
+      "configKey": "roomBoxConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=roomBoxConfig",
+      "group": "房间宝箱"
+    },
+    {
+      "id": "pangu-room-box-new",
+      "name": "房间宝箱新配置",
+      "configKey": "roomBoxConfigNew",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=roomBoxConfigNew",
+      "group": "房间宝箱"
+    },
+    {
+      "id": "pangu-room-box-prize",
+      "name": "房间宝箱奖品列表",
+      "configKey": "roomBoxPrizeConfigList",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=roomBoxPrizeConfigList",
+      "group": "房间宝箱"
+    },
+    {
+      "id": "pangu-room-box-activity",
+      "name": "房间宝箱活动配置",
+      "configKey": "roomBoxActivityConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=roomBoxActivityConfig",
+      "group": "房间宝箱"
+    },
+    {
+      "id": "pangu-room-challenge-box-prize",
+      "name": "房间挑战宝箱奖品",
+      "configKey": "roomChallengeBoxPrizeList",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=roomChallengeBoxPrizeList",
+      "group": "房间宝箱"
+    },
+    {
+      "id": "pangu-lucky-rich-man-cp",
+      "name": "双人幸运大富翁",
+      "configKey": "activityConfig.LuckyRichManCP",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-common&configKey=activityConfig.LuckyRichManCP",
+      "group": "CP"
+    },
+    {
+      "id": "pangu-cp-love-chest",
+      "name": "CP爱意宝箱",
+      "configKey": "cpLoveChestConfigAreaMap",
+      "appKey": "momo.ibt.yaahlan.service.yaahlan-trick",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.ibt.yaahlan.service.yaahlan-trick&nameSpace=Application&configKey=cpLoveChestConfigAreaMap",
+      "group": "CP"
+    },
+    {
+      "id": "pangu-family-monster",
+      "name": "家族怪兽挑战",
+      "configKey": "activityConfig.FamilyMonster",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-common&configKey=activityConfig.FamilyMonster",
+      "group": "家族"
+    },
+    {
+      "id": "pangu-theme-activity",
+      "name": "主题房创建门槛",
+      "configKey": "themeActivityConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=themeActivityConfig",
+      "group": "主题房"
+    },
+    {
+      "id": "pangu-theme-activity-whitelist",
+      "name": "主题房创建白名单",
+      "configKey": "themeActivityCreateWhiteList",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=themeActivityCreateWhiteList",
+      "group": "主题房"
+    },
+    {
+      "id": "pangu-sing-contest",
+      "name": "歌唱比赛主配置",
+      "configKey": "activityConfig.SingContest",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=activityConfig.SingContest",
+      "group": "歌唱比赛"
+    },
+    {
+      "id": "pangu-sing-contest-rule",
+      "name": "歌唱比赛规则",
+      "configKey": "activityConfig.singContestRuleConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=activityConfig.singContestRuleConfig",
+      "group": "歌唱比赛"
+    },
+    {
+      "id": "pangu-sing-contest-prize",
+      "name": "歌唱比赛奖品",
+      "configKey": "activityConfig.singContestPrizeConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=activityConfig.singContestPrizeConfig",
+      "group": "歌唱比赛"
+    },
+    {
+      "id": "pangu-sing-contest-shift",
+      "name": "歌唱比赛时间偏移",
+      "configKey": "shiftTime.sing-contest",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=shiftTime.sing-contest",
+      "group": "歌唱比赛"
+    },
+    {
+      "id": "pangu-sing-contest-mock",
+      "name": "歌唱比赛Mock",
+      "configKey": "singingContestMockConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=singingContestMockConfig",
+      "group": "歌唱比赛"
+    },
+    {
+      "id": "pangu-year-end-gala",
+      "name": "年度盛典MENA",
+      "configKey": "activityConfig.YearEndGala.MENA",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=activityConfig.YearEndGala.MENA",
+      "group": "活动"
+    },
+    {
+      "id": "pangu-celebration-open",
+      "name": "庆典开关",
+      "configKey": "celebrationOpen",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-components-moa",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-components-moa&nameSpace=Application&configKey=celebrationOpen",
+      "group": "活动"
+    },
+    {
+      "id": "pangu-across-pk-chicken",
+      "name": "跨房吃鸡",
+      "configKey": "acrossRoomPkChickenConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=acrossRoomPkChickenConfig",
+      "group": "跨房PK"
+    },
+    {
+      "id": "pangu-across-pk",
+      "name": "跨房PK配置",
+      "configKey": "acrossRoomPkConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=acrossRoomPkConfig",
+      "group": "跨房PK"
+    },
+    {
+      "id": "pangu-across-pk-match",
+      "name": "跨房PK匹配",
+      "configKey": "acrossRoomPkMatchConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=acrossRoomPkMatchConfig",
+      "group": "跨房PK"
+    },
+    {
+      "id": "pangu-across-pk-penalty",
+      "name": "跨房PK退出惩罚",
+      "configKey": "acrossRoomPkPenaltyConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=acrossRoomPkPenaltyConfig",
+      "group": "跨房PK"
+    },
+    {
+      "id": "pangu-across-pk-shift",
+      "name": "跨房PK账号生效时间",
+      "configKey": "shiftTime.acrossPkMatch",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=shiftTime.acrossPkMatch",
+      "group": "跨房PK"
+    },
+    {
+      "id": "pangu-pk-atm",
+      "name": "PK提款机",
+      "configKey": "pkAtmConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=pkAtmConfig",
+      "group": "跨房PK"
+    },
+    {
+      "id": "pangu-room-gift-rank-reward",
+      "name": "房间礼物榜奖励",
+      "configKey": "room_gift_rank_list_reward_config",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=room_gift_rank_list_reward_config",
+      "group": "房间"
+    },
+    {
+      "id": "pangu-room-hour-top1-gift",
+      "name": "房间小时榜Top1礼包",
+      "configKey": "room_hour_top1_send_package_gift_config",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-common&configKey=room_hour_top1_send_package_gift_config",
+      "group": "房间"
+    },
+    {
+      "id": "pangu-room-rank-view-minute",
+      "name": "房间榜切换分钟",
+      "configKey": "defaultRoomRankViewChangeMinute",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=defaultRoomRankViewChangeMinute",
+      "group": "房间"
+    },
+    {
+      "id": "pangu-recharge-triplea-whitelist",
+      "name": "TripleA充值白名单",
+      "configKey": "rechargeTripleAWhiteList",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=rechargeTripleAWhiteList",
+      "group": "充值"
+    },
+    {
+      "id": "pangu-dealer-auth",
+      "name": "币商充值真人认证白名单",
+      "configKey": "dealerAuthConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-user&nameSpace=Application&configKey=dealerAuthConfig",
+      "group": "币商"
+    },
+    {
+      "id": "pangu-dark-features",
+      "name": "高低机型开关",
+      "configKey": "dark_features",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-common&configKey=dark_features",
+      "group": "通用"
+    },
+    {
+      "id": "pangu-year3-anniversary",
+      "name": "3周年砸金蛋",
+      "configKey": "activityConfig.Year3Anniversary",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=activityConfig.Year3Anniversary",
+      "group": "活动"
+    },
+    {
+      "id": "pangu-pinball-lucky-gift",
+      "name": "弹珠幸运礼物MENA",
+      "configKey": "activityConfig.PinballLuckyGift.MENA",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=activityConfig.PinballLuckyGift.MENA",
+      "group": "活动"
+    },
+    {
+      "id": "pangu-buddy-config",
+      "name": "亲密关系配置",
+      "configKey": "buddyConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-user&nameSpace=Application&configKey=buddyConfig",
+      "group": "CP"
+    },
+    {
+      "id": "pangu-room-hot-challenge",
+      "name": "房间热度挑战",
+      "configKey": "roomHotChallengeConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=roomHotChallengeConfig",
+      "group": "房间"
+    },
+    {
+      "id": "pangu-real-person-degrade",
+      "name": "真人认证降级开关",
+      "configKey": "realPersonAuthDegradeSwitch",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-user&nameSpace=Application&configKey=realPersonAuthDegradeSwitch",
+      "group": "实名认证"
+    },
+    {
+      "id": "pangu-real-person",
+      "name": "真人认证配置",
+      "configKey": "realPersonConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-user&nameSpace=Application&configKey=realPersonConfig",
+      "group": "实名认证"
+    },
+    {
+      "id": "pangu-app-store-review",
+      "name": "Yaha审核版本",
+      "configKey": "app_store_review_version",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-common&configKey=app_store_review_version",
+      "group": "Yaha"
+    },
+    {
+      "id": "pangu-guild-shift",
+      "name": "公会时间偏移",
+      "configKey": "shiftTime.tradeUnion",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=voga-common&configKey=shiftTime.tradeUnion",
+      "group": "公会"
+    },
+    {
+      "id": "pangu-anchor-removal",
+      "name": "公会长移除主播窗口",
+      "configKey": "shiftTime.isAllowedTimeForAnchorRemoval",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=shiftTime.isAllowedTimeForAnchorRemoval",
+      "group": "公会"
+    },
+    {
+      "id": "pangu-salary-prep",
+      "name": "薪资预提窗口",
+      "configKey": "shiftTime.isAllowedTimeForSalaryPrepayment",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=shiftTime.isAllowedTimeForSalaryPrepayment",
+      "group": "算薪"
+    },
+    {
+      "id": "pangu-dealer-assistant",
+      "name": "币商助理额度刷新",
+      "configKey": "shiftTime.dealerAssistant",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=shiftTime.dealerAssistant",
+      "group": "币商"
+    },
+    {
+      "id": "pangu-room-im-throttle",
+      "name": "房间IM限频",
+      "configKey": "roomImThrottleConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=roomImThrottleConfig",
+      "group": "房间"
+    },
+    {
+      "id": "pangu-user-month-recharge-limit",
+      "name": "用户月充值限额",
+      "configKey": "userMonthRechargeLimitConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=userMonthRechargeLimitConfig",
+      "group": "充值"
+    },
+    {
+      "id": "pangu-recharge-limit",
+      "name": "充值限额",
+      "configKey": "rechargeLimitConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=rechargeLimitConfig",
+      "group": "充值"
+    },
+    {
+      "id": "pangu-noise-cancel-whitelist",
+      "name": "降噪白名单",
+      "configKey": "enable_noise_canceling_whitelist",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-room",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-room&nameSpace=Application&configKey=enable_noise_canceling_whitelist",
+      "group": "房间"
+    },
+    {
+      "id": "pangu-vip-growth-shift",
+      "name": "VIP成长激励时间偏移",
+      "configKey": "shiftTime.vip_growth_incentive",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-user",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-user&nameSpace=Application&configKey=shiftTime.vip_growth_incentive",
+      "group": "VIP"
+    },
+    {
+      "id": "pangu-check-can-recharge",
+      "name": "充值校验时间偏移",
+      "configKey": "shiftTime.checkCanRecharge",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=shiftTime.checkCanRecharge",
+      "group": "充值"
+    },
+    {
+      "id": "pangu-gift-spokesperson-task",
+      "name": "礼物代言任务",
+      "configKey": "giftSpokespersonTaskConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=giftSpokespersonTaskConfig",
+      "group": "活动"
+    },
+    {
+      "id": "pangu-gift-spokesperson-whitelist",
+      "name": "礼物代言白名单",
+      "configKey": "giftSpokespersonWhiteList",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-activity",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-activity&configKey=giftSpokespersonWhiteList",
+      "group": "活动"
+    },
+    {
+      "id": "pangu-bd-apply",
+      "name": "BD申请配置",
+      "configKey": "bd_apply_config",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-components-moa",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-components-moa&nameSpace=voga-common&configKey=bd_apply_config",
+      "group": "通用"
+    },
+    {
+      "id": "pangu-popup",
+      "name": "弹窗配置",
+      "configKey": "popupConfig",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-components-moa",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-components-moa&nameSpace=Application&configKey=popupConfig",
+      "group": "通用"
+    },
+    {
+      "id": "pangu-yaha-task-show",
+      "name": "Yaha每日任务展示开关",
+      "configKey": "yaha_task_show_switch",
+      "appKey": "momo.ibt.yaahlan.service.yaahlan-trick",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.ibt.yaahlan.service.yaahlan-trick&nameSpace=Application&configKey=yaha_task_show_switch",
+      "group": "Yaha"
+    },
+    {
+      "id": "pangu-yaha-trade-union-entrance",
+      "name": "Yaha大区公会入口",
+      "configKey": "trade_union_entrance_config",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "voga-common",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=voga-common&configKey=trade_union_entrance_config",
+      "group": "Yaha"
+    },
+    {
+      "id": "pangu-yahathirdpartypaychannelwhitelist",
+      "name": "yaha三方充值白名单",
+      "configKey": "yahaThirdPartyPayChannelWhitelist",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=yahaThirdPartyPayChannelWhitelist",
+      "group": "Yaha"
+    },
+    {
+      "id": "pangu-sing-contest-risk-config",
+      "name": "歌唱比赛黑名单",
+      "configKey": "sing_contest_risk_config",
+      "appKey": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+      "nameSpace": "Application",
+      "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=momo.bpm.biz.gameplatform.overseas-voga-mts-vas&nameSpace=Application&configKey=sing_contest_risk_config",
+      "group": "歌唱比赛"
+    }
+  ],
+  "groups": [
+    {
+      "id": "nav-pangu-room-box",
+      "label": "房间宝箱",
+      "itemIds": [
+        "pangu-room-box",
+        "pangu-room-box-new",
+        "pangu-room-box-prize",
+        "pangu-room-box-activity",
+        "pangu-room-challenge-box-prize"
+      ]
+    },
+    {
+      "id": "nav-pangu-theme-room",
+      "label": "主题房",
+      "itemIds": [
+        "pangu-theme-activity",
+        "pangu-theme-activity-whitelist"
+      ]
+    },
+    {
+      "id": "nav-pangu-room",
+      "label": "房间",
+      "itemIds": [
+        "pangu-room-gift-rank-reward",
+        "pangu-room-hour-top1-gift",
+        "pangu-room-rank-view-minute",
+        "pangu-room-hot-challenge",
+        "pangu-room-im-throttle",
+        "pangu-noise-cancel-whitelist"
+      ]
+    },
+    {
+      "id": "nav-pangu-across-pk",
+      "label": "跨房PK",
+      "itemIds": [
+        "pangu-across-pk-chicken",
+        "pangu-across-pk",
+        "pangu-across-pk-match",
+        "pangu-across-pk-penalty",
+        "pangu-across-pk-shift",
+        "pangu-pk-atm"
+      ]
+    },
+    {
+      "id": "nav-pangu-sing-contest",
+      "label": "歌唱比赛",
+      "itemIds": [
+        "pangu-sing-contest",
+        "pangu-sing-contest-rule",
+        "pangu-sing-contest-prize",
+        "pangu-sing-contest-shift",
+        "pangu-sing-contest-mock",
+        "pangu-sing-contest-risk-config"
+      ]
+    },
+    {
+      "id": "nav-pangu-cp",
+      "label": "CP",
+      "itemIds": [
+        "pangu-lucky-rich-man-cp",
+        "pangu-cp-love-chest",
+        "pangu-buddy-config"
+      ]
+    },
+    {
+      "id": "nav-pangu-family",
+      "label": "家族",
+      "itemIds": [
+        "pangu-family-monster"
+      ]
+    },
+    {
+      "id": "nav-pangu-activity",
+      "label": "活动",
+      "itemIds": [
+        "pangu-year-end-gala",
+        "pangu-celebration-open",
+        "pangu-year3-anniversary",
+        "pangu-pinball-lucky-gift",
+        "pangu-gift-spokesperson-task",
+        "pangu-gift-spokesperson-whitelist"
+      ]
+    },
+    {
+      "id": "nav-pangu-recharge",
+      "label": "充值",
+      "itemIds": [
+        "pangu-recharge-triplea-whitelist",
+        "pangu-user-month-recharge-limit",
+        "pangu-recharge-limit",
+        "pangu-check-can-recharge"
+      ]
+    },
+    {
+      "id": "nav-pangu-dealer",
+      "label": "币商",
+      "itemIds": [
+        "pangu-dealer-auth",
+        "pangu-dealer-assistant"
+      ]
+    },
+    {
+      "id": "nav-pangu-guild",
+      "label": "公会",
+      "itemIds": [
+        "pangu-guild-shift",
+        "pangu-anchor-removal"
+      ]
+    },
+    {
+      "id": "nav-pangu-salary",
+      "label": "算薪",
+      "itemIds": [
+        "pangu-salary-prep"
+      ]
+    },
+    {
+      "id": "nav-pangu-auth",
+      "label": "实名认证",
+      "itemIds": [
+        "pangu-real-person-degrade",
+        "pangu-real-person"
+      ]
+    },
+    {
+      "id": "nav-pangu-vip",
+      "label": "VIP",
+      "itemIds": [
+        "pangu-vip-growth-shift"
+      ]
+    },
+    {
+      "id": "nav-pangu-yaha",
+      "label": "Yaha",
+      "itemIds": [
+        "pangu-app-store-review",
+        "pangu-yaha-task-show",
+        "pangu-yaha-trade-union-entrance",
+        "pangu-yahathirdpartypaychannelwhitelist"
+      ]
+    },
+    {
+      "id": "nav-pangu-common",
+      "label": "通用",
+      "itemIds": [
+        "pangu-dark-features",
+        "pangu-bd-apply",
+        "pangu-popup"
+      ]
+    }
+  ]
+}

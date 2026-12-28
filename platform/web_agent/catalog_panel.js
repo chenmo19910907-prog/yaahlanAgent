@@ -762,6 +762,7 @@
       : defaultNavTree(this.DATA);
     this.ensureFolderChildren(this.navTree);
     this.hydrateNavCaps(this.navTree);
+    await this.hydratePanguLinks();
     this.hydrateNavPlaybooks(this.navTree);
     this.expandPlaybookStepsInFolders(this.navTree);
     this.sortNavTreeChildOrder(this.navTree);
@@ -837,7 +838,7 @@
 
   CatalogPanel.prototype.navNodeSupportsRename = function navNodeSupportsRename(node, depth) {
     if (!node) return false;
-    if (node.kind === 'cap' || node.kind === 'pbStep' || node.kind === 'folder' || node.kind === 'playbookItem') {
+    if (node.kind === 'cap' || node.kind === 'pbStep' || node.kind === 'folder' || node.kind === 'playbookItem' || node.kind === 'link') {
       return true;
     }
     return depth === 0 && (node.kind === 'module' || node.kind === 'playbook');
@@ -932,6 +933,95 @@
       if (Array.isArray(node.children)) this.collectCapKeysInTree(node.children, set);
     });
     return set;
+  };
+
+  function panguLinkFromItem(item) {
+    const id = String(item?.id || '').trim();
+    const label = String(item?.name || item?.label || '').trim();
+    const url = String(item?.url || '').trim();
+    if (!id || !label || !url.startsWith('https://mse.wemomo.com/')) return null;
+    return { kind: 'link', id, label, url };
+  }
+
+  function collectPanguLinks(nodes, out) {
+    const list = out || [];
+    (nodes || []).forEach((node) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.kind === 'link') list.push(node);
+      if (Array.isArray(node.children)) collectPanguLinks(node.children, list);
+    });
+    return list;
+  }
+
+  function buildPanguGroupedChildren(linkNodes, payload) {
+    const links = (linkNodes || []).filter((node) => node && node.kind === 'link');
+    const byId = new Map();
+    links.forEach((node) => {
+      const id = String(node.id || '').trim();
+      if (id) byId.set(id, node);
+    });
+    const groups = Array.isArray(payload?.groups) ? payload.groups : [];
+    if (!groups.length) return links;
+    const used = new Set();
+    const children = [];
+    groups.forEach((group) => {
+      const folderId = String(group?.id || '').trim();
+      const label = String(group?.label || '').trim();
+      if (!folderId || !label) return;
+      const kids = [];
+      (Array.isArray(group.itemIds) ? group.itemIds : []).forEach((rawId) => {
+        const id = String(rawId || '').trim();
+        const node = byId.get(id);
+        if (!node || used.has(id)) return;
+        kids.push(node);
+        used.add(id);
+      });
+      if (!kids.length) return;
+      children.push({
+        kind: 'folder',
+        id: folderId,
+        label,
+        children: kids,
+        subfolder: true,
+      });
+    });
+    links.forEach((node) => {
+      const id = String(node.id || '').trim();
+      if (id && used.has(id)) return;
+      children.push(node);
+    });
+    return children.length ? children : links;
+  }
+
+  CatalogPanel.prototype.hydratePanguLinks = async function hydratePanguLinks() {
+    const folder = this.findFolderById('nav-mxyjzqffk3m7');
+    if (!folder) return;
+    const existingLinks = collectPanguLinks(folder.children || []);
+    const applyPayload = (payload) => {
+      const payloadLinks = (Array.isArray(payload?.items) ? payload.items : [])
+        .map(panguLinkFromItem)
+        .filter(Boolean);
+      const byId = new Map();
+      existingLinks.forEach((node) => {
+        const id = String(node?.id || '').trim();
+        if (id) byId.set(id, node);
+      });
+      payloadLinks.forEach((node) => {
+        const id = String(node?.id || '').trim();
+        if (id) byId.set(id, node);
+      });
+      const links = Array.from(byId.values());
+      if (!links.length) return 0;
+      folder.children = buildPanguGroupedChildren(links, payload);
+      return folder.children.length;
+    };
+    if (applyPayload(this.DATA?.pangu_links || {})) return;
+    try {
+      const res = await fetch('config/pangu_links.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      applyPayload(data || {});
+    } catch (_) { /* 清单缺失时保持空目录 */ }
   };
 
   CatalogPanel.prototype.hydrateNavCaps = function hydrateNavCaps(nodes) {
@@ -1080,7 +1170,7 @@
   CatalogPanel.prototype.navSiblingSortRank = function navSiblingSortRank(node) {
     if (!node) return 2;
     if (node.kind === 'folder') return 0;
-    if (node.kind === 'cap' || node.kind === 'pbStep' || node.kind === 'playbookItem') return 1;
+    if (node.kind === 'cap' || node.kind === 'pbStep' || node.kind === 'playbookItem' || node.kind === 'link') return 1;
     return 0;
   };
 
@@ -1188,6 +1278,7 @@
     }
     if (node.kind === 'playbookItem') return navPlaybookItemKey(node.playbookId);
     if (node.kind === 'pbStep') return navPbStepKey(node.playbookId, node.stepOrder);
+    if (node.kind === 'link') return `link:${String(node.id || '').trim()}`;
     return '';
   };
 
@@ -1225,6 +1316,7 @@
       return collapseNavDisplayLabel(step?.name || step?.workflowName || step?.note)
         || `步骤 ${node.stepOrder}`;
     }
+    if (node.kind === 'link') return String(node.label || '').trim() || '盘古配置';
     return '';
   };
 
@@ -1254,6 +1346,7 @@
     if (node.kind === 'all') return this.navAllCount();
     if (node.kind === 'playbook') return this.playbookCount();
     if (node.kind === 'cap') return this.capItemCount(node);
+    if (node.kind === 'link') return 1;
     if (node.kind === 'playbookItem') {
       const pb = this.playbookById(node.playbookId);
       return (pb?.steps || []).length;
@@ -1356,6 +1449,12 @@
         stepOrder: pbs.stepOrder,
         node: this.findNavNodeByKey(key),
       };
+    }
+    if (key.startsWith('link:')) {
+      const node = this.findNavNodeByKey(key);
+      if (node && node.kind === 'link') {
+        return { mode: 'link', node };
+      }
     }
     return { mode: 'all' };
   };
@@ -2298,6 +2397,19 @@
             ${nested.partsHtml}${nested.catsHtml ? `<ol class="cats">${nested.catsHtml}</ol>` : ''}
           </div>`);
         }
+      } else if (child.kind === 'link') {
+        const label = this.navNodeLabel(child);
+        const url = String(child.url || '').trim();
+        if (q) {
+          const hay = `${label} ${url}`.toLowerCase();
+          if (!hay.includes(q)) return;
+        }
+        visibleCount += 1;
+        const safe = url.startsWith('https://mse.wemomo.com/');
+        const jump = safe
+          ? `<a class="pangu-link-jump" href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">跳转</a>`
+          : '';
+        parts.push(`<div class="pangu-link-row"><span class="cap-icon" aria-hidden="true">${smallIcon('spark')}</span><span class="pangu-link-name">${escapeHtml(label)}</span>${jump}</div>`);
       } else if (child.kind === 'playbookItem') {
         const pb = this.playbookById(child.playbookId);
         if (!pb) return;
@@ -2433,6 +2545,31 @@
       if (!any) {
         main.innerHTML = '<div class="catalog-empty">没有匹配的能力</div>';
       }
+      return;
+    }
+
+    if (filter.mode === 'link') {
+      const node = filter.node;
+      const url = String(node?.url || '').trim();
+      const label = this.navNodeLabel(node);
+      const safe = url.startsWith('https://mse.wemomo.com/');
+      any = true;
+      const section = document.createElement('section');
+      section.className = 'catalog-module catalog-module-pangu-link';
+      section.innerHTML = `
+        ${this.renderModuleHead({
+          icon: smallIcon('spark'),
+          title: label,
+          sub: '盘古配置',
+        })}
+        <div class="pangu-link-row">
+          <span class="cap-icon" aria-hidden="true">${smallIcon('spark')}</span>
+          <span class="pangu-link-name">${escapeHtml(label)}</span>
+          ${safe
+            ? `<a class="pangu-link-jump" href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">跳转</a>`
+            : '<div class="catalog-empty">链接无效</div>'}
+        </div>`;
+      main.appendChild(section);
       return;
     }
 
@@ -2625,6 +2762,20 @@
     </div>`;
   };
 
+  CatalogPanel.prototype.renderNavLinkFromNode = function renderNavLinkFromNode(node, depth, pathKey) {
+    const key = this.navNodeKey(node);
+    const label = this.navNodeLabel(node);
+    const active = this.activeKey === key;
+    const indent = Math.min(depth, 8) * 14;
+    const drag = this.canEditNav ? ' draggable="true"' : '';
+    return `<div class="nav-row nav-cap-if nav-pangu-link${active ? ' active' : ''}" data-nav-key="${escapeHtml(key)}" data-path-key="${escapeHtml(pathKey)}" style="--nav-depth:${indent}px"${drag}>
+      <span class="nav-cap-lead" aria-hidden="true"><span class="nav-folder-icon nav-cap-if-icon">${navCapInterfaceIconSvg()}</span></span>
+      <button type="button" class="nav-select nav-select-cap-if">
+        <span class="nav-label">${escapeHtml(label)}</span>
+      </button>
+    </div>`;
+  };
+
   CatalogPanel.prototype.renderNavCapFromNode = function renderNavCapFromNode(node, depth, pathKey) {
     const mod = this.moduleById(node.moduleId);
     const cat = mod?.categories?.[node.catIndex];
@@ -2650,6 +2801,10 @@
       const pathKey = `${pathPrefix}:${index}`;
       if (node.kind === 'cap') {
         parts.push(this.renderNavCapFromNode(node, depth, pathKey));
+        return;
+      }
+      if (node.kind === 'link') {
+        parts.push(this.renderNavLinkFromNode(node, depth, pathKey));
         return;
       }
       if (node.kind === 'playbookItem') {
@@ -2738,7 +2893,7 @@
     const renameBtn = menu.querySelector('[data-action="rename"]');
     const deleteBtn = menu.querySelector('[data-action="delete"]');
     const isAll = node.kind === 'all';
-    const isCap = node.kind === 'cap' || node.kind === 'playbookItem';
+    const isCap = node.kind === 'cap' || node.kind === 'playbookItem' || node.kind === 'link';
     const depth = this.navNodeDepth(nodePath);
     const canRename = this.navNodeSupportsRename(node, depth) && this.canEditNav;
     const canDeleteFolder = node.kind === 'folder' && this.canDeleteNav;
@@ -2851,6 +3006,11 @@
     } else if (node.kind === 'cap') {
       const current = this.navNodeLabel(node);
       const next = await openNavTextPrompt('能力接口名称', current);
+      if (!next || !String(next).trim() || String(next).trim() === current) return;
+      node.label = String(next).trim();
+    } else if (node.kind === 'link') {
+      const current = this.navNodeLabel(node);
+      const next = await openNavTextPrompt('功能名称', current);
       if (!next || !String(next).trim() || String(next).trim() === current) return;
       node.label = String(next).trim();
     } else if (node.kind === 'pbStep') {
@@ -3004,7 +3164,7 @@
         e.preventDefault();
         e.stopPropagation();
         this.hideNavMenu();
-        if (node.kind === 'cap') {
+        if (node.kind === 'cap' || node.kind === 'link') {
           if (!this.canEditNav) {
             await openNavAlert('仅管理员可编辑能力分组');
             return;

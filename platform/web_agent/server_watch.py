@@ -56,7 +56,13 @@ def _is_ignored_watch_path(path: Path) -> bool:
         return True
     if path.name.startswith(IGNORE_FILE_PREFIXES):
         return True
-    if path.name in {"server.log", "server_watch.log", "restart.log"}:
+    if path.name in {
+        "server.log",
+        "server_watch.log",
+        "restart.log",
+        "pangu_links.json",
+        "admin_vip_try_user_ids.json",
+    }:
         return True
     return False
 
@@ -102,7 +108,13 @@ def _iter_watch_files() -> Iterator[Path]:
                 continue
             if path.name.startswith(IGNORE_FILE_PREFIXES):
                 continue
-            if path.name in {"server.log", "server_watch.log", "restart.log"}:
+            if path.name in {
+                "server.log",
+                "server_watch.log",
+                "restart.log",
+                "pangu_links.json",
+                "admin_vip_try_user_ids.json",
+            }:
                 continue
             yield path
 

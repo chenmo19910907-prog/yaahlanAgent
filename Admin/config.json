@@ -31,6 +31,9 @@
   "reset_custom_gift_upload": {
     "path": "/mts/components/resetExpireTime"
   },
+  "dispatch_try_vip": {
+    "path": "/backend/user/vip/dispatchTryVip"
+  },
   "reset_custom_vehicle_cooldown": {
     "path": "/backend/custom/resetCoolDown"
   },

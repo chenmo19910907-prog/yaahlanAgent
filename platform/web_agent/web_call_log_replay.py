@@ -633,14 +633,90 @@ def params_rows_for_entry(entry: dict[str, Any], cap: Capability | None) -> list
                     "editable": True,
                 }
             )
-        return rows
+        return _decorate_replay_rows(cap, rows)
 
     for key, val in raw.items():
         if key in seen:
             continue
         seen.add(key)
         rows.append({"key": key, "label": key, "value": val, "placeholder": "", "editable": True})
-    return rows
+    return _decorate_replay_rows(cap, rows)
+
+
+_ADMIN_VIP_TRY_CAPABILITY_ID = "admin_vip_try_dispatch"
+
+
+def _is_admin_vip_try_capability(cap: Capability | None) -> bool:
+    return bool(cap and cap.module_id == "admin" and cap.id == _ADMIN_VIP_TRY_CAPABILITY_ID)
+
+
+def _replay_environment_for_cap(cap: Capability | None, default_env: str) -> str:
+    if _is_admin_vip_try_capability(cap):
+        return "online"
+    return default_env
+
+
+def _decorate_replay_rows(
+    cap: Capability | None,
+    rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if not _is_admin_vip_try_capability(cap):
+        return rows
+    from admin_vip_try_user_ids_store import (
+        load_admin_vip_try_user_ids,
+        load_admin_vip_try_user_options,
+    )
+
+    allowed = load_admin_vip_try_user_ids()
+    allowed_set = set(allowed)
+    option_rows = load_admin_vip_try_user_options()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        key = str(row.get("key") or "").strip()
+        if key in {"dayNum", "vip-try-day-num", "daynum"}:
+            continue
+        item = dict(row)
+        if key in {"userId", "vip-try-user-id", "userid"}:
+            item["widget"] = "select"
+            item["options"] = list(option_rows)
+            item["placeholder"] = "请选择已录入 userId"
+            val = str(item.get("value") or "").strip()
+            item["value"] = val if val in allowed_set else ""
+        elif key in {"level", "vip-try-level"}:
+            item["widget"] = "number"
+            item["min"] = 1
+            item["max"] = 10
+            item["placeholder"] = "1-10"
+        out.append(item)
+    return out
+
+
+def _validate_admin_vip_try_replay_params(cap: Capability, raw: dict[str, str]) -> None:
+    if not _is_admin_vip_try_capability(cap):
+        return
+    from admin_vip_try_user_ids_store import is_allowed_admin_vip_try_user_id
+
+    normalized = _normalize_raw_params(raw, cap)
+    user_id = (
+        normalized.get("userId")
+        or normalized.get("vip-try-user-id")
+        or raw.get("userId")
+        or ""
+    ).strip()
+    if not is_allowed_admin_vip_try_user_id(user_id):
+        raise ValueError("userId 只能从已录入列表中选择")
+    level_raw = (
+        normalized.get("level")
+        or normalized.get("vip-try-level")
+        or raw.get("level")
+        or ""
+    ).strip()
+    try:
+        level = int(level_raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("VIP 等级须为 1-10") from exc
+    if not 1 <= level <= 10:
+        raise ValueError("VIP 等级须为 1-10")
 
 
 def _params_dict_from_rows(rows: list[dict[str, Any]]) -> dict[str, str]:
@@ -682,6 +758,7 @@ def _subprocess_env_for_audit(
     env[RUN_ID_ENV] = run_id
     env[CALLER_STAFF_ENV] = operator_staff_id
     env[CALLER_NAME_ENV] = operator_name
+    env["WEB_AGENT_DIRECT_CAP"] = "1"
     return env
 
 
@@ -1053,6 +1130,7 @@ def _cap_list_row(
 ) -> dict[str, Any]:
     mod = get_module(cap.module_id)
     env = str(environment or "").strip() or (str(mod.env or "test").strip() if mod else "test")
+    env = _replay_environment_for_cap(cap, env)
     src = str(source or "").strip().lower() or _cap_registry_source(cap.module_id)
     return {
         "registryModuleId": cap.module_id,
@@ -1231,7 +1309,7 @@ def get_entry_by_id(entry_id: str) -> dict[str, Any] | None:
 def _replay_spec_payload(
     *,
     cap: Capability | None,
-    rows: list[dict[str, str]],
+    rows: list[dict[str, Any]],
     entry_id: str = "",
     operation: str = "",
     source: str = "",
@@ -1265,9 +1343,11 @@ def replay_spec_for_capability(module_id: str, capability_id: str) -> dict[str, 
         raise ValueError("未找到 registry 能力")
     mod = get_module(mid)
     env = str(mod.env or "test").strip() if mod else "test"
+    env = _replay_environment_for_cap(cap, env)
     rows = params_rows_for_entry({}, cap)
     for row in rows:
         row["value"] = ""
+    rows = _decorate_replay_rows(cap, rows)
     return _replay_spec_payload(
         cap=cap,
         rows=rows,
@@ -1327,6 +1407,7 @@ def _execute_replay_core(
             raise ValueError("线上环境运行需要管理员 online 权限")
 
     raw = _merged_replay_params(entry, cap, params_rows)
+    _validate_admin_vip_try_replay_params(cap, raw)
     sub_params = _build_substitute_params(cap, raw)
     argv = build_capability_argv(cap.module_id, cap.id, sub_params)
 
@@ -1410,6 +1491,7 @@ def execute_replay_for_capability(
         raise ValueError("未找到 registry 能力")
     mod = get_module(module_id)
     env = str(mod.env or "test").strip() if mod else "test"
+    env = _replay_environment_for_cap(cap, env)
     entry = {
         "id": "",
         "source": _cap_registry_source(module_id),

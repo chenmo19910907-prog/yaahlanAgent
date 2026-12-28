@@ -47,6 +47,18 @@ class ServerWatchTests(unittest.TestCase):
         chat_html = WEB_AGENT_DIR / "chat.html"
         self.assertFalse(_is_ignored_watch_path(chat_html))
 
+    def test_pangu_links_json_is_ignored_for_restart(self) -> None:
+        path = WEB_AGENT_DIR / "config" / "pangu_links.json"
+        self.assertTrue(_is_ignored_watch_path(path))
+        names = {p.name for p in _iter_watch_files()}
+        self.assertNotIn("pangu_links.json", names)
+
+    def test_admin_vip_try_user_ids_json_is_ignored_for_restart(self) -> None:
+        path = WEB_AGENT_DIR / "config" / "admin_vip_try_user_ids.json"
+        self.assertTrue(_is_ignored_watch_path(path))
+        names = {p.name for p in _iter_watch_files()}
+        self.assertNotIn("admin_vip_try_user_ids.json", names)
+
     def test_only_keynote_changes_do_not_restart(self) -> None:
         old = {str(WEB_AGENT_DIR / "chat.html"): 1.0}
         new = {

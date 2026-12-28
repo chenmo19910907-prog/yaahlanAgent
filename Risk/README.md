@@ -264,12 +264,12 @@ python3 Risk/risk_execute.py \
 
 ## 5) 活动风控（user_id 黑名单）
 
-**业务说明：** 对用户 `user_id` 操作活动风控黑名单。
+**业务说明：** 对用户 `user_id` 操作活动风控黑名单。解除时先移出黑名单，再加入白名单。
 
 | 操作 | `action` | 说明 |
 |------|----------|------|
 | 添加活动风控 | `add` | 加入黑名单 |
-| 解除活动风控 | `delete` | 从黑名单移除 |
+| 解除活动风控 | `delete` + 白名单 `add` | 从黑名单移除，并加入白名单 |
 
 | 字段 | 值 |
 |------|-----|
@@ -288,6 +288,11 @@ python3 Risk/risk_execute.py \
 
 ### 解除活动风控
 
+**两步操作**（`--release-activity-risk` 会自动执行）：
+
+1. `menu_type=black` + `action=delete` — 从黑名单移除
+2. `menu_type=white` + `action=add` — 加入白名单
+
 ```bash
 python3 Risk/risk_execute.py \
   --release-activity-risk \
@@ -295,11 +300,20 @@ python3 Risk/risk_execute.py \
   --reason 测试
 ```
 
-与 Postman 截图一致：
+仅从黑名单移除（单步 payload）：
 
 ```bash
 python3 Risk/risk_execute.py \
   --payload-file Risk/activity_risk_release_payload.example.json
+```
+
+仅加入活动风控白名单：
+
+```bash
+python3 Risk/risk_execute.py \
+  --release-activity-account-risk \
+  --user-id "100465989" \
+  --reason 测试
 ```
 
 ## 6) 通用名单操作
@@ -332,7 +346,8 @@ python3 Risk/risk_execute.py \
 - `sms_risk_release`：短信风控加白（phone / white / add；menu_event 同 device_risk_release）
 - `recharge_risk_control`：充值风控黑名单（user_id / black / add 或 delete）
 - `recharge_risk_release`：充值风控白名单（user_id / white / add）
-- `activity_risk_control`：活动风控（user_id / black / add 或 delete）
+- `activity_risk_control`：活动风控黑名单（user_id / black / add 或 delete）
+- `activity_risk_release`：活动风控白名单（user_id / white / add）
 
 ## 8) 调试
 

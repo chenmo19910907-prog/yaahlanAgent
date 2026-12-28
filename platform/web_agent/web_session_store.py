@@ -1511,6 +1511,18 @@ class WebSessionStore:
         self._messages_cache[session_id] = (mtime, messages)
         self._write_tail_sidecar(session_id, messages)
         self._write_search_sidecar(session_id, messages)
+        try:
+            if self._messages_dir.resolve() == MESSAGES_DIR.resolve():
+                from pangu_links_store import ingest_pangu_urls_from_text
+
+                prev_user = ""
+                for msg in messages:
+                    content = str(getattr(msg, "content", "") or "")
+                    if str(getattr(msg, "role", "") or "") == "user":
+                        prev_user = content
+                    ingest_pangu_urls_from_text(content, context=prev_user)
+        except (ImportError, OSError, TypeError, ValueError):
+            pass
 
     def messages_file_size(self, session_id: str) -> int:
         try:
@@ -1946,6 +1958,56 @@ class WebSessionStore:
                 timestamp=messages[-1].timestamp,
                 files=file_list or messages[-1].files,
                 run_id=(run_id or messages[-1].run_id or "").strip(),
+            )
+            self._save_messages(session_id, messages)
+            reverted_custom_titles: set[str] = set()
+            _apply_message_derived_meta(
+                meta, messages, custom_title_touched=reverted_custom_titles
+            )
+            self._touch_messages_mtime(meta)
+            self._custom_title_touched.update(reverted_custom_titles)
+            try:
+                self._save_index()
+            finally:
+                for sid in reverted_custom_titles:
+                    self._custom_title_touched.discard(sid)
+        return True
+
+    def replace_last_assistant_if_run(
+        self,
+        session_id: str,
+        content: str,
+        *,
+        run_id: str,
+    ) -> bool:
+        """同一 run 的末条 assistant 覆盖正文（中断后补用量尾注）。"""
+        text = (content or "").strip()
+        rid = (run_id or "").strip()
+        if not text or not rid:
+            return False
+        with self._exclusive_index():
+            meta = self._sessions.get(session_id)
+            if meta is None:
+                return False
+            messages = self._load_messages(session_id)
+            if not messages or messages[-1].role != "assistant":
+                return False
+            last = messages[-1]
+            last_rid = (last.run_id or "").strip()
+            if last_rid and last_rid != rid:
+                return False
+            if (last.content or "").strip() == text:
+                return True
+            messages[-1] = ChatMessage(
+                role="assistant",
+                content=text,
+                timestamp=last.timestamp,
+                images=list(last.images or []),
+                files=list(last.files or []),
+                author_id=last.author_id,
+                author_label=last.author_label,
+                source_tag=last.source_tag,
+                run_id=rid or last_rid,
             )
             self._save_messages(session_id, messages)
             reverted_custom_titles: set[str] = set()

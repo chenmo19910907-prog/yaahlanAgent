@@ -35,6 +35,7 @@ from web_agent_urls import (  # noqa: E402
     web_agent_public_base_url,
 )
 from web_session_context import (  # noqa: E402
+    admin_vip_try_dispatch_prompt_hint,
     agent_integration_prompt_hint,
     family_monster_workbook_hint,
     pangu_config_prompt_hint,
@@ -450,6 +451,9 @@ def build_web_prompt(
     prop_backpack_hint = prop_backpack_issue_prompt_hint(body, session_id=session_id)
     if prop_backpack_hint:
         extras.append(prop_backpack_hint)
+    admin_vip_try_hint = admin_vip_try_dispatch_prompt_hint(body, session_id=session_id)
+    if admin_vip_try_hint:
+        extras.append(admin_vip_try_hint)
     reward_verify_hint = reward_verify_prompt_hint(body, session_id=session_id)
     if reward_verify_hint:
         extras.append(reward_verify_hint)

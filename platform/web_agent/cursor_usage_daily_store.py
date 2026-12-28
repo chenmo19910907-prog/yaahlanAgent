@@ -1,4 +1,4 @@
-"""团队共享、按自然日缓存 Cursor 用量（仅历史自然日；本日不入库，次日按历史加载后再缓存）。"""
+"""按 Cursor 账号、自然日缓存用量（仅历史自然日；本日不入库）。查过的历史日（含 0）保留，避免重复拉取。"""
 
 from __future__ import annotations
 
@@ -106,18 +106,33 @@ class CursorUsageDailyStore:
             self._save(users)
         return users
 
-    def get_day(self, staff_id: str, day_key: str) -> dict[str, int] | None:
+    def get_days(self, staff_id: str) -> dict[str, dict[str, int]]:
         sid = (staff_id or "").strip()
-        dk = (day_key or "").strip()
-        if not sid or not dk:
-            return None
+        if not sid:
+            return {}
         with self._lock:
             users = self._load_users_for_scope(sid)
             row = users.get(sid, {})
         days = row.get("days") if isinstance(row, dict) else None
         if not isinstance(days, dict):
+            return {}
+        out: dict[str, dict[str, int]] = {}
+        for day_key, stats in days.items():
+            dk = str(day_key or "").strip()
+            if not dk or not isinstance(stats, dict):
+                continue
+            out[dk] = {
+                "requests": int(stats.get("requests") or 0),
+                "tokens": int(stats.get("tokens") or 0),
+            }
+        return out
+
+    def get_day(self, staff_id: str, day_key: str) -> dict[str, int] | None:
+        sid = (staff_id or "").strip()
+        dk = (day_key or "").strip()
+        if not sid or not dk:
             return None
-        stats = days.get(dk)
+        stats = self.get_days(sid).get(dk)
         if not isinstance(stats, dict):
             return None
         return {
@@ -208,30 +223,8 @@ class CursorUsageDailyStore:
         since_day: str,
         until_day: str,
     ) -> str | None:
-        """删除 since..until 内最早非零日之前的缓存；返回最早非零日。"""
-        earliest = self.earliest_day_with_data(staff_id, since_day, until_day)
-        if not earliest:
-            return None
-        sid = (staff_id or "").strip()
-        with self._lock:
-            users = self._load_users_for_scope(sid)
-            row = users.get(sid)
-            if not isinstance(row, dict):
-                return earliest
-            days = row.get("days")
-            if not isinstance(days, dict):
-                return earliest
-            removed = False
-            for day_key in list(days.keys()):
-                dk = str(day_key or "").strip()
-                if dk and dk < earliest:
-                    days.pop(day_key, None)
-                    removed = True
-            if removed:
-                row["updatedAt"] = _now_iso()
-                users[sid] = row
-                self._save(users)
-        return earliest
+        """返回 since..until 内最早有用量自然日；已查询的空日保留在缓存。"""
+        return self.earliest_day_with_data(staff_id, since_day, until_day)
 
     def clear_staff(self, staff_id: str) -> None:
         sid = (staff_id or "").strip()

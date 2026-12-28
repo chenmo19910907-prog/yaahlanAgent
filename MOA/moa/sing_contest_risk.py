@@ -1,4 +1,4 @@
-"""歌唱大赛 signupSubmit 前自动解除活动风控（black 移除 + 账号 white 加白）。"""
+"""歌唱大赛 signupSubmit 前自动解除活动风控（黑名单移除 + 白名单加白）。"""
 
 from __future__ import annotations
 
@@ -42,10 +42,9 @@ def release_activity_risk_before_signup(
     *,
     reason: str = REASON_DEFAULT,
 ) -> tuple[bool, bool]:
-    """返回 (black_release_ok, account_release_ok)。"""
+    """返回 (black_release_ok, account_release_ok)；现由一次 --release-activity-risk 完成两步。"""
     uid = str(user_id).strip()
     if not uid:
         return False, False
-    black_ok = _run_risk_scenario(uid, "--release-activity-risk", reason=reason)
-    account_ok = _run_risk_scenario(uid, "--release-activity-account-risk", reason=reason)
-    return black_ok, account_ok
+    released_ok = _run_risk_scenario(uid, "--release-activity-risk", reason=reason)
+    return released_ok, released_ok

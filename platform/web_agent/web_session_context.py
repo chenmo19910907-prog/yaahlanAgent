@@ -29,6 +29,13 @@ _FAMILY_MONSTER_SHEET_RE = re.compile(
     re.I,
 )
 
+_ADMIN_VIP_TRY_DISPATCH_RE = re.compile(
+    r"dispatchTryVip|dispatch-try-vip|admin_vip_try_dispatch|"
+    r"线上环境-VIP体验卡|VIP体验卡-后台下发|后台.{0,12}VIP.{0,8}体验|VIP.{0,8}体验.{0,8}后台|"
+    r"/backend/user/vip/dispatchTryVip",
+    re.I,
+)
+
 _PROP_BACKPACK_ISSUE_RE = re.compile(
     r"下发.{0,8}道具|道具.{0,8}下发|离线下发|addPropTask|propTaskIssue|"
     r"下发到背包|背包.{0,6}道具|装扮中心|装扮商城|我的装扮",
@@ -294,6 +301,23 @@ def reward_verify_prompt_hint(text: str, *, session_id: str = "") -> str | None:
     )
 
 
+def admin_vip_try_dispatch_prompt_hint(text: str, *, session_id: str = "") -> str | None:
+    blob = text or ""
+    if not _ADMIN_VIP_TRY_DISPATCH_RE.search(blob):
+        sid = (session_id or "").strip()
+        if not sid:
+            return None
+        messages, _ = get_session_store().get_messages(sid, tail=12)
+        if not any(_ADMIN_VIP_TRY_DISPATCH_RE.search(m.content or "") for m in messages[-12:]):
+            return None
+    return (
+        "**Admin VIP体验卡后台下发（铁律）**：`POST /backend/user/vip/dispatchTryVip` / "
+        "`admin_execute.py --dispatch-try-vip` **仅**允许用户在直达能力「常用」手动执行；"
+        "**禁止** Agent 调用。请回复：请打开直达能力 → 常用 → 线上环境-VIP体验卡。"
+        "未点名后台的 VIP 体验卡仍走 MOA `VIP体验卡-下发`。"
+    )
+
+
 def prop_backpack_issue_prompt_hint(text: str, *, session_id: str = "") -> str | None:
     blob = text or ""
     if not _PROP_BACKPACK_ISSUE_RE.search(blob) and not session_looks_like_prop_backpack_issue(
@@ -313,20 +337,37 @@ def prop_backpack_issue_prompt_hint(text: str, *, session_id: str = "") -> str |
     )
 
 
+_PANGU_CATALOG_RE = re.compile(
+    r"盘古配置|mse\.wemomo\.com/#/config/app|configKey=|--config-key|"
+    r"mse_execute\.py",
+    re.I,
+)
+
+
 def pangu_config_prompt_hint(text: str, *, session_id: str = "") -> str | None:
     blob = text or ""
-    if not _PANGU_CONFIG_RE.search(blob):
+    parts: list[str] = []
+    if _PANGU_CONFIG_RE.search(blob):
+        parts.append(
+            "**盘古配置（Web 面板 / workflow）**：预上线 **cluster=stage**（corp=alpha, env=stage）。"
+            "提问中「业务主改字段」「仅修改字段」「其他字段保持不变」是**操作人备忘**（MSE 合并关注项），"
+            "**不是**让 Agent 省略参数。"
+            "须用提问里给出的 **全部** 参数（含 whiteUsers / whitelistUserIds、时间戳）"
+            "及文末 `workflow_execute.py run …` 命令**原样执行**并全量发布；"
+            "禁止因「只改时间」而丢弃面板填写的白名单。"
+            "公会场景清单：`workflow/config/guild_pangu_shift_scenarios.json`；"
+            "币商：`workflow/config/dealer_pangu_shift_scenarios.json`。"
+        )
+    if _PANGU_CATALOG_RE.search(blob):
+        parts.append(
+            "**盘古配置入库**：读写/分享预上线盘古配置后，新 configKey 须写入工具台「盘古配置」。"
+            "执行 `python3 platform/web_agent/pangu_links_store.py add "
+            "--config-key <key> --app-key <appKey> --name-space <ns> --name <功能名>`；"
+            "MSE CLI 成功后也会自动入库。仅收录 corp=alpha env=stage。"
+        )
+    if not parts:
         return None
-    return (
-        "**盘古配置（Web 面板 / workflow）**：预上线 **cluster=stage**（corp=alpha, env=stage）。"
-        "提问中「业务主改字段」「仅修改字段」「其他字段保持不变」是**操作人备忘**（MSE 合并关注项），"
-        "**不是**让 Agent 省略参数。"
-        "须用提问里给出的 **全部** 参数（含 whiteUsers / whitelistUserIds、时间戳）"
-        "及文末 `workflow_execute.py run …` 命令**原样执行**并全量发布；"
-        "禁止因「只改时间」而丢弃面板填写的白名单。"
-        "公会场景清单：`workflow/config/guild_pangu_shift_scenarios.json`；"
-        "币商：`workflow/config/dealer_pangu_shift_scenarios.json`。"
-    )
+    return "\n".join(parts)
 
 
 def yaahlan_award_dingtalk_doc_hint(text: str, *, session_id: str = "") -> str | None:

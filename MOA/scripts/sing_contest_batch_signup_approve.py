@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """从账号池选取 N 个用户：歌唱大赛报名（signupSubmit）+ CMS 审核通过（approveContestant）。
 
-报名经 moa_execute --sing-contest-signup-* 时会自动先解除活动风控（black + 账号 white）。
+报名经 moa_execute --sing-contest-signup-* 时会自动先解除活动风控（黑名单移除 + 白名单加白）。
 """
 
 from __future__ import annotations

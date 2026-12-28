@@ -8,10 +8,11 @@ from pathlib import Path
 
 WEB_AGENT_DIR = Path(__file__).resolve().parent
 CHAT_HTML = WEB_AGENT_DIR / "chat.html"
+CHAT_APP_JS = WEB_AGENT_DIR / "chat-app.js"
 
 
 def main() -> int:
-    html = CHAT_HTML.read_text(encoding="utf-8")
+    html = CHAT_HTML.read_text(encoding="utf-8") + "\n" + CHAT_APP_JS.read_text(encoding="utf-8")
     required = [
         "function makeRunToken()",
         "function isActiveRun(sessionId",
@@ -20,6 +21,8 @@ def main() -> int:
         "uiSettled = false",
         "const pinnedShell = shellEl?.isConnected ? shellEl : null;",
         "uiSettled: true",
+        "function refreshInterruptUsageFooter(",
+        "showInterruptedReply(sessionId, '⚠️ 任务已中断。'",
         "if (activeRuns.has(sessionId)) {",
         "run.draftRestored = true",
         "if (run.draftRestored) return false;",

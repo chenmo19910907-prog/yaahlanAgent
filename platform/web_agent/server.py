@@ -95,6 +95,10 @@ from web_file_store import (  # noqa: E402
     save_chat_attachments,
 )
 from analytics_store import get_analytics_store, record_chat_send  # noqa: E402
+from user_thinking_usage_store import (  # noqa: E402
+    get_user_thinking_usage_store,
+    record_thinking_usage_from_reply,
+)
 from cursor_usage import (  # noqa: E402
     CursorAuthError,
     clear_account_today_live_cache,
@@ -241,6 +245,10 @@ from catalog_nav_store import (  # noqa: E402
     normalize_catalog_nav_payload as _normalize_catalog_nav_payload,
     reconcile_nav_tree as _reconcile_nav_tree,
     save_catalog_nav as _save_catalog_nav,
+)
+from pangu_links_store import (  # noqa: E402
+    merge_pangu_links_into_nav_tree as _merge_pangu_links_into_nav_tree,
+    sync_pangu_catalog as _sync_pangu_catalog,
 )
 from catalog_registry_store import (  # noqa: E402
     add_registry_item as _add_registry_item,
@@ -1353,6 +1361,27 @@ def _notify_run_interrupted(run: ActiveRun, text: str) -> bool:
     return True
 
 
+def _record_interrupt_thinking_usage(run_id: str, session_id: str, text: str) -> None:
+    rid = (run_id or "").strip()
+    if not rid:
+        return
+    try:
+        meta = get_run_store().get_run(rid)
+        record_thinking_usage_from_reply(
+            text,
+            staff_id=str(getattr(meta, "author_id", "") or "") if meta else "",
+            display_name=str(getattr(meta, "author_label", "") or "") if meta else "",
+            run_id=rid,
+            session_id=session_id,
+            source="web",
+            question_preview=str(getattr(meta, "display_message", "") or getattr(meta, "message", "") or "")
+            if meta
+            else "",
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("中断思考消耗落盘失败 run=%s: %s", rid, exc)
+
+
 def _append_interrupt_usage_footer(run_id: str, body: str) -> str:
     """中断回复追加本次 Included 消耗尾注（失败则原样返回）。"""
     try:
@@ -1365,17 +1394,68 @@ def _append_interrupt_usage_footer(run_id: str, body: str) -> str:
         return body
 
 
+def _schedule_interrupt_usage_footer(run_id: str, session_id: str, body: str) -> None:
+    """中断 HTTP 先返回；用量尾注后台补进末条 assistant。"""
+    rid = (run_id or "").strip()
+    sid = (session_id or "").strip()
+    base = (body or "").strip()
+    if not rid or not sid or not base:
+        return
+
+    def _job() -> None:
+        try:
+            footered = _append_interrupt_usage_footer(rid, base)
+            if (footered or "").strip() == base:
+                return
+            _record_interrupt_thinking_usage(rid, sid, footered)
+            get_session_store().replace_last_assistant_if_run(sid, footered, run_id=rid)
+            mem = RUN_MANAGER.get(rid)
+            if mem is not None:
+                mem.final_text = footered
+            try:
+                get_run_store().update_snapshot(rid, {"type": "done", "text": footered})
+            except Exception as snap_exc:  # noqa: BLE001
+                logger.debug("中断用量写 snapshot 失败 run=%s: %s", rid, snap_exc)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("中断用量后台补尾注失败 run=%s: %s", rid, exc)
+
+    threading.Thread(
+        target=_job,
+        daemon=True,
+        name=f"interrupt-usage-{rid[:12]}",
+    ).start()
+
+
+def _kill_run_workers_fast(run: ActiveRun, user_key: str) -> None:
+    """中断路径尽快 SIGTERM→短等→SIGKILL，避免默认 2s+3s 等待拖慢停止。"""
+    from run_child_processes import kill_run_child_processes
+    from web_run_executor import _terminate_worker_process, is_shared_worker_daemon_pid
+
+    store = get_run_store()
+    meta = store.get_run(run.run_id)
+    extra_roots: list[int] = []
+    if meta is not None and meta.worker_pid > 0:
+        extra_roots.append(int(meta.worker_pid))
+    if user_key:
+        kill_run_child_processes(user_key, extra_root_pids=extra_roots, wait_s=0.4)
+    if meta is not None and meta.worker_pid > 0:
+        worker_pid = int(meta.worker_pid)
+        if not is_shared_worker_daemon_pid(worker_pid):
+            _terminate_worker_process(worker_pid, wait_s=0.35)
+
+
 def _interrupt_active_run(run: ActiveRun) -> bool:
     """尽力中断 Agent run，并立即通知前端。"""
-    from run_child_processes import kill_run_child_processes
     from user_agent_pool import get_user_agent_pool
-    from web_run_executor import _terminate_worker_process, is_shared_worker_daemon_pid
 
     store = get_run_store()
     store.request_cancel(run.run_id)
     store.mark_status(run.run_id, RUN_STATUS_INTERRUPTED)
 
     user_key = get_session_store().user_key(run.session_id)
+    # 先杀进程：勿等用量 Dashboard，否则停止会被拖到 5s+。
+    _kill_run_workers_fast(run, user_key)
+
     interrupt_body = build_run_stop_reply(
         INTERRUPT_REPLY,
         user_key=user_key,
@@ -1384,7 +1464,6 @@ def _interrupt_active_run(run: ActiveRun) -> bool:
         external_line=run.last_external_line,
         terminal_text=run.last_terminal_text,
     )
-    interrupt_body = _append_interrupt_usage_footer(run.run_id, interrupt_body)
     _notify_run_interrupted(run, interrupt_body)
     if run.final_text:
         get_session_store().append_message(
@@ -1393,17 +1472,7 @@ def _interrupt_active_run(run: ActiveRun) -> bool:
             run.final_text,
             run_id=run.run_id,
         )
-
-    meta = store.get_run(run.run_id)
-    extra_roots: list[int] = []
-    if meta is not None and meta.worker_pid > 0:
-        extra_roots.append(int(meta.worker_pid))
-    if user_key:
-        kill_run_child_processes(user_key, extra_root_pids=extra_roots)
-    if meta is not None and meta.worker_pid > 0:
-        worker_pid = int(meta.worker_pid)
-        if not is_shared_worker_daemon_pid(worker_pid):
-            _terminate_worker_process(worker_pid)
+        _schedule_interrupt_usage_footer(run.run_id, run.session_id, run.final_text)
 
     # 勿对 HTTP 进程内 ActiveRun.task_session 调用 request_cancel()：
     # worker 在独立子进程/线程内使用 FileBackedTaskSession + 落盘 cancel 标记；
@@ -1650,6 +1719,7 @@ def _finalize_cancelled_run(meta: RunMeta) -> None:
         terminal_text=snap.last_terminal_text,
     )
     body = _append_interrupt_usage_footer(meta.run_id, body)
+    _record_interrupt_thinking_usage(meta.run_id, meta.session_id, body)
     body = finalize_web_reply_text(
         body,
         0.0,
@@ -3181,6 +3251,14 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 return _json_response(self, {"error": "未登录"}, 401)
             return _handle_direct_caps_favorites_sync_pending_get(self)
 
+        if path == "/api/moa/call-log/admin-vip-try-user-ids":
+            user = current_web_user(self)
+            if user is None:
+                return _json_response(self, {"error": "未登录"}, 401)
+            from admin_vip_try_user_ids_store import load_admin_vip_try_user_ids
+
+            return _json_response(self, {"userIds": load_admin_vip_try_user_ids()})
+
         if path == "/api/moa/call-log":
             user = current_web_user(self)
             if user is None:
@@ -3328,6 +3406,91 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     range_key=range_key,
                     start_date=start_date,
                     end_date=end_date,
+                    limit=limit,
+                )
+            except ValueError as exc:
+                return _json_response(self, {"error": str(exc)}, 400)
+            return _json_response(self, payload)
+
+        if path == "/api/usage/thinking/users":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_web_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": web_admin_denial_message()}, 403)
+            qs = parse_qs(parsed.query)
+            query = str((qs.get("q") or qs.get("query") or [""])[0]).strip()
+            try:
+                limit = int(str((qs.get("limit") or ["50"])[0]).strip() or "50")
+            except ValueError:
+                limit = 50
+            return _json_response(
+                self,
+                get_user_thinking_usage_store().search_users(query, limit=limit),
+            )
+
+        if path == "/api/usage/thinking/user":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            qs = parse_qs(parsed.query)
+            staff_id = str((qs.get("staffId") or [""])[0]).strip()
+            query = str((qs.get("q") or qs.get("query") or [""])[0]).strip()
+            range_key = str((qs.get("range") or ["day"])[0]).strip() or "day"
+            day = str((qs.get("date") or qs.get("day") or [""])[0]).strip()
+            month = str((qs.get("month") or [""])[0]).strip()
+            start_date = str((qs.get("startDate") or [""])[0]).strip()
+            end_date = str((qs.get("endDate") or [""])[0]).strip()
+            admin = is_web_admin(staff_id=viewer.staff_id)
+            if not staff_id and not query:
+                staff_id = viewer.staff_id
+            if not admin:
+                target = staff_id or ""
+                if query and not target:
+                    return _json_response(self, {"error": web_admin_denial_message()}, 403)
+                if target and target != viewer.staff_id:
+                    return _json_response(self, {"error": web_admin_denial_message()}, 403)
+                staff_id = viewer.staff_id
+                query = ""
+            try:
+                payload = get_user_thinking_usage_store().summarize_user(
+                    staff_id=staff_id,
+                    query=query,
+                    range_key=range_key,
+                    day=day,
+                    month=month,
+                    start_date=start_date,
+                    end_date=end_date,
+                )
+            except ValueError as exc:
+                return _json_response(self, {"error": str(exc)}, 400)
+            return _json_response(self, payload)
+
+        if path == "/api/usage/thinking/rank":
+            viewer = current_web_user(self)
+            if viewer is None:
+                return _json_response(self, {"error": "请先登录"}, 401)
+            if not is_web_admin(staff_id=viewer.staff_id):
+                return _json_response(self, {"error": web_admin_denial_message()}, 403)
+            qs = parse_qs(parsed.query)
+            range_key = str((qs.get("range") or ["day"])[0]).strip() or "day"
+            day = str((qs.get("date") or qs.get("day") or [""])[0]).strip()
+            month = str((qs.get("month") or [""])[0]).strip()
+            start_date = str((qs.get("startDate") or [""])[0]).strip()
+            end_date = str((qs.get("endDate") or [""])[0]).strip()
+            query = str((qs.get("q") or qs.get("query") or [""])[0]).strip()
+            try:
+                limit = int(str((qs.get("limit") or ["50"])[0]).strip() or "50")
+            except ValueError:
+                limit = 50
+            try:
+                payload = get_user_thinking_usage_store().summarize_rank(
+                    range_key=range_key,
+                    day=day,
+                    month=month,
+                    start_date=start_date,
+                    end_date=end_date,
+                    query=query,
                     limit=limit,
                 )
             except ValueError as exc:
@@ -3490,13 +3653,32 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     modules,
                     include_playbook=False,
                 )
+                try:
+                    synced = _sync_pangu_catalog(ingest_messages=True)
+                    pangu_payload = synced.get("payload")
+                except (OSError, TypeError, ValueError):
+                    pangu_payload = None
+                pangu_links_path = WEB_AGENT_DIR / "config" / "pangu_links.json"
+                if not isinstance(pangu_payload, dict) and pangu_links_path.is_file():
+                    try:
+                        pangu_payload = json.loads(pangu_links_path.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        pangu_payload = None
+                if isinstance(pangu_payload, dict):
+                    data["pangu_links"] = pangu_payload
+                    nav = data.get("nav")
+                    if isinstance(nav, dict) and isinstance(nav.get("tree"), list):
+                        _merge_pangu_links_into_nav_tree(nav["tree"], pangu_payload)
                 nav_path = WEB_AGENT_DIR / "config" / "catalog_nav.json"
                 nav_mtime = str(nav_path.stat().st_mtime_ns) if nav_path.is_file() else ""
+                pangu_mtime = (
+                    str(pangu_links_path.stat().st_mtime_ns) if pangu_links_path.is_file() else ""
+                )
                 etag = compute_sessions_list_etag(
                     [
                         {
                             "id": "catalog",
-                            "updated_at": _catalog_sources_fingerprint() + "|" + nav_mtime,
+                            "updated_at": _catalog_sources_fingerprint() + "|" + nav_mtime + "|" + pangu_mtime,
                         },
                     ],
                 )
@@ -4582,6 +4764,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                     400,
                 )
             try:
+                cred_store = get_cursor_usage_store()
                 parsed = parse_cursor_session_input(str(session_token or ""))
                 normalized_token = parsed["sessionToken"] if session_token is not None else None
                 parsed_team_id = parsed["teamId"] if session_token is not None else None
@@ -4592,7 +4775,6 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                         team_id=parsed_team_id or "",
                         workos_id=parsed_workos_id or "",
                     )
-                cred_store = get_cursor_usage_store()
                 old_creds = (
                     cred_store.get_account_credentials(account_id)
                     if account_id
@@ -4630,6 +4812,8 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except CursorAuthError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             except ValueError as exc:
+                return _json_response(self, {"error": str(exc)}, 400)
+            except RuntimeError as exc:
                 return _json_response(self, {"error": str(exc)}, 400)
             return _json_response(self, {"ok": True, **status})
 
@@ -4691,6 +4875,25 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             except json.JSONDecodeError:
                 return _json_response(self, {"error": "invalid json"}, 400)
             return _handle_direct_caps_favorites_save(self, body)
+
+        if path == "/api/moa/call-log/admin-vip-try-user-ids":
+            user = current_web_user(self)
+            if user is None:
+                return _json_response(self, {"error": "未登录"}, 401)
+            try:
+                body = _read_json_body(self)
+            except json.JSONDecodeError:
+                return _json_response(self, {"error": "invalid json"}, 400)
+            from admin_vip_try_user_ids_store import add_admin_vip_try_user_id
+
+            try:
+                user_ids = add_admin_vip_try_user_id((body or {}).get("userId"))
+            except ValueError as exc:
+                return _json_response(self, {"error": str(exc)}, 400)
+            except OSError as exc:
+                logger.exception("保存 admin_vip_try_user_ids.json 失败")
+                return _json_response(self, {"error": f"保存失败：{exc}"}, 500)
+            return _json_response(self, {"ok": True, "userIds": user_ids})
 
         if path == "/api/moa/call-log/direct-caps-favorites/sync-request":
             try:

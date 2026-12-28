@@ -67,6 +67,18 @@
         "日志 JSON <keyword>"
       ],
       "command": "python3 Log/log_execute.py --today --phrase <keyword> --output json --size 50"
+    },
+    {
+      "id": "discover_sms_code_by_phone",
+      "name": "内网查真实手机号验证码",
+      "category": "内网查真实手机号验证码",
+      "description": "Kibana yaahlan-log* 检索短信下发日志（短语 sendSms http responseStr + 真实手机号 AND）；解析 hits[].line 中 responseStr 得验证码。仅内网测试号，默认最近 24 小时。",
+      "prompts": [
+        "内网查<phone|手机号>验证码",
+        "真实手机号<phone>短信验证码",
+        "Kibana sendSms <phone>"
+      ],
+      "command": "python3 Log/log_execute.py --hours 24 --phrase sendSms http responseStr --phrase <phone> --output json --size 30"
     }
   ]
 }

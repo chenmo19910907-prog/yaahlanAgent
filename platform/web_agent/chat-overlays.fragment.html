@@ -599,7 +599,10 @@
         <div class="usage-head-main">
           <button type="button" class="usage-head-back" id="btn-usage-setup-back" hidden>← 返回用量</button>
           <div class="usage-head-titles">
-            <h3 id="usage-title">Cursor 用量</h3>
+            <div class="usage-head-title-row">
+              <h3 id="usage-title">Cursor 用量</h3>
+              <button type="button" class="usage-account-manage" id="btn-usage-manage-accounts">管理账号</button>
+            </div>
             <p class="usage-head-sub" id="usage-head-sub" hidden>绑定 Token 或邮箱以拉取 Dashboard 数据</p>
           </div>
         </div>
@@ -611,7 +614,6 @@
           <div class="usage-account-bar">
             <span class="usage-account-bar-label">账号</span>
             <div class="usage-account-chips" id="usage-account-chips" role="group" aria-label="选择 Cursor 账号"></div>
-            <button type="button" class="usage-account-manage" id="btn-usage-manage-accounts">管理账号</button>
           </div>
           <div class="usage-range-toggle" role="group" aria-label="统计时间范围">
             <button type="button" class="usage-range-option active" data-range="day">本日</button>
@@ -672,7 +674,7 @@
               <li>按 <kbd>F12</kbd> 打开开发者工具 → <strong>Network</strong>，刷新页面后点开任意请求</li>
               <li>在请求头复制 <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code></li>
             </ol>
-            <p class="usage-setup-callout-note">无 Session Token 时，请填写<strong>登录邮箱</strong>并绑定<strong>该邮箱对应的 Cursor API Key</strong>（与 Cursor 设置中一致）；未绑定时回退服务端 <code>CURSOR_API_KEY</code>。</p>
+            <p class="usage-setup-callout-note">账号上的个人 API Key 只用于切换桥接，不能查用量。</p>
           </div>
           <section class="usage-setup-section" id="usage-setup-accounts-section" hidden>
             <div class="usage-setup-section-head">
@@ -693,7 +695,7 @@
                 <input type="password" id="usage-session-token" autocomplete="off" placeholder="user_… 或 Cookie 整段" />
               </div>
               <div class="usage-setup-field">
-                <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填 · Admin API</span></label>
+                <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填</span></label>
                 <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
               </div>
               <div class="usage-setup-field">

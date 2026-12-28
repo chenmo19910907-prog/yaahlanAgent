@@ -94,7 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     scenario.add_argument(
         "--release-recharge-risk",
         action="store_true",
-        help="解除充值风控（black/user_id，action=delete）",
+        help="解除充值风控（先 black/user_id delete，再 white/user_id add）",
     )
     scenario.add_argument(
         "--add-activity-risk",
@@ -104,7 +104,7 @@ def build_parser() -> argparse.ArgumentParser:
     scenario.add_argument(
         "--release-activity-risk",
         action="store_true",
-        help="解除活动风控（black/user_id，action=delete）",
+        help="解除活动风控（先 black/user_id delete，再 white/user_id add）",
     )
     scenario.add_argument(
         "--release-activity-account-risk",
@@ -476,13 +476,23 @@ def _build_request_bodies(args: argparse.Namespace) -> list[dict[str, Any]]:
     else:
         elements = _parse_elements(args.elements, args.element_file, args.mmuid, args.phone, args.user_id)
         chunks = _split_elements(elements, strict_limit=args.strict_limit, limit=limit, label=label)
-        if args.release_recharge_risk:
+        if args.release_recharge_risk or args.release_activity_risk:
+            black_key = (
+                "recharge_risk_control"
+                if args.release_recharge_risk
+                else "activity_risk_control"
+            )
+            white_key = (
+                "recharge_risk_release"
+                if args.release_recharge_risk
+                else "activity_risk_release"
+            )
             bodies: list[dict[str, Any]] = []
             for chunk in chunks:
                 bodies.append(
                     resolve_menu_operate_body(
                         menu_event=args.menu_event,
-                        menu_key="recharge_risk_control",
+                        menu_key=black_key,
                         menu_type="black",
                         dimension="user_id",
                         elements=chunk,
@@ -494,7 +504,7 @@ def _build_request_bodies(args: argparse.Namespace) -> list[dict[str, Any]]:
                 bodies.append(
                     resolve_menu_operate_body(
                         menu_event=args.menu_event,
-                        menu_key="recharge_risk_release",
+                        menu_key=white_key,
                         menu_type="white",
                         dimension="user_id",
                         elements=chunk,

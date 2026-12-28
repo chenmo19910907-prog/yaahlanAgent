@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -390,6 +391,14 @@ class CursorUsageApiKeySwitchTests(unittest.TestCase):
             with patch.dict(os.environ, {"CURSOR_API_KEY": "key-x"}, clear=False):
                 again = switch.manual_switch_cursor_api_key("x")
         self.assertTrue(again["alreadyActive"])
+
+    def test_mark_and_read_last_switch_ts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / switch.LAST_SWITCH_NAME
+            with patch.object(switch, "_last_switch_path", return_value=path):
+                self.assertEqual(switch.last_api_key_switch_ts(), 0.0)
+                switch.mark_api_key_switched(from_account_id="a", to_account_id="b")
+                self.assertGreater(switch.last_api_key_switch_ts(), 0.0)
 
 
 if __name__ == "__main__":

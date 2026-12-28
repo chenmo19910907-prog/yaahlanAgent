@@ -263,11 +263,64 @@ def fetch_account_month_requests(account_id: str) -> int | None:
 
 
 def usage_account_public_name(*, label: str, account_id: str = "") -> str:
-    """用户可见账号名（不含内部 account_id / 邮箱）。"""
+    """用户可见账号名（不含内部 account_id）。"""
     name = (label or "").strip()
     if name:
         return name
     return "未知账号"
+
+
+def lookup_usage_account_email(*, account_id: str = "", label: str = "") -> str:
+    """按账号 id 或展示名读取已绑定 Cursor 邮箱。"""
+    try:
+        from cursor_usage_store import get_cursor_usage_store
+
+        store = get_cursor_usage_store()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("读取用量账号邮箱失败: %s", exc)
+        return ""
+    aid = (account_id or "").strip()
+    if aid:
+        try:
+            creds = store.get_account_credentials(aid)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("读取用量账号凭证失败 account=%s: %s", aid, exc)
+            creds = {}
+        email = str((creds or {}).get("cursorEmail") or "").strip()
+        if email:
+            return email
+    want = (label or "").strip()
+    if not want:
+        return ""
+    try:
+        rows = store.list_accounts()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("列举用量账号失败: %s", exc)
+        return ""
+    for row in rows:
+        if str(row.get("label") or "").strip() != want:
+            continue
+        rid = str(row.get("id") or "").strip()
+        if not rid:
+            continue
+        try:
+            creds = store.get_account_credentials(rid)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("读取用量账号凭证失败 account=%s: %s", rid, exc)
+            continue
+        email = str((creds or {}).get("cursorEmail") or "").strip()
+        if email:
+            return email
+    return ""
+
+
+def usage_account_alert_name(*, label: str, email: str = "") -> str:
+    """切换提醒中的账号展示：姓名 + 邮箱。"""
+    name = usage_account_public_name(label=label)
+    addr = (email or "").strip()
+    if addr and addr.lower() not in name.lower():
+        return f"{name}（{addr}）"
+    return name
 
 
 def build_api_key_switch_alert_message(
@@ -276,17 +329,19 @@ def build_api_key_switch_alert_message(
     from_usage: int | None,
     to_label: str,
     to_usage: int | None,
+    from_email: str = "",
+    to_email: str = "",
     month_key: str | None = None,
 ) -> str:
     mk = month_key or _month_key_bj()
-    prev_name = usage_account_public_name(label=from_label)
-    next_name = usage_account_public_name(label=to_label)
+    prev_name = usage_account_alert_name(label=from_label, email=from_email)
+    next_name = usage_account_alert_name(label=to_label, email=to_email)
     prev_req = f"{from_usage} 次" if from_usage is not None else "未能获取"
     next_req = f"{to_usage} 次" if to_usage is not None else "未能获取"
     return (
         f"【Cursor API Key 切换】\n\n"
-        f"上个账号：{prev_name}，本月 Included-request：{prev_req}\n"
-        f"当前账号：{next_name}，本月 Included-request：{next_req}\n"
+        f"上个账号：{prev_name}，本月：{prev_req}\n"
+        f"当前账号：{next_name}，本月：{next_req}\n"
         f"统计月：{mk}"
     )
 
@@ -297,16 +352,30 @@ def notify_api_key_switch(
     from_usage: int | None,
     to_label: str,
     to_usage: int | None,
+    from_email: str = "",
+    to_email: str = "",
+    from_account_id: str = "",
+    to_account_id: str = "",
     month_key: str | None = None,
 ) -> bool:
     """切换桥接 API Key 后通知超管；返回 True 表示至少成功私聊一位超管。"""
     if _disabled():
         return False
+    prev_email = (from_email or "").strip() or lookup_usage_account_email(
+        account_id=from_account_id,
+        label=from_label,
+    )
+    next_email = (to_email or "").strip() or lookup_usage_account_email(
+        account_id=to_account_id,
+        label=to_label,
+    )
     text = build_api_key_switch_alert_message(
         from_label=from_label,
         from_usage=from_usage,
         to_label=to_label,
         to_usage=to_usage,
+        from_email=prev_email,
+        to_email=next_email,
         month_key=month_key,
     )
     admins = _notify_super_admins(text)

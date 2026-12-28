@@ -46,6 +46,27 @@ class RetryFailureDedupTests(unittest.TestCase):
             self.assertEqual(len(msgs), 2)
             self.assertIn("3 次仍失败", msgs[-1].content)
 
+    def test_replace_last_assistant_if_run_patches_interrupt_footer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = WebSessionStore(
+                index_path=root / "sessions.json",
+                messages_dir=root / "messages",
+            )
+            meta = store.create_session(title="t", owner_id="u1", owner_label="U")
+            sid = meta.id
+            store.append_message(sid, "user", "hello")
+            store.append_message(sid, "assistant", "⚠️ 任务已中断。", run_id="run_a")
+            replaced = store.replace_last_assistant_if_run(
+                sid,
+                "⚠️ 任务已中断。\n\n本次思考消耗 1 次（1→2）",
+                run_id="run_a",
+            )
+            self.assertTrue(replaced)
+            msgs, _ = store.get_messages(sid)
+            self.assertEqual(len(msgs), 2)
+            self.assertIn("本次思考消耗 1 次（1→2）", msgs[-1].content)
+
 
 def verify_chat_app_js() -> int:
     src = (WEB_AGENT_DIR / "chat-app.js").read_text(encoding="utf-8")

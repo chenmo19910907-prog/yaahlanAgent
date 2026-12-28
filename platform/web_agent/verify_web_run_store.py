@@ -144,8 +144,9 @@ class WebRunStoreTests(unittest.TestCase):
     def test_usage_before_used_first_write_wins(self) -> None:
         self.store.create_run(self._sample_meta())
         self.assertIsNone(self.store.get_usage_before_used("abc123"))
-        self.store.set_usage_before_used("abc123", 42)
+        self.store.set_usage_before_used("abc123", 42, account_id="acc1")
         self.assertEqual(self.store.get_usage_before_used("abc123"), 42)
+        self.assertEqual(self.store.get_usage_before_account_id("abc123"), "acc1")
         self.store.set_usage_before_used("abc123", 99)
         self.assertEqual(self.store.get_usage_before_used("abc123"), 42)
         reloaded = self.store._load_snapshot_from_disk("abc123")

@@ -450,6 +450,70 @@ class CallLogReplayTests(unittest.TestCase):
             save_direct_caps_favorites(norm, path=path)
             self.assertEqual(load_direct_caps_favorites(path)["keys"], ["c:moa:diamond_query", "e:abc"])
 
+    def test_admin_vip_try_replay_spec_form(self) -> None:
+        from web_call_log_replay import replay_spec_for_capability
+
+        spec = replay_spec_for_capability("admin", "admin_vip_try_dispatch")
+        self.assertTrue(spec.get("canReplay"))
+        self.assertEqual(spec.get("environment"), "online")
+        from web_call_log_replay import get_capability
+
+        cap = get_capability("admin", "admin_vip_try_dispatch")
+        self.assertIsNotNone(cap)
+        assert cap is not None
+        self.assertIn("online/online_execute.py", cap.command)
+        self.assertIn("yaahlan-admin.wemomo.com", cap.description)
+        rows = spec.get("paramsRows") or []
+        by_key = {r["key"]: r for r in rows}
+        self.assertNotIn("dayNum", by_key)
+        self.assertEqual(by_key["userId"].get("widget"), "select")
+        self.assertFalse(by_key["userId"].get("allowRecord"))
+        self.assertIsInstance(by_key["userId"].get("options"), list)
+        self.assertTrue(by_key["userId"].get("options"))
+        self.assertEqual(by_key["userId"].get("value"), "")
+        self.assertEqual(by_key["userId"].get("placeholder"), "请选择已录入 userId")
+        option_values = []
+        option_labels = []
+        for item in by_key["userId"].get("options") or []:
+            if isinstance(item, dict):
+                option_values.append(str(item.get("value") or ""))
+                option_labels.append(str(item.get("label") or ""))
+            else:
+                option_values.append(str(item or ""))
+                option_labels.append(str(item or ""))
+        self.assertNotIn("请选择已录入 userId", option_labels)
+        self.assertNotIn("", option_values)
+        self.assertEqual(option_values, ["107427060", "107347491", "107488084", "107343529"])
+        self.assertEqual(
+            option_labels,
+            [
+                "107427060 (966|13311111111)",
+                "107347491 (966|13311111112)",
+                "107488084 (966|13311111114)",
+                "107343529 (966|13311111113)",
+            ],
+        )
+        js = (Path(__file__).resolve().parent / "chat-app.js").read_text(encoding="utf-8")
+        self.assertIn('control = `<select id="${inputId}" aria-label="${label}">${optionHtml}</select>`;', js)
+        self.assertIn('disabled hidden', js)
+        self.assertNotIn("录入 userId", js)
+        self.assertNotIn("data-record-id-input", js)
+        self.assertNotIn('<option value="">${ph || \'请选择\'}</option>', js)
+        self.assertEqual(by_key["level"].get("widget"), "number")
+        self.assertEqual(by_key["level"].get("min"), 1)
+        self.assertEqual(by_key["level"].get("max"), 10)
+
+    def test_admin_vip_try_rejects_unrecorded_user_id(self) -> None:
+        from web_call_log_replay import _validate_admin_vip_try_replay_params, get_capability
+
+        cap = get_capability("admin", "admin_vip_try_dispatch")
+        self.assertIsNotNone(cap)
+        assert cap is not None
+        with self.assertRaises(ValueError):
+            _validate_admin_vip_try_replay_params(cap, {"userId": "100000001", "level": "1"})
+        with self.assertRaises(ValueError):
+            _validate_admin_vip_try_replay_params(cap, {"userId": "100000001", "level": "11"})
+
     def test_functional_group_from_category(self) -> None:
         from web_call_log_replay import _functional_group_for_cap, find_capability_for_entry
 

@@ -26,6 +26,8 @@
     const CALL_LOG_MAX_CUSTOM_DAYS = 180;
     /** @type {Record<string, number>} */
     const usageStatsInflightSeq = Object.create(null);
+    /** @type {Record<string, any>} */
+    const usageStatsMemoryCache = Object.create(null);
     /** @type {AbortController | null} */
     let usageLoadAbortController = null;
     const USAGE_ACCOUNT_LS_KEY = 'web_agent_usage_account_id';
@@ -65,6 +67,7 @@
         el.removeAttribute('aria-label');
       }
     }
+
     /** @type {Set<string>} */
     let usageAccountPick = new Set();
     /** @type {Array<{ id: string, label: string }>} */
@@ -3446,7 +3449,8 @@
     function syncUsageManageAccountsButton() {
       const btn = document.getElementById('btn-usage-manage-accounts');
       if (!btn) return;
-      btn.hidden = !userIsWebSuperAdmin(currentAuthUser);
+      const inSetup = !document.getElementById('usage-setup')?.hidden;
+      btn.hidden = inSetup || !userIsWebSuperAdmin(currentAuthUser);
     }
 
     function loadServiceRestartSilentPrefs() {
@@ -6927,6 +6931,35 @@
       };
     }
 
+    async function refreshInterruptUsageFooter(sessionId, shellEl, { runToken = '', userHint = null } = {}) {
+      const sid = String(sessionId || '').trim();
+      if (!sid) return;
+      for (let i = 0; i < 8; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        try {
+          const data = await api(`/api/sessions/${sid}/messages?tail=8`, { cache: 'no-store' });
+          const msgs = Array.isArray(data?.messages) ? data.messages : [];
+          let lastAssistant = null;
+          for (let j = msgs.length - 1; j >= 0; j -= 1) {
+            if (msgs[j]?.role === 'assistant') {
+              lastAssistant = msgs[j];
+              break;
+            }
+            if (msgs[j]?.role === 'user') break;
+          }
+          const text = String(lastAssistant?.content || '').trim();
+          if (text && interruptReplyHasUsageFooter(text)) {
+            if (currentSessionId === sid) {
+              showInterruptedReply(sid, text, { shellEl, runToken, userHint });
+            }
+            return;
+          }
+        } catch {
+          /* 用量尾注稍后刷新失败则保持中断正文 */
+        }
+      }
+    }
+
     async function cancelCurrentRun() {
       const sessionId = currentSessionId;
       const run = activeRuns.get(sessionId);
@@ -6935,35 +6968,45 @@
       const cancelFlight = new Promise((resolve) => { resolveCancelFlight = resolve; });
       sessionCancelFlights.set(sessionId, cancelFlight);
       run.cancelling = true;
+      const cancelRunToken = run.runToken;
+      const orphanShell = run.shellEl;
+      const userHint = run.sentDraft;
+      const cancelRunId = run.runId || '';
+      const orphanEs = run.eventSource;
       updateRunStatus(sessionId, { ack: '', batch: '', external: '', elapsed: '中断发起中…' });
       updateInputState();
+      restoreSentDraft(sessionId, { runToken: cancelRunToken });
+      showInterruptedReply(sessionId, '⚠️ 任务已中断。', {
+        shellEl: orphanShell,
+        runToken: cancelRunToken,
+        userHint,
+      });
+      if (typeof run.streamDetach === 'function') {
+        run.streamDetach({ orphan: true, shellEl: orphanShell });
+      } else if (orphanEs) {
+        orphanEs.onmessage = null;
+        orphanEs.onerror = null;
+        listenOrphanRunStream(sessionId, orphanEs, { shellEl: orphanShell, uiSettled: true });
+        run.eventSource = null;
+      }
       try {
         const cancelResult = await api('/api/chat/cancel', {
           method: 'POST',
           body: JSON.stringify({
-            run_id: run.runId || '',
+            run_id: cancelRunId,
             session_id: sessionId,
           }),
         });
-        const cancelRunToken = run.runToken;
-        const orphanShell = run.shellEl;
-        const userHint = run.sentDraft;
-        restoreSentDraft(sessionId, { runToken: cancelRunToken });
         showInterruptedReply(sessionId, String(cancelResult?.text || '').trim(), {
           shellEl: orphanShell,
           runToken: cancelRunToken,
           userHint,
         });
-        const orphanEs = run.eventSource;
-        if (typeof run.streamDetach === 'function') {
-          run.streamDetach({ orphan: true, shellEl: orphanShell });
-        } else if (orphanEs) {
-          orphanEs.onmessage = null;
-          orphanEs.onerror = null;
-          listenOrphanRunStream(sessionId, orphanEs, { shellEl: orphanShell, uiSettled: true });
-          run.eventSource = null;
-        }
-        finishRun(sessionId, run.runToken);
+        finishRun(sessionId, cancelRunToken);
+        void refreshInterruptUsageFooter(sessionId, orphanShell, {
+          runToken: cancelRunToken,
+          userHint,
+        });
       } catch (err) {
         run.cancelling = false;
         updateInputState();
@@ -10746,6 +10789,14 @@
       return !customRange && rangeKey === usageRangeKey;
     }
 
+    function usageRangeIncludesToday(rangeKey, customRange) {
+      const { start, end } = resolveUsageRangeStartYmd(rangeKey, customRange);
+      const today = usageDayKey(bjYmd());
+      const startKey = usageDayKey(start);
+      const endKey = usageDayKey(end);
+      return startKey <= today && today <= endKey;
+    }
+
     function parseUsageDayInput(value) {
       const text = String(value || '').trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
@@ -11141,7 +11192,7 @@
       await loadUsageDateBounds();
       setUsageDateInputsEnabled(true);
       await loadUsageStatsForRange('day', { refresh: true });
-      void loadUsageStatsForRange('180d', { silent: true, refresh: true });
+      void loadUsageStatsForRange('180d', { silent: true });
     }
 
     async function closeUsageModal() {
@@ -13398,8 +13449,8 @@
       if (!root) return [];
       return Array.from(root.querySelectorAll('.call-log-replay-field')).map((row) => {
         const key = String(row.dataset.paramKey || '').trim();
-        const input = row.querySelector('input');
-        const value = input ? String(input.value || '').trim() : '';
+        const field = row.querySelector('select, input');
+        const value = field ? String(field.value || '').trim() : '';
         const placeholder = String(row.dataset.placeholder || '').trim();
         return { key, value, placeholder };
       }).filter((row) => row.key);
@@ -13477,10 +13528,43 @@
         const ph = escapeHtml(String(row.placeholder || ''));
         const phAttr = ph ? ` placeholder="${ph}"` : '';
         const inputId = `${ui.inputPrefix}-${key}`;
+        const widget = String(row.widget || (Array.isArray(row.options) ? 'select' : 'text'));
+        let control = '';
+        if (widget === 'select') {
+          const options = (Array.isArray(row.options) ? row.options : [])
+            .map((item) => {
+              if (item && typeof item === 'object') {
+                const value = String(item.value || '').trim();
+                const text = String(item.label || item.value || '').trim();
+                return { value, label: text || value };
+              }
+              const value = String(item || '').trim();
+              return { value, label: value };
+            })
+            .filter((item) => item.value && item.label !== ph && item.value !== ph);
+          const current = String(row.value || '');
+          const selectedValue = options.some((item) => item.value === current) ? current : '';
+          const placeholderOption = ph
+            ? `<option value="" disabled hidden${selectedValue ? '' : ' selected'}>${ph}</option>`
+            : '';
+          const optionHtml = placeholderOption + options.map((item) => {
+            const id = escapeHtml(item.value);
+            const text = escapeHtml(item.label);
+            const selected = item.value === selectedValue ? ' selected' : '';
+            return `<option value="${id}"${selected}>${text}</option>`;
+          }).join('');
+          control = `<select id="${inputId}" aria-label="${label}">${optionHtml}</select>`;
+        } else if (widget === 'number') {
+          const minAttr = row.min != null && row.min !== '' ? ` min="${escapeHtml(String(row.min))}"` : '';
+          const maxAttr = row.max != null && row.max !== '' ? ` max="${escapeHtml(String(row.max))}"` : '';
+          control = `<input id="${inputId}" type="number" step="1" value="${val}" aria-label="${label}"${phAttr}${minAttr}${maxAttr} />`;
+        } else {
+          control = `<input id="${inputId}" type="text" value="${val}" aria-label="${label}"${phAttr} />`;
+        }
         return `
           <div class="call-log-replay-field" data-param-key="${key}" data-placeholder="${ph}">
             <label for="${inputId}">${label}</label>
-            <input id="${inputId}" type="text" value="${val}" aria-label="${label}"${phAttr} />
+            ${control}
           </div>`;
       }).join('');
     }
@@ -14814,11 +14898,42 @@
       return text;
     }
 
-    function renderUsageStatsHint(dashboardUrl) {
+    function renderUsageStatsHint(dashboardUrl, errorText) {
       const hintEl = document.getElementById('usage-stats-hint');
       if (!hintEl) return;
+      const err = String(errorText || '').trim();
+      if (err) {
+        hintEl.textContent = err;
+        return;
+      }
       const url = (dashboardUrl || '').trim() || 'https://cursor.com/dashboard/usage';
       hintEl.innerHTML = `数据来源 <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Cursor Dashboard</a>`;
+    }
+
+    function usageAuthIssueMessage(data) {
+      if (data?.needsReauth) {
+        return formatUsageErrorMessage(data.error) || 'Cursor 会话已过期，请重新绑定';
+      }
+      return data?.setupHint || '请先绑定 Cursor 账号';
+    }
+
+    function applyUsageStatsAuthIssue(data) {
+      applyUsageStatsPanelModeUnlessManagingAccounts();
+      const requestsEl = document.getElementById('usage-requests');
+      const tokensEl = document.getElementById('usage-tokens');
+      const hasStats = Number.isFinite(Number(data?.requests))
+        || (Array.isArray(data?.daily) && data.daily.length > 0);
+      if (hasStats) {
+        setUsageStatValue(requestsEl, formatUsageNumber(data.requests));
+        setUsageStatValue(tokensEl, formatUsageNumber(data.tokens));
+        renderUsageDailyChart(data.daily);
+      } else {
+        setUsageStatValue(requestsEl, '—');
+        setUsageStatValue(tokensEl, '—');
+        renderUsageDailyChart([]);
+      }
+      renderUsageStatsHint('', usageAuthIssueMessage(data));
+      syncUsageRangeUI();
     }
 
     function buildUsageQuestionRankUrl() {
@@ -14914,6 +15029,7 @@
       if (subEl) subEl.hidden = !inSetup;
       if (backBtn) backBtn.hidden = !inSetup || !usageSetupAllowBack;
       if (bubble) bubble.classList.toggle('usage-panel-setup', inSetup);
+      syncUsageManageAccountsButton();
       const clearBtn = document.getElementById('btn-usage-clear');
       if (clearBtn) {
         const editing = Boolean((usageSetupAccountId || '').trim());
@@ -15225,14 +15341,7 @@
       const tokensEl = document.getElementById('usage-tokens');
       if (!resOk) {
         if (data?.needsSetup || data?.needsReauth) {
-          usageSetupAllowBack = false;
-          setUsagePanelMode('setup');
-          const setupStatus = document.getElementById('usage-setup-status');
-          if (setupStatus) {
-            setupStatus.textContent = data.needsReauth
-              ? (formatUsageErrorMessage(data.error) || 'Cursor 会话已过期，请重新绑定')
-              : (data.setupHint || '请先绑定 Cursor 账号');
-          }
+          applyUsageStatsAuthIssue(data);
           return;
         }
         applyUsageStatsPanelModeUnlessManagingAccounts();
@@ -15243,14 +15352,7 @@
         return;
       }
       if (data.needsSetup || data.needsReauth) {
-        usageSetupAllowBack = false;
-        setUsagePanelMode('setup');
-        const setupStatus = document.getElementById('usage-setup-status');
-        if (setupStatus) {
-          setupStatus.textContent = data.needsReauth
-            ? (formatUsageErrorMessage(data.error) || 'Cursor 会话已过期，请重新绑定')
-            : (data.setupHint || '请先绑定 Cursor 账号');
-        }
+        applyUsageStatsAuthIssue(data);
         return;
       }
       applyUsageStatsPanelModeUnlessManagingAccounts();
@@ -15269,12 +15371,18 @@
       const isActive = isActiveUsageLoad(rangeKey, customRange);
 
       const loadSeq = (usageStatsInflightSeq[loadKey] = (usageStatsInflightSeq[loadKey] || 0) + 1);
+      const historical = !forceRefresh && !usageRangeIncludesToday(rangeKey, customRange);
+      const cached = historical ? usageStatsMemoryCache[loadKey] : null;
+      if (cached && isActive && !silent) {
+        applyUsageStatsResponse(cached, true);
+        return;
+      }
       if (isActive) {
         abortUsageLoad();
         usageLoadAbortController = new AbortController();
       }
       const fetchSignal = isActive ? usageLoadAbortController?.signal : undefined;
-      if (isActive && !silent) {
+      if (isActive && !silent && !cached) {
         setUsageStatsLoadingUI(rangeKey, customRange);
       }
       try {
@@ -15288,6 +15396,9 @@
         const res = await fetch(url, fetchOpts);
         const data = await res.json();
         if (loadSeq !== usageStatsInflightSeq[loadKey]) return;
+        if (res.ok && historical && data && !data.needsSetup && !data.needsReauth && !data.error) {
+          usageStatsMemoryCache[loadKey] = data;
+        }
         if (isActive) {
           applyUsageStatsResponse(data, res.ok, res.ok ? undefined : (data.error || '加载失败'));
         }

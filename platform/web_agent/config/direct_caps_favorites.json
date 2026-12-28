@@ -4,6 +4,7 @@
     "c:moa:diamond_provide",
     "c:moa:vip_exp_add",
     "c:moa:vip_try_dispatch",
+    "c:admin:admin_vip_try_dispatch",
     "c:admin:query_user_detail",
     "c:moa:user_login_query_by_phone",
     "c:moa:vip_delete_info",

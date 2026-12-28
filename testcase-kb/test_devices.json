@@ -1,7 +1,7 @@
 {
   "kbPath": "testcase-kb/test_devices.json",
   "importSource": "/Users/user/Desktop/团队测试机统计表.xlsx",
-  "syncedAt": "2026-11-17 10:44:57 UTC",
+  "syncedAt": "2026-12-24 02:35:40 UTC",
   "count": 161,
   "devices": [
     {
@@ -692,9 +692,9 @@
       "mmuidv3": "5255bd31d4774be75cc6a3498ccc3fc8fdc207cd17509309508e",
       "设备系统": "iOS",
       "系统版本": "17.1",
-      "归属人": "",
-      "持有人": "",
-      "备注": "自动落库 2026-07-06；phone=19900001111；userId=102574370；ip=84.75.158.104"
+      "归属人": "史磊",
+      "持有人": "史磊",
+      "备注": "自动落库 2026-07-06；phone=19900001111；userId=102574370；ip=84.75.158.104；持有人调整为史磊 2026-12-24"
     },
     {
       "项目": "yaahlan",
@@ -2101,5 +2101,5 @@
       "备注": "刘哲设备知识库登记 2026-10-29"
     }
   ],
-  "lastIncrementalUpdate": "upsert loginDevice phone= userId=112793737"
+  "lastIncrementalUpdate": "mmuidv3=5255bd31… 归属史磊 2026-12-24"
 }

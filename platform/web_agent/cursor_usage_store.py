@@ -61,11 +61,18 @@ class CursorUsageCredentialStore:
             "accounts": accounts if isinstance(accounts, dict) else {},
         }
 
-    def _write_document(self, users: dict[str, Any], accounts: dict[str, Any]) -> None:
+    def _write_document(
+        self,
+        users: dict[str, Any],
+        accounts: dict[str, Any],
+    ) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {"users": users, "accounts": accounts}
         self._path.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2),
+            json.dumps(
+                {"users": users, "accounts": accounts},
+                ensure_ascii=False,
+                indent=2,
+            ),
             encoding="utf-8",
         )
 

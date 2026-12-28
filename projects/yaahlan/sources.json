@@ -19,7 +19,7 @@
     { "group": "算薪", "prefixes": ["算薪", "半月结算薪", "确认应得薪资", "退款黑名单"] },
     { "group": "风控", "keywords": ["风控", "通用名单"] },
     { "group": "抓包", "names": ["Tunnel 抓包", "抓包"], "prefixes": ["抓包转MOA"] },
-    { "group": "日志", "names": ["Yaahlan 日志（Kibana）"], "prefixes": ["日志", "Kibana"] },
+    { "group": "日志", "names": ["Yaahlan 日志（Kibana）", "内网查真实手机号验证码"], "prefixes": ["日志", "Kibana", "内网查"] },
     { "group": "奖励验收", "prefixes": ["奖励验收", "奖励排查"] },
     { "group": "支付", "names": ["支付测试"], "prefixes": ["MOA钻石", "生成式MOA钻石", "钻石"] },
     { "group": "客服", "prefixes": ["Admin客服", "Stage HTTP举报", "客服", "消息"] },

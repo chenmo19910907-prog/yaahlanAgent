@@ -2555,13 +2555,9 @@ def _op_sing_contest_signup_submit(args: argparse.Namespace, payload: dict[str, 
     from .sing_contest_risk import release_activity_risk_before_signup
 
     black_ok, account_ok = release_activity_risk_before_signup(args.sing_contest_signup_user_id)
-    if not black_ok:
+    if not black_ok or not account_ok:
         raise RuntimeError(
-            f"歌唱大赛报名前活动风控解除失败（black）userId={args.sing_contest_signup_user_id}"
-        )
-    if not account_ok:
-        raise RuntimeError(
-            f"歌唱大赛报名前账号活动风控加白失败（white）userId={args.sing_contest_signup_user_id}"
+            f"歌唱大赛报名前活动风控解除失败（黑名单移除+白名单加白）userId={args.sing_contest_signup_user_id}"
         )
     set_sing_contest_signup_submit_params(
         payload,

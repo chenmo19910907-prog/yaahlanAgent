@@ -297,6 +297,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="定制礼物列表 perPage（默认 config.json vip5_custom_gift_list.defaultPerPage）",
     )
     parser.add_argument(
+        "--dispatch-try-vip",
+        action="store_true",
+        help="Admin 下发 VIP 体验卡（dispatchTryVip；仅直达能力手动执行；需 --vip-try-user-id / --vip-try-level / --vip-try-day-num）",
+    )
+    parser.add_argument("--vip-try-user-id", help="VIP 体验卡：用户 ID")
+    parser.add_argument("--vip-try-level", type=int, help="VIP 体验卡：体验等级 1-10")
+    parser.add_argument("--vip-try-day-num", type=int, help="VIP 体验卡：天数 dayNum")
+    parser.add_argument(
         "--reset-custom-gift-upload",
         action="store_true",
         help="重置用户定制礼物上传次数/过期时间（resetExpireTime；需 --custom-gift-reset-user-id）",
@@ -1246,6 +1254,40 @@ def _resolve_add_family_member_request(args: argparse.Namespace) -> tuple[str, d
     return url, body
 
 
+def _allow_dispatch_try_vip_manual() -> bool:
+    flag = os.environ.get("WEB_AGENT_DIRECT_CAP", "").strip().lower()
+    if flag in {"1", "true", "yes", "on"}:
+        return True
+    if os.environ.get("WEB_AGENT_RUN_ID", "").strip():
+        return False
+    return True
+
+
+def _resolve_dispatch_try_vip_request(args: argparse.Namespace) -> tuple[str, dict[str, str]]:
+    user_id = str(args.vip_try_user_id or "").strip()
+    if not user_id:
+        raise ValueError("必须提供 --vip-try-user-id")
+    if args.vip_try_level is None:
+        raise ValueError("必须提供 --vip-try-level")
+    level = int(args.vip_try_level)
+    day_num = 1 if args.vip_try_day_num is None else int(args.vip_try_day_num)
+    if not 1 <= level <= 10:
+        raise ValueError("vip-try-level 必须在 1-10 之间")
+    if day_num <= 0:
+        raise ValueError("vip-try-day-num 必须为正整数")
+
+    online = bool(getattr(args, "online_env", False))
+    base_url = _resolve_base_url(args)
+    path = str(
+        defaults("dispatch_try_vip", online=online).get(
+            "path", "/backend/user/vip/dispatchTryVip"
+        )
+    )
+    url = f"{base_url}{path}"
+    body = {"level": str(level), "dayNum": str(day_num), "userId": user_id}
+    return url, body
+
+
 def _resolve_reset_custom_gift_upload_request(args: argparse.Namespace) -> tuple[str, dict[str, str]]:
     user_id = str(args.custom_gift_reset_user_id or "").strip()
     if not user_id:
@@ -1389,6 +1431,12 @@ def main() -> int:
     load_local_env(base_dir)
 
     args = build_parser().parse_args()
+    if args.dispatch_try_vip and not _allow_dispatch_try_vip_manual():
+        print(
+            "执行失败: 线上环境-VIP体验卡仅允许直达能力手动执行，Agent 不会调用",
+            file=sys.stderr,
+        )
+        return 2
     if getattr(args, "online_env", False):
         load_online_env(base_dir)
         phone = str(getattr(args, "user_list_phone", None) or "").strip()
@@ -1401,10 +1449,11 @@ def main() -> int:
             or args.query_user_list
             or args.query_user_relation_summary
             or args.query_user_relation_list
+            or args.dispatch_try_vip
         ):
             raise ValueError(
                 "线上环境 Admin 当前仅支持 --query-user-id、--query-user-list、"
-                "--query-user-relation-* 或 --query-family --family-id"
+                "--query-user-relation-*、--query-family --family-id 或 --dispatch-try-vip"
             )
         if args.query_user_relation_summary or args.query_user_relation_list:
             user_id = str(args.query_user_id or "").strip()
@@ -1720,6 +1769,17 @@ def main() -> int:
                 print(f"POST {url}", file=sys.stderr)
                 print(json.dumps(body, ensure_ascii=False, indent=2), file=sys.stderr)
             resp = http_post_json(url, body, timeout_s=max(args.timeout_ms, 1000) / 1000.0)
+        elif args.dispatch_try_vip:
+            url, body = _resolve_dispatch_try_vip_request(args)
+            if args.dump_body:
+                print(f"POST {url}", file=sys.stderr)
+                print(json.dumps(body, ensure_ascii=False, indent=2), file=sys.stderr)
+            resp = http_post_json(
+                url,
+                body,
+                timeout_s=max(args.timeout_ms, 1000) / 1000.0,
+                auth=_resolve_yaahlan_auth(args),
+            )
         elif args.reset_custom_gift_upload:
             url, body = _resolve_reset_custom_gift_upload_request(args)
             if args.dump_body:
@@ -1995,6 +2055,16 @@ def main() -> int:
             android_version_code=android_version_code,
         )
         print(json.dumps(summary, ensure_ascii=False, indent=2))
+    elif args.dispatch_try_vip:
+        summary = {
+            "userId": str(args.vip_try_user_id).strip(),
+            "level": int(args.vip_try_level),
+            "dayNum": int(args.vip_try_day_num),
+            "ec": resp.get("ec"),
+            "em": resp.get("em"),
+            "data": resp.get("data"),
+        }
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
     elif args.reset_custom_gift_upload:
         summary = parse_reset_custom_gift_upload_summary(
             resp,
@@ -2107,7 +2177,8 @@ def main() -> int:
             print(f"公会接口返回失败: ec={resp.get('ec')}, em={resp.get('em')}", file=sys.stderr)
             return 3
     elif (
-        args.reset_custom_gift_upload
+        args.dispatch_try_vip
+        or args.reset_custom_gift_upload
         or args.reset_custom_vehicle_cooldown
         or args.reset_custom_prop_cooldown
         or args.delete_custom_prop

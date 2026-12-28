@@ -73,7 +73,7 @@
       "dimension": "user_id",
       "action": "add",
       "max_elements_per_request": 5,
-      "description": "用户 user_id 活动风控黑名单：action=add 添加风控，action=delete 解除风控"
+      "description": "用户 user_id 活动风控黑名单：action=add 添加风控，action=delete 从黑名单移除；解除时与 activity_risk_release 配合使用"
     },
     "activity_risk_release": {
       "name": "解除账号风控（活动）",

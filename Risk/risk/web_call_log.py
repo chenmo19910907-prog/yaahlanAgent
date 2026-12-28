@@ -61,6 +61,20 @@ def _risk_call_meta(args: argparse.Namespace) -> tuple[str, str, str, str, str]:
         params = f"mmuid={mmuid[:120]}"
         return operation, first, params, registry_id, "POST"
 
+    if getattr(args, "release_activity_risk", False):
+        uid = (args.user_id or "").strip()
+        first = uid.split(",")[0].strip()
+        operation = f"风控 解除活动 {first} 风控"
+        params = f"userId={uid[:120]}"
+        return operation, first, params, "release_activity_risk", "POST"
+
+    if getattr(args, "release_recharge_risk", False):
+        uid = (args.user_id or "").strip()
+        first = uid.split(",")[0].strip()
+        operation = f"风控 解除充值 {first} 风控"
+        params = f"userId={uid[:120]}"
+        return operation, first, params, "release_recharge_risk", "POST"
+
     if getattr(args, "release_activity_account_risk", False):
         uid = (args.user_id or "").strip()
         reason = (getattr(args, "reason", "") or "").strip()

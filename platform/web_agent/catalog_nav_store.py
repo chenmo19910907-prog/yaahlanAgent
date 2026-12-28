@@ -14,8 +14,21 @@ CATALOG_NAV_PATH = WEB_AGENT_DIR / "config" / "catalog_nav.json"
 CATALOG_NAV_BACKUP_DIR = WEB_AGENT_DIR / "data" / "catalog_nav_backups"
 CATALOG_NAV_BACKUP_KEEP = 30
 MAX_FOLDER_DEPTH = 12
+_MSE_LINK_PREFIX = "https://mse.wemomo.com/"
 
 _CATEGORY_PREFIX_RE = re.compile(r"^([^（(]+)")
+
+
+def _normalize_link_node(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """校验盘古等外链节点：仅允许 MSE 控制台 https 链接。"""
+    link_id = str(raw.get("id") or "").strip()
+    label = str(raw.get("label") or "").strip()
+    url = str(raw.get("url") or "").strip()
+    if not link_id or not label or not url:
+        return None
+    if not url.startswith(_MSE_LINK_PREFIX):
+        return None
+    return {"kind": "link", "id": link_id, "label": label, "url": url}
 
 
 def _legacy_split_module_id(category_full_name: str) -> str:
@@ -201,6 +214,11 @@ def remap_legacy_nav_caps(
                 fixed = resolve_cap(raw)
                 if fixed:
                     out.append(fixed)
+                continue
+            if kind == "link":
+                fixed_link = _normalize_link_node(raw)
+                if fixed_link:
+                    out.append(fixed_link)
                 continue
             if kind == "module":
                 mid = str(raw.get("moduleId") or "").strip()
@@ -511,6 +529,10 @@ def reconcile_nav_tree(
                 )
                 if fixed_cap:
                     out.append(fixed_cap)
+            elif kind == "link":
+                fixed_link = _normalize_link_node(raw)
+                if fixed_link:
+                    out.append(fixed_link)
             elif kind == "playbookItem":
                 playbook_id = str(raw.get("playbookId") or "").strip()
                 if not playbook_id:
@@ -646,6 +668,11 @@ def _normalize_nodes(raw_nodes: Any, depth: int = 0) -> list[dict[str, Any]] | N
             if cat_index < 0:
                 return None
             out.append(_cap_entry_from_raw(raw, module_id=module_id, cat_index=cat_index))
+        elif kind == "link":
+            fixed_link = _normalize_link_node(raw)
+            if not fixed_link:
+                return None
+            out.append(fixed_link)
         elif kind == "playbookItem":
             playbook_id = str(raw.get("playbookId") or "").strip()
             if not playbook_id:

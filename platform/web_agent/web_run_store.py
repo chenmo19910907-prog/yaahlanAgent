@@ -183,6 +183,7 @@ class RunSnapshot:
     deferred_web_agent_restart: bool = False
     error: str | None = None
     usage_before_used: int | None = None
+    usage_before_account_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -202,6 +203,8 @@ class RunSnapshot:
             payload["last_process"] = self.last_process
         if self.usage_before_used is not None:
             payload["usage_before_used"] = int(self.usage_before_used)
+        if (self.usage_before_account_id or "").strip():
+            payload["usage_before_account_id"] = str(self.usage_before_account_id).strip()
         return payload
 
     @classmethod
@@ -228,6 +231,7 @@ class RunSnapshot:
             deferred_web_agent_restart=bool(data.get("deferred_web_agent_restart")),
             error=str(err) if err else None,
             usage_before_used=before_used,
+            usage_before_account_id=str(data.get("usage_before_account_id") or "").strip(),
         )
 
 
@@ -295,6 +299,8 @@ def merge_run_snapshots_for_flush(
         out.error = memory.error
     if out.usage_before_used is None and memory.usage_before_used is not None:
         out.usage_before_used = int(memory.usage_before_used)
+    if not (out.usage_before_account_id or "").strip() and (memory.usage_before_account_id or "").strip():
+        out.usage_before_account_id = str(memory.usage_before_account_id).strip()
     return out
 
 
@@ -499,12 +505,26 @@ class WebRunStore:
                 disk = self._load_snapshot_from_disk(run_id)
                 if disk.usage_before_used is not None:
                     snap.usage_before_used = int(disk.usage_before_used)
+                    if (disk.usage_before_account_id or "").strip():
+                        snap.usage_before_account_id = str(disk.usage_before_account_id).strip()
                     self._snapshot_cache[run_id] = snap
             if snap.usage_before_used is None:
                 return None
             return int(snap.usage_before_used)
 
-    def set_usage_before_used(self, run_id: str, used: int) -> None:
+    def get_usage_before_account_id(self, run_id: str) -> str:
+        with self._lock:
+            snap = self._get_cached_snapshot(run_id)
+            aid = str(snap.usage_before_account_id or "").strip()
+            if not aid:
+                disk = self._load_snapshot_from_disk(run_id)
+                aid = str(disk.usage_before_account_id or "").strip()
+                if aid:
+                    snap.usage_before_account_id = aid
+                    self._snapshot_cache[run_id] = snap
+            return aid
+
+    def set_usage_before_used(self, run_id: str, used: int, account_id: str = "") -> None:
         """首次写入思考前 Included 计数（已有值不覆盖，保证中断 Δ 口径一致）。"""
         rid = (run_id or "").strip()
         if not rid:
@@ -514,6 +534,9 @@ class WebRunStore:
             if snap.usage_before_used is not None:
                 return
             snap.usage_before_used = int(used)
+            aid = (account_id or "").strip()
+            if aid:
+                snap.usage_before_account_id = aid
             self._snapshot_cache[rid] = snap
             self._write_snapshot_to_disk(rid, snap)
 

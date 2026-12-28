@@ -21,6 +21,9 @@
       "defaultPageNo": 1,
       "defaultPageSize": 20,
       "opsAdminUrl": "https://mdp-nova.wemomo.com/fep/momo/mdp-spacey/ops-admin/index.html#/userIndex/list"
+    },
+    "dispatch_try_vip": {
+      "path": "/backend/user/vip/dispatchTryVip"
     }
   },
   "moa": {

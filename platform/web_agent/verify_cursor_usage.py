@@ -14,7 +14,6 @@ from cursor_usage import (
     CursorAuthError,
     _accumulate_event_daily,
     _event_tokens,
-    _fetch_admin_usage,
     _fetch_dashboard_usage,
     _normalize_session_token,
     _split_span_chunks,
@@ -151,8 +150,8 @@ class CursorUsageTest(unittest.TestCase):
             self.assertEqual(bounds["minDate"], "2026-03-01")
             self.assertEqual(bounds["earliestWithData"], "2026-03-01")
             self.assertEqual(bounds["preloadDays"], 180)
-            trimmed = store.get_day(SHARED_USAGE_SCOPE, "2026-02-20")
-            self.assertIsNone(trimmed)
+            kept = store.get_day(SHARED_USAGE_SCOPE, "2026-02-20")
+            self.assertEqual(kept, {"requests": 0, "tokens": 0})
 
     def test_split_span_chunks(self) -> None:
         days = [f"2026-01-{d:02d}" for d in range(1, 32)]
@@ -236,23 +235,6 @@ class CursorUsageTest(unittest.TestCase):
         self.assertEqual(rows[1]["tokens"], 100)
         self.assertEqual(rows[0]["requests"], 0)
 
-    def test_fetch_admin_usage_aggregates(self) -> None:
-        page1 = {
-            "totalUsageEventsCount": 1,
-            "usageEvents": [
-                {
-                    "timestamp": "1780000000000",
-                    "tokenUsage": {"inputTokens": 5, "outputTokens": 6},
-                }
-            ],
-            "pagination": {"hasNextPage": False},
-        }
-        with patch("cursor_usage._http_json", return_value=page1):
-            stats = _fetch_admin_usage("key", email="dev@example.com", start_ms=1, end_ms=2)
-        self.assertEqual(stats["requests"], 1)
-        self.assertEqual(stats["tokens"], 11)
-        self.assertEqual(stats["daily"]["2026-05-29"]["tokens"], 11)
-
     def test_accumulate_event_daily(self) -> None:
         daily: dict[str, dict[str, int]] = {}
         _accumulate_event_daily(
@@ -305,45 +287,37 @@ class CursorUsageTest(unittest.TestCase):
             self.assertTrue(summary["needsReauth"])
             self.assertIn("过期", summary["error"])
 
-    def test_summarize_admin_fallback_when_dashboard_auth_fails(self) -> None:
+    def test_personal_api_key_is_not_used_for_usage_query(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             from cursor_usage_daily_store import CursorUsageDailyStore
 
             store = CursorUsageCredentialStore(path=Path(tmp) / "creds.json")
             daily_store = CursorUsageDailyStore(path=Path(tmp) / "daily.json")
-            store.upsert("alice", session_token="expired-token", cursor_email="alice@example.com")
+            store.upsert_account(
+                "default",
+                session_token="expired-token",
+                cursor_email="alice@example.com",
+                cursor_api_key="personal-key",
+            )
             fake_now = datetime(2026, 8, 20, 15, 0, 0, tzinfo=BJ)
+            dashboard_mock = MagicMock(side_effect=CursorAuthError("会话过期"))
             with patch("cursor_usage.get_cursor_usage_store", return_value=store):
                 with patch("cursor_usage.get_cursor_usage_daily_store", return_value=daily_store):
                     with patch("cursor_usage.load_env_local"):
                         with patch.dict(
                             "os.environ",
-                            {"CURSOR_API_KEY": "cursor_test_key"},
+                            {"CURSOR_API_KEY": "personal-env-key"},
                             clear=True,
                         ):
                             with patch("analytics_store._now_bj", return_value=fake_now):
                                 with patch("cursor_usage._today_key_bj", return_value="2026-08-20"):
                                     with patch(
                                         "cursor_usage._fetch_dashboard_usage",
-                                        side_effect=CursorAuthError("会话过期"),
+                                        dashboard_mock,
                                     ):
-                                        with patch(
-                                            "cursor_usage._fetch_admin_usage",
-                                            return_value={
-                                                "requests": 3,
-                                                "tokens": 30,
-                                                "daily": {
-                                                    "2026-08-20": {
-                                                        "requests": 3,
-                                                        "tokens": 30,
-                                                    }
-                                                },
-                                            },
-                                        ):
-                                            summary = summarize_user_usage("alice", range_key="day")
-            self.assertEqual(summary["requests"], 3)
-            self.assertEqual(summary["tokens"], 30)
-            self.assertEqual(summary["source"], "cursor_admin_api")
+                                        summary = summarize_user_usage("alice", range_key="day")
+            self.assertGreater(dashboard_mock.call_count, 0)
+            self.assertTrue(summary["needsReauth"])
 
     def test_today_cached_until_refresh(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -391,6 +365,88 @@ class CursorUsageTest(unittest.TestCase):
             self.assertEqual(first["requests"], 5)
             self.assertEqual(second["requests"], 5)
             self.assertEqual(third["requests"], 5)
+
+    def test_historical_days_not_refetched_on_refresh(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            from cursor_usage_daily_store import CursorUsageDailyStore
+
+            cred_store = CursorUsageCredentialStore(path=Path(tmp) / "creds.json")
+            daily_store = CursorUsageDailyStore(path=Path(tmp) / "daily.json")
+            cred_store.upsert("alice", session_token="token-a")
+            daily_store.set_days(
+                "alice",
+                {
+                    "2026-08-10": {"requests": 3, "tokens": 30},
+                    "2026-08-11": {"requests": 0, "tokens": 0},
+                },
+            )
+            fake_now = datetime(2026, 8, 20, 15, 0, 0, tzinfo=BJ)
+            fetch_mock = MagicMock(
+                return_value=("cursor_dashboard", None, {}),
+            )
+            with patch("cursor_usage.get_cursor_usage_store", return_value=cred_store):
+                with patch("cursor_usage.get_cursor_usage_daily_store", return_value=daily_store):
+                    with patch("cursor_usage.load_env_local"):
+                        with patch.dict("os.environ", {}, clear=True):
+                            with patch("analytics_store._now_bj", return_value=fake_now):
+                                with patch(
+                                    "cursor_usage._fetch_and_cache_days",
+                                    fetch_mock,
+                                ):
+                                    summary = summarize_user_usage(
+                                        "alice",
+                                        start_date="2026-08-10",
+                                        end_date="2026-08-11",
+                                        refresh=True,
+                                    )
+                                    self.assertEqual(fetch_mock.call_count, 0)
+            self.assertEqual(summary["requests"], 3)
+            self.assertEqual(summary["tokens"], 30)
+            self.assertEqual(
+                daily_store.get_day("alice", "2026-08-11"),
+                {"requests": 0, "tokens": 0},
+            )
+
+    def test_historical_range_skips_included_quota_fetch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            from cursor_usage_daily_store import CursorUsageDailyStore
+
+            cred_store = CursorUsageCredentialStore(path=Path(tmp) / "creds.json")
+            daily_store = CursorUsageDailyStore(path=Path(tmp) / "daily.json")
+            cred_store.upsert("alice", session_token="token-a")
+            daily_store.set_days(
+                "alice",
+                {
+                    "2026-08-10": {"requests": 3, "tokens": 30},
+                    "2026-08-11": {"requests": 1, "tokens": 10},
+                },
+            )
+            fake_now = datetime(2026, 8, 20, 15, 0, 0, tzinfo=BJ)
+            included_mock = MagicMock(return_value=(12, 500))
+            fetch_mock = MagicMock(return_value=("cursor_dashboard", None, {}))
+            with patch("cursor_usage.get_cursor_usage_store", return_value=cred_store):
+                with patch("cursor_usage.get_cursor_usage_daily_store", return_value=daily_store):
+                    with patch("cursor_usage.load_env_local"):
+                        with patch.dict("os.environ", {}, clear=True):
+                            with patch("analytics_store._now_bj", return_value=fake_now):
+                                with patch(
+                                    "cursor_usage._fetch_and_cache_days",
+                                    fetch_mock,
+                                ):
+                                    with patch(
+                                        "cursor_usage.fetch_dashboard_included_request_usage_pair",
+                                        included_mock,
+                                    ):
+                                        summary = summarize_user_usage(
+                                            "alice",
+                                            start_date="2026-08-10",
+                                            end_date="2026-08-11",
+                                        )
+            self.assertEqual(fetch_mock.call_count, 0)
+            self.assertEqual(included_mock.call_count, 0)
+            self.assertEqual(summary["requests"], 4)
+            self.assertEqual(summary["tokens"], 40)
+            self.assertNotIn("includedRequestsUsed", summary)
 
 
 class SharedUsageScopeTest(unittest.TestCase):

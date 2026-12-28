@@ -128,7 +128,7 @@
       "id": "release_activity_risk",
       "name": "活动风控-解除",
       "category": "活动风控（user_id 黑名单）",
-      "description": "将 user_id 从活动风控黑名单移除（action=delete）；单次最多 5 个，超出自动分批",
+      "description": "解除 user_id 活动风控：先从黑名单 delete，再加白名单 white/add；单次最多 5 个，超出自动分批",
       "prompts": [
         "解除用户 <userId> 活动风控"
       ],

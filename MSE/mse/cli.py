@@ -18,6 +18,43 @@ from .share_link import build_mse_config_share_link, format_share_link_output
 from .summary import format_config_detail, format_config_list
 
 
+def _remember_pangu_catalog(
+    args: argparse.Namespace,
+    item: dict[str, object] | None = None,
+) -> None:
+    """成功读写预上线配置后写入工具台「盘古配置」；失败不影响 MSE 主流程。"""
+    config_key = str(args.config_key or (item or {}).get("configKey") or "").strip()
+    if not config_key:
+        return
+    if str(args.region or "alpha").strip() not in {"", "alpha"}:
+        return
+    try:
+        import sys
+        from pathlib import Path
+
+        web_agent = Path(__file__).resolve().parents[2] / "platform" / "web_agent"
+        if str(web_agent) not in sys.path:
+            sys.path.insert(0, str(web_agent))
+        from pangu_links_store import remember_pangu_from_mse
+
+        desc = str((item or {}).get("configDesc") or "").strip()
+        remember_pangu_from_mse(
+            config_key=config_key,
+            app_key=str((item or {}).get("appKey") or _effective_app_key(args)),
+            name_space=str(
+                args.name_space
+                or (item or {}).get("nameSpace")
+                or _effective_name_space(args)
+                or "Application"
+            ),
+            name=desc,
+            cluster=str(args.cluster or ""),
+            env=str(args.env or ""),
+        )
+    except (ImportError, OSError, TypeError, ValueError, AttributeError):
+        return
+
+
 def _load_defaults() -> dict[str, object]:
     path = config_json_path()
     if not os.path.isfile(path):
@@ -236,6 +273,7 @@ def _run_write_flow(args: argparse.Namespace) -> int:
         print(f"已保存 **{args.config_key}**（id={config_id}）")
         for line in changes:
             print(f"- {line}")
+        _remember_pangu_catalog(args)
     else:
         items = get_configs_by_namespace(
             base_url=ctx.base_url,
@@ -294,6 +332,7 @@ def _run_write_flow(args: argparse.Namespace) -> int:
         print(f"已保存 **{args.config_key}**（id={config_id}）")
         for line in changes:
             print(f"- {line}")
+        _remember_pangu_catalog(args, item)
 
     if args.publish:
         if args.with_grey:
@@ -309,6 +348,8 @@ def _run_write_flow(args: argparse.Namespace) -> int:
         if not pub.get("ok"):
             raise RuntimeError(str(pub.get("error") or pub.get("code") or "发布失败"))
         print(f"已发布全量（recordId={pub.get('publish_record_id')}，skipGrey=True）")
+    if not args.dry_run:
+        _remember_pangu_catalog(args)
     return 0
 
 
@@ -350,6 +391,7 @@ def _print_share_link(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"执行失败: {exc}", file=sys.stderr)
         return 1
+    _remember_pangu_catalog(args)
     return 0
 
 
@@ -407,6 +449,13 @@ def main() -> int:
 
     if args.output == "json":
         print(json.dumps(items, ensure_ascii=False, indent=2))
+        if args.config_key and items:
+            try:
+                picked = pick_config_item(items, str(args.config_key))
+            except RuntimeError:
+                picked = items[0] if isinstance(items[0], dict) else None
+            if isinstance(picked, dict):
+                _remember_pangu_catalog(args, picked)
         return 0
 
     if args.config_key:
@@ -420,6 +469,7 @@ def main() -> int:
             return 1
         if args.output == "value":
             print(str(item.get("configValue") or ""))
+            _remember_pangu_catalog(args, item)
             return 0
         detail = format_config_detail(item)
         if args.share_link:
@@ -435,6 +485,7 @@ def main() -> int:
             except ValueError as exc:
                 detail = f"{detail}\n\n分享链接生成失败：{exc}"
         print(detail)
+        _remember_pangu_catalog(args, item)
         return 0
 
     if args.output == "value":
