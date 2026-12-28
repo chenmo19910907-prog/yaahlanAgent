@@ -2,8 +2,8 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <script src="demo-fixtures.js?v=20261221113514"></script>
-  <script src="demo-api.js?v=20261221113514"></script>
+  <script src="demo-fixtures.js?v=20261228104455"></script>
+  <script src="demo-api.js?v=20261228104455"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -2170,6 +2170,31 @@
     .call-log-replay-field input:focus {
       border-color: rgba(91, 140, 255, 0.55);
       box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.12);
+    }
+    .call-log-replay-field select {
+      width: 100%;
+      box-sizing: border-box;
+      appearance: none;
+      -webkit-appearance: none;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 9px 32px 9px 11px;
+      font-size: 0.88rem;
+      background-color: var(--input-bg, var(--card-bg));
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23a4adbd' d='M1.4.6 6 5.2 10.6.6 12 2 6 8 0 2z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+    .call-log-replay-field select:focus {
+      border-color: rgba(91, 140, 255, 0.55);
+      box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.12);
+    }
+    .call-log-replay-field select option[hidden],
+    .call-log-replay-field select option[disabled] {
+      display: none;
     }
     .call-log-replay-help {
       font-size: 0.74rem;
@@ -4353,10 +4378,11 @@
       color: var(--accent);
       font-size: 0.72rem;
       font-weight: 600;
-      padding: 5px 10px;
+      padding: 4px 10px;
       cursor: pointer;
     }
     .usage-account-manage:hover { border-color: var(--accent); }
+    .usage-account-manage[hidden] { display: none !important; }
     #usage-cursor-api-key.usage-credential-masked {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       letter-spacing: 0.12em;
@@ -5186,6 +5212,12 @@
     .usage-head-back:hover { text-decoration: underline; }
     .usage-head-back[hidden] { display: none !important; }
     .usage-head-titles { min-width: 0; }
+    .usage-head-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .usage-head h3 { font-size: 1.05rem; font-weight: 650; margin: 0; }
     .usage-head-sub {
       margin: 4px 0 0;
@@ -6248,6 +6280,37 @@
     .catalog-scope-folder-title {
       margin: 14px 0 8px; font-size: 0.82rem; font-weight: 650; color: var(--text-soft);
     }
+    .pangu-link-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; width: 100%; margin: 0 0 6px; padding: 6px 8px 6px 10px;
+      border: none; border-radius: 8px; background: var(--cap-bg);
+      transition: background 160ms var(--ease-standard);
+    }
+    .pangu-link-row:hover,
+    .pangu-link-row:focus-within {
+      background: var(--nav-active-bg);
+    }
+    .pangu-link-name {
+      flex: 1; min-width: 0; color: var(--text); font-size: 0.8rem; text-align: left;
+    }
+    .pangu-link-row:hover .pangu-link-name,
+    .pangu-link-row:focus-within .pangu-link-name {
+      color: var(--nav-active-color);
+    }
+    .catalog-main:has(> .catalog-module-pangu-link) {
+      display: flex; flex-direction: column;
+    }
+    .catalog-module-pangu-link {
+      display: flex; flex-direction: column;
+      flex: 1 1 auto; min-height: 0; margin-bottom: 0;
+    }
+    .catalog-module-pangu-link:hover { transform: none; }
+    .pangu-link-jump {
+      flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+      min-width: 56px; height: 28px; padding: 0 12px; border-radius: 8px;
+      background: var(--accent); color: #fff; text-decoration: none; font-size: 0.76rem; font-weight: 650;
+    }
+    .pangu-link-jump:hover { filter: brightness(1.08); }
     .catalog-scope-folder .cats,
     .catalog-scope-module .cats { margin-top: 0; }
     .catalog-nav-tree .nav-row.active::before {
@@ -7819,7 +7882,10 @@
         <div class="usage-head-main">
           <button type="button" class="usage-head-back" id="btn-usage-setup-back" hidden>← 返回用量</button>
           <div class="usage-head-titles">
-            <h3 id="usage-title">Cursor 用量</h3>
+            <div class="usage-head-title-row">
+              <h3 id="usage-title">Cursor 用量</h3>
+              <button type="button" class="usage-account-manage" id="btn-usage-manage-accounts">管理账号</button>
+            </div>
             <p class="usage-head-sub" id="usage-head-sub" hidden>绑定 Token 或邮箱以拉取 Dashboard 数据</p>
           </div>
         </div>
@@ -7831,7 +7897,6 @@
           <div class="usage-account-bar">
             <span class="usage-account-bar-label">账号</span>
             <div class="usage-account-chips" id="usage-account-chips" role="group" aria-label="选择 Cursor 账号"></div>
-            <button type="button" class="usage-account-manage" id="btn-usage-manage-accounts">管理账号</button>
           </div>
           <div class="usage-range-toggle" role="group" aria-label="统计时间范围">
             <button type="button" class="usage-range-option active" data-range="day">本日</button>
@@ -7892,7 +7957,7 @@
               <li>按 <kbd>F12</kbd> 打开开发者工具 → <strong>Network</strong>，刷新页面后点开任意请求</li>
               <li>在请求头复制 <code>Cookie</code> 整段，或仅复制 <code>WorkosCursorSessionToken</code></li>
             </ol>
-            <p class="usage-setup-callout-note">无 Session Token 时，请填写<strong>登录邮箱</strong>并绑定<strong>该邮箱对应的 Cursor API Key</strong>（与 Cursor 设置中一致）；未绑定时回退服务端 <code>CURSOR_API_KEY</code>。</p>
+            <p class="usage-setup-callout-note">账号上的个人 API Key 只用于切换桥接，不能查用量。</p>
           </div>
           <section class="usage-setup-section" id="usage-setup-accounts-section" hidden>
             <div class="usage-setup-section-head">
@@ -7913,7 +7978,7 @@
                 <input type="password" id="usage-session-token" autocomplete="off" placeholder="user_… 或 Cookie 整段" />
               </div>
               <div class="usage-setup-field">
-                <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填 · Admin API</span></label>
+                <label for="usage-cursor-email">登录邮箱 <span class="usage-setup-optional">选填</span></label>
                 <input type="email" id="usage-cursor-email" autocomplete="email" placeholder="you@company.com" />
               </div>
               <div class="usage-setup-field">
@@ -8026,7 +8091,7 @@
 <!-- @wa-mobile-overlay-defer-end@ -->
 
   <script src="web_dialog.js?v=20251211a"></script>
-  <script src="panel_scripts_boot.js?v=20251126h" defer></script>
-  <script src="chat-app.js?v=20261221g" defer></script>
+  <script src="panel_scripts_boot.js?v=20261222e" defer></script>
+  <script src="chat-app.js?v=20261228a" defer></script>
 </body>
 </html>

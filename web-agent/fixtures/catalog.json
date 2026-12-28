@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-21 19:35:14 北京时间",
-  "total_items": 463,
-  "module_count": 39,
+  "generated_at": "2026-12-28 18:44:55 北京时间",
+  "total_items": 466,
+  "module_count": 40,
   "modules": [
     {
       "id": "yaha",
@@ -3948,7 +3948,7 @@
     {
       "id": "公会",
       "label": "公会",
-      "item_count": 13,
+      "item_count": 15,
       "categories": [
         {
           "name": "Admin公会（melon-gateway / cms/anchor）",
@@ -4113,6 +4113,42 @@
               "source_tag_id": "workflow",
               "env": "tool",
               "registry_id": "guild_pangu_shift_config"
+            }
+          ]
+        },
+        {
+          "name": "公会薪资（voga-mts-vas-backdoor · accountBalance）",
+          "items": [
+            {
+              "name": "公会薪资-查询余额",
+              "prompts": [
+                "查询 <userId> 公会薪资余额",
+                "工会薪资余额 <userId>",
+                "查公会薪资钱包 <userId>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "guild_salary_query_balance"
+            }
+          ]
+        },
+        {
+          "name": "公会薪资（yaahalan-cms-backdoor · taskRewardNewWithSign）",
+          "items": [
+            {
+              "name": "公会薪资-发放美金",
+              "prompts": [
+                "给 <userId> 公会薪资加 <amount> 美金",
+                "工会薪资加点钱 <userId> <amount>",
+                "发放公会薪资美金 <userId> <amount>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "guild_salary_provide_usd"
             }
           ]
         },
@@ -4596,6 +4632,31 @@
               "source_tag_id": "workflow",
               "env": "tool",
               "registry_id": "moa_generative_run"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "日志",
+      "label": "日志",
+      "item_count": 1,
+      "categories": [
+        {
+          "name": "内网查真实手机号验证码",
+          "items": [
+            {
+              "name": "内网查真实手机号验证码",
+              "prompts": [
+                "内网查<phone|手机号>验证码",
+                "真实手机号<phone>短信验证码",
+                "Kibana sendSms <phone>"
+              ],
+              "source": "Yaahlan日志",
+              "source_id": "log",
+              "source_tag_id": "log",
+              "env": "test",
+              "registry_id": "discover_sms_code_by_phone"
             }
           ]
         }
