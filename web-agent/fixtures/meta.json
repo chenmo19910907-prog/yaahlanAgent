@@ -5,7 +5,7 @@
   "mcp_count": 6,
   "skills_count": 12,
   "modules_count": 40,
-  "capabilities_count": 466,
+  "capabilities_count": 473,
   "defaultAgentModel": "auto",
   "agentModels": [
     {

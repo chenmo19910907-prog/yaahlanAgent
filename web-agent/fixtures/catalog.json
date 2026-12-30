@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-28 18:44:55 北京时间",
-  "total_items": 466,
+  "generated_at": "2026-12-30 19:17:33 北京时间",
+  "total_items": 473,
   "module_count": 40,
   "modules": [
     {
@@ -645,11 +645,37 @@
     {
       "id": "vip",
       "label": "VIP",
-      "item_count": 7,
+      "item_count": 10,
       "categories": [
         {
           "name": "VIP 经验值（voga-mts-user-vip-stage）",
           "items": [
+            {
+              "name": "VIP-修改剩余会员有效期",
+              "prompts": [
+                "修改用户 <userId> 剩余会员有效期为时间戳 <expireTs>",
+                "设置 VIP 过期时间 <userId> <expireTs>",
+                "setVipExpireForTest <userId> <expireTs>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "vip_set_expire"
+            },
+            {
+              "name": "VIP-预警IM",
+              "prompts": [
+                "触发 VIP 预警 IM",
+                "下发 VIP 到期预警 IM",
+                "vipExpireRemindIM 预警IM"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "vip_expire_remind_im"
+            },
             {
               "name": "VIP体验卡-下发",
               "prompts": [
@@ -693,6 +719,19 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "vip_exp_add"
+            },
+            {
+              "name": "VIP经验值-扣减",
+              "prompts": [
+                "给用户 <userId> 扣减 <vipExp> VIP 经验值",
+                "将账号 <userId> 的账户vip等级降为VIP<level>",
+                "把用户 <userId> 的 VIP 降到 VIP<level>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "vip_exp_deduct"
             },
             {
               "name": "VIP经验值-查询当前等级经验",
@@ -6036,6 +6075,97 @@
       ]
     },
     {
+      "id": "园圃游戏",
+      "label": "园圃游戏",
+      "item_count": 6,
+      "categories": [
+        {
+          "name": "园圃游戏（yaahlan/external/bustan/social-api）",
+          "items": [
+            {
+              "name": "园圃-拜访好友",
+              "prompts": [
+                "园圃 <userId|访客> 拜访好友农场 <hostId|园主>",
+                "Bustan 用户 <userId> 拜访 <hostId> 的农场",
+                "执行 园圃-拜访好友"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_visit_friend"
+            },
+            {
+              "name": "园圃-查询等级",
+              "prompts": [
+                "园圃 <userId> 查等级",
+                "查询 <userId> 园圃等级",
+                "执行 园圃-查询等级"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_farm_summary"
+            },
+            {
+              "name": "园圃-浏览好友农场",
+              "prompts": [
+                "园圃 <userId|访客> 浏览好友农场 <hostId|园主>",
+                "Bustan 用户 <userId> 进入 <hostId> 的农场",
+                "执行 园圃-浏览好友农场"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_browse_farm"
+            },
+            {
+              "name": "园圃-设置等级",
+              "prompts": [
+                "园圃 <userId> 设为 <level> 级",
+                "把 <userId> 园圃等级改成 <level>",
+                "园圃 <userId> 建筑解锁 <level> 级"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_set_level"
+            },
+            {
+              "name": "园圃-重置为新手",
+              "prompts": [
+                "园圃 <userId> 全部重置",
+                "园圃游戏 <userId> 地块等级都重置",
+                "<userId> 农场游戏所有都重置",
+                "园圃 <userId> 重置为新手"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_reset_to_newbie"
+            },
+            {
+              "name": "园圃-重置等级",
+              "prompts": [
+                "园圃 <userId> 重置等级",
+                "园圃游戏 <userId> 重置下等级",
+                "把 <userId> 园圃等级改成 <level>"
+              ],
+              "source": "MOA",
+              "source_id": "moa",
+              "source_tag_id": "moa",
+              "env": "test",
+              "registry_id": "bustan_reset_level"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "tunnel-mock",
       "label": "Tunnel Mock",
       "item_count": 5,
@@ -6132,44 +6262,6 @@
               "source_tag_id": "moa",
               "env": "test",
               "registry_id": "bd_center_update_bigr_settle_date"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "园圃游戏",
-      "label": "园圃游戏",
-      "item_count": 2,
-      "categories": [
-        {
-          "name": "园圃游戏（yaahlan/external/bustan/social-api）",
-          "items": [
-            {
-              "name": "园圃-拜访好友",
-              "prompts": [
-                "园圃 <userId|访客> 拜访好友农场 <hostId|园主>",
-                "Bustan 用户 <userId> 拜访 <hostId> 的农场",
-                "执行 园圃-拜访好友"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "bustan_visit_friend"
-            },
-            {
-              "name": "园圃-浏览好友农场",
-              "prompts": [
-                "园圃 <userId|访客> 浏览好友农场 <hostId|园主>",
-                "Bustan 用户 <userId> 进入 <hostId> 的农场",
-                "执行 园圃-浏览好友农场"
-              ],
-              "source": "MOA",
-              "source_id": "moa",
-              "source_tag_id": "moa",
-              "env": "test",
-              "registry_id": "bustan_browse_farm"
             }
           ]
         }

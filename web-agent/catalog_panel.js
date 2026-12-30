@@ -993,8 +993,33 @@
     return children.length ? children : links;
   }
 
+  CatalogPanel.prototype.ensurePanguFolder = function ensurePanguFolder() {
+    const folderId = 'nav-mxyjzqffk3m7';
+    const existing = this.findFolderById(folderId);
+    if (existing) return existing;
+    const folder = {
+      kind: 'folder',
+      id: folderId,
+      label: '盘古配置',
+      children: [],
+    };
+    const tree = Array.isArray(this.navTree) ? this.navTree : [];
+    let insertAt = tree.length;
+    for (let i = 0; i < tree.length; i += 1) {
+      const node = tree[i];
+      if (!node || typeof node !== 'object') continue;
+      if (node.id === 'nav-sing-contest' || node.label === '歌唱比赛') {
+        insertAt = i + 1;
+        break;
+      }
+    }
+    tree.splice(insertAt, 0, folder);
+    this.navTree = tree;
+    return folder;
+  };
+
   CatalogPanel.prototype.hydratePanguLinks = async function hydratePanguLinks() {
-    const folder = this.findFolderById('nav-mxyjzqffk3m7');
+    const folder = this.ensurePanguFolder();
     if (!folder) return;
     const existingLinks = collectPanguLinks(folder.children || []);
     const applyPayload = (payload) => {
