@@ -1,0 +1,52 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/yaahlan/internal/bustan/internal-api",
+  "method": "setLevelForTest",
+  "header": "",
+  "params": [
+    {
+      "title": "userId",
+      "name": "1",
+      "txt": "100356430",
+      "json": "",
+      "type": "string",
+      "value": "100356430"
+    },
+    {
+      "title": "level",
+      "name": "2",
+      "txt": "5",
+      "json": "",
+      "type": "int",
+      "value": "5"
+    }
+  ],
+  "settings": {
+    "time": "20000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_meta": {
+    "serviceAgentRef": "bustan.internal-api.setLevelForTest",
+    "note": "设置园圃等级和该级起点经验，并补发该等级应得免费建筑。params[0]=userId string，params[1]=level int（1~满级）。不改地块数；调低等级不回收已有建筑。非 Prod 可用。"
+  },
+  "_registry": {
+    "id": "bustan_set_level",
+    "name": "园圃-设置等级",
+    "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+    "description": "测试环境把用户园圃设到指定等级（setLevelForTest；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string，params[1]=level int。写入等级和该级起点经验，并补发该等级免费建筑（如 Lv3 陶土水井）。不改地块；调低等级不回收已购建筑。非 Prod 全开。验收可再调 getHome 看 player.level 与 buildings.owned。",
+    "prompts": [
+      "园圃 <userId> 设为 <level> 级",
+      "把 <userId> 园圃等级改成 <level>",
+      "园圃 <userId> 建筑解锁 <level> 级"
+    ]
+  }
+}

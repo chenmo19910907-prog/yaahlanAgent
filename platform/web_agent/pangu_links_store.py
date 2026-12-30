@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 WEB_AGENT_DIR = Path(__file__).resolve().parent
 PANGU_LINKS_PATH = WEB_AGENT_DIR / "config" / "pangu_links.json"
 PANGU_FOLDER_ID = "nav-mxyjzqffk3m7"
+PANGU_FOLDER_LABEL = "盘古配置"
 
 
 def _messages_dir() -> Path:
@@ -446,6 +447,35 @@ def _find_folder(nodes: Any, folder_id: str) -> dict[str, Any] | None:
     return None
 
 
+def _ensure_pangu_folder(tree: list[Any], folder_id: str) -> dict[str, Any]:
+    """导航树缺少「盘古配置」时补回该目录，插在歌唱比赛之后。"""
+    folder = _find_folder(tree, folder_id)
+    if folder is not None:
+        folder["kind"] = "folder"
+        folder["id"] = folder_id
+        folder["label"] = str(folder.get("label") or "").strip() or PANGU_FOLDER_LABEL
+        if not isinstance(folder.get("children"), list):
+            folder["children"] = []
+        return folder
+    folder = {
+        "kind": "folder",
+        "id": folder_id,
+        "label": PANGU_FOLDER_LABEL,
+        "children": [],
+    }
+    insert_at = len(tree)
+    for index, node in enumerate(tree):
+        if not isinstance(node, dict):
+            continue
+        node_id = str(node.get("id") or "").strip()
+        label = str(node.get("label") or node.get("navLabel") or "").strip()
+        if node_id == "nav-sing-contest" or label == "歌唱比赛":
+            insert_at = index + 1
+            break
+    tree.insert(insert_at, folder)
+    return folder
+
+
 def merge_pangu_links_into_nav_tree(
     tree: list[Any],
     payload: dict[str, Any] | None = None,
@@ -455,9 +485,7 @@ def merge_pangu_links_into_nav_tree(
         return tree
     store = payload if isinstance(payload, dict) else load_pangu_links()
     folder_id = str(store.get("folderId") or PANGU_FOLDER_ID)
-    folder = _find_folder(tree, folder_id)
-    if folder is None:
-        return tree
+    folder = _ensure_pangu_folder(tree, folder_id)
     children = folder.get("children")
     if not isinstance(children, list):
         children = []

@@ -1,0 +1,48 @@
+{
+  "type": "moa",
+  "key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+  "url": "/service/yaahlan/user-vip",
+  "method": "setVipExpireForTest",
+  "header": "",
+  "params": [
+    {
+      "title": "参数1",
+      "name": "1",
+      "txt": "100101962",
+      "json": "",
+      "type": "string",
+      "value": "100101962"
+    },
+    {
+      "title": "参数2",
+      "name": "2",
+      "txt": "1799482486",
+      "json": "",
+      "type": "long",
+      "value": "1799482486"
+    }
+  ],
+  "settings": {
+    "time": "20000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "vip_set_expire",
+    "name": "VIP-修改剩余会员有效期",
+    "category": "VIP 经验值（voga-mts-user-vip-stage）",
+    "description": "测试环境修改用户剩余会员有效期（setVipExpireForTest；/service/yaahlan/user-vip）。params[0]=uid（string），params[1]=过期时间戳（秒，long）。调用前改模板 params 中的 uid 与时间戳。",
+    "prompts": [
+      "修改用户 <userId> 剩余会员有效期为时间戳 <expireTs>",
+      "设置 VIP 过期时间 <userId> <expireTs>",
+      "setVipExpireForTest <userId> <expireTs>"
+    ]
+  }
+}

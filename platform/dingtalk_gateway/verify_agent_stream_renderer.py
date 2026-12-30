@@ -117,8 +117,8 @@ def test_streaming_progress_status_line() -> None:
     from progress_message import build_streaming_progress_status_line
 
     line = build_streaming_progress_status_line(21.0, estimate_s=180.0)
-    assert line == "执行中，已用时 21秒…"
-    assert "预计还需" not in line
+    assert line.startswith("执行中，已用时 21秒")
+    assert "预计还需" in line
     assert "中断操作" not in line
 
     no_eta = build_streaming_progress_status_line(10.0)
@@ -143,7 +143,6 @@ def test_progress_not_double_header() -> None:
     card._status_line = card._format_progress_markdown()
     assert "已收到" not in card._status_line
     assert "执行中，已用时" in card._status_line
-    assert "预计还需" not in card._status_line
     assert "中断操作" not in card._status_line
     composed = card._compose_body()
     assert composed.count("已收到（文字）") == 1

@@ -1,0 +1,45 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/yaahlan/internal/bustan/internal-api",
+  "method": "resetToNewbieForTest",
+  "header": "",
+  "params": [
+    {
+      "title": "userId",
+      "name": "1",
+      "txt": "100110161",
+      "json": "",
+      "type": "string",
+      "value": "100110161"
+    }
+  ],
+  "settings": {
+    "time": "20000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_meta": {
+    "serviceAgentRef": "bustan.internal-api.resetToNewbieForTest",
+    "note": "清空园圃全部 Redis 个人数据后立即按新用户初始化：等级1 / 引导第1步 / 3号地教学枯萎株。params[0]=userId。只清 Redis，不动 MySQL 付费/奖励流水，不退钻石。非 Prod 可用。"
+  },
+  "_registry": {
+    "id": "bustan_reset_to_newbie",
+    "name": "园圃-重置为新手",
+    "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+    "description": "测试环境把用户园圃全部个人进度清零并初始化为新手（resetToNewbieForTest；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string。清空等级、地块、仓廪、建筑、陈列位、每日计数、通知等 Redis 数据后立即初始化：等级 1、引导 running/step=1、3 号地教学枯萎株。不动 MySQL 流水、不退已扣钻石。非 Prod 全开。验收看返回 onboardingStatus/onboardingStep，并可再调 getHome。",
+    "prompts": [
+      "园圃 <userId> 全部重置",
+      "园圃游戏 <userId> 地块等级都重置",
+      "<userId> 农场游戏所有都重置",
+      "园圃 <userId> 重置为新手"
+    ]
+  }
+}

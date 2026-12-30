@@ -10,7 +10,7 @@ import subprocess
 import sys
 import urllib.parse
 
-from .activity import parse_query_lottery_list_summary
+from .activity import fetch_all_lottery_pool_rows, parse_query_lottery_list_summary
 from .banner import banner_list_payload_data, banner_list_response_ok, parse_query_banner_list_summary
 from .im_activity import (
     create_im_task,
@@ -1963,7 +1963,9 @@ def main() -> int:
             print(json.dumps(resp, ensure_ascii=False, indent=2))
             return 3
         summary = parse_query_lottery_list_summary(
-            resp.get("data"),
+            fetch_all_lottery_pool_rows(
+                timeout_s=max(args.timeout_ms, 1000) / 1000.0
+            ),
             lottery_id=str(args.lottery_id or "").strip() or None,
             lottery_name=str(args.lottery_name or "").strip() or None,
         )

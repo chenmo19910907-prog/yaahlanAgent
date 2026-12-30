@@ -1,0 +1,45 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/voga-mts-user-vip-stage",
+  "method": "deductVipValueV2",
+  "header": "{\"orderId\":\"system-55104-370266\",\"userId\":\"100048369\",\"value\":1,\"source\":3}",
+  "params": [
+    {
+      "title": "参数1",
+      "name": "1",
+      "txt": "",
+      "json": "{\"orderId\":\"system-55104-370266\",\"userId\":\"100048369\",\"value\":1,\"source\":3}",
+      "type": "json",
+      "value": {
+        "orderId": "system-55104-370266",
+        "userId": "100048369",
+        "value": 1,
+        "source": 3
+      }
+    }
+  ],
+  "settings": {
+    "time": "20000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "vip_exp_deduct",
+    "name": "VIP经验值-扣减",
+    "category": "VIP 经验值（voga-mts-user-vip-stage）",
+    "description": "扣减用户 VIP 成长值（deductVipValueV2）。params 为 JSON：userId、value（正数扣减量）、orderId（幂等单号，勿复用）、source（3=旧方法）。扣减后按阈值重算真实等级，可用于把高等级降到目标 VIP。VIP5 最低经验 1810000。MOA 100048369 从 VIP6/6050000 扣 4240000 后为 VIP5/1810000，ec=200。",
+    "prompts": [
+      "给用户 <userId> 扣减 <vipExp> VIP 经验值",
+      "将账号 <userId> 的账户vip等级降为VIP<level>",
+      "把用户 <userId> 的 VIP 降到 VIP<level>"
+    ]
+  }
+}

@@ -60,6 +60,26 @@ class RunRecoveryTailerTests(unittest.TestCase):
         self.assertIs(attach_mock.call_args[0][0], run)
         self.assertIs(attach_mock.call_args[0][1], self.meta)
 
+    def test_recover_revives_memory_run_released_while_worker_alive(self) -> None:
+        import server as srv
+
+        srv.RUN_MANAGER._runs.clear()
+        srv.RUN_MANAGER._session_active.clear()
+        existing = srv.RUN_MANAGER.create("sess001", run_id="rec001")
+        existing.done.set()
+        srv.RUN_MANAGER.release_session(existing)
+        with mock.patch.object(srv, "get_run_store", return_value=self.store):
+            with mock.patch.object(self.store, "is_worker_alive", return_value=True):
+                with mock.patch.object(srv, "_attach_run_tailers") as attach_mock:
+                    run = srv._recover_running_meta(self.meta)
+                    recovered = srv._get_or_recover_run("rec001")
+        self.assertIs(run, existing)
+        self.assertFalse(run.done.is_set())
+        self.assertTrue(run.to_active_run_dict()["active"])
+        self.assertIs(srv.RUN_MANAGER.find_active_by_session("sess001"), existing)
+        self.assertIs(recovered, existing)
+        attach_mock.assert_called()
+
     def test_recover_running_meta_reuses_existing_run_without_duplicate_tailers(self) -> None:
         import server as srv
 

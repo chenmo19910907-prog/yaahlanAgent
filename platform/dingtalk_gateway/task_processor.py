@@ -313,8 +313,8 @@ def _send_batch_attachment_if_any(
         )
 
 
-def _heartbeat_estimate_seconds(task_kind: str) -> float | None:
-    return resolve_task_estimate_seconds(task_kind)
+def _heartbeat_estimate_seconds(task_kind: str, prompt: str | None = None) -> float | None:
+    return resolve_task_estimate_seconds(task_kind, prompt=prompt)
 
 
 def _start_heartbeat(
@@ -326,12 +326,13 @@ def _start_heartbeat(
     lane: str,
     task_kind: str,
     user_key: str = "",
+    prompt: str = "",
 ) -> threading.Event:
     stop = threading.Event()
     if lane == "fast":
         return stop
 
-    initial_delay, interval = compute_heartbeat_schedule(task_kind)
+    initial_delay, interval = compute_heartbeat_schedule(task_kind, prompt=prompt or None)
 
     def loop() -> None:
         if stop.wait(initial_delay):
@@ -347,7 +348,7 @@ def _start_heartbeat(
                     return
                 continue
             try:
-                estimate = _heartbeat_estimate_seconds(task_kind)
+                estimate = _heartbeat_estimate_seconds(task_kind, prompt=prompt or None)
                 handler._reply(
                     build_heartbeat_message(session, estimate_s=estimate),
                     incoming,
@@ -623,6 +624,7 @@ def process_inbound_task(
             lane=lane,
             task_kind=task_kind,
             user_key=user_key,
+            prompt=prompt,
         )
         batch_progress_stop = _start_batch_progress_watcher(
             handler,
@@ -1208,7 +1210,12 @@ def process_inbound_task(
         persist.remove(user_key=user_key, prompt=prompt)
         elapsed = time.monotonic() - started
         if status != "interrupted":
-            get_duration_store().record(task_kind, elapsed, status=status)
+            get_duration_store().record(
+                task_kind,
+                elapsed,
+                status=status,
+                estimate_s=task_estimate_s,
+            )
         logger.info(
             "任务结束 lane=%s conv=%s msg=%s status=%s duration=%.1fs",
             lane,

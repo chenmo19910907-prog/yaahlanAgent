@@ -2417,6 +2417,91 @@
         "查公会薪资钱包 <userId>"
       ],
       "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/公会薪资-查询余额.json\n"
+    },
+    {
+      "id": "vip_exp_deduct",
+      "name": "VIP经验值-扣减",
+      "category": "VIP 经验值（voga-mts-user-vip-stage）",
+      "description": "扣减用户 VIP 成长值（deductVipValueV2）。params 为 JSON：userId、value（正数扣减量）、orderId（幂等单号，勿复用）、source（3=旧方法）。扣减后按阈值重算真实等级，可用于把高等级降到目标 VIP。VIP5 最低经验 1810000。MOA 100048369 从 VIP6/6050000 扣 4240000 后为 VIP5/1810000，ec=200。",
+      "prompts": [
+        "给用户 <userId> 扣减 <vipExp> VIP 经验值",
+        "将账号 <userId> 的账户vip等级降为VIP<level>",
+        "把用户 <userId> 的 VIP 降到 VIP<level>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/VIP-扣减经验值.json\n"
+    },
+    {
+      "id": "vip_set_expire",
+      "name": "VIP-修改剩余会员有效期",
+      "category": "VIP 经验值（voga-mts-user-vip-stage）",
+      "description": "测试环境修改用户剩余会员有效期（setVipExpireForTest；/service/yaahlan/user-vip）。params[0]=uid（string），params[1]=过期时间戳（秒，long）。调用前改模板 params 中的 uid 与时间戳。",
+      "prompts": [
+        "修改用户 <userId> 剩余会员有效期为时间戳 <expireTs>",
+        "设置 VIP 过期时间 <userId> <expireTs>",
+        "setVipExpireForTest <userId> <expireTs>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/VIP-修改剩余会员有效期.json\n"
+    },
+    {
+      "id": "bustan_reset_level",
+      "name": "园圃-重置等级",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境把用户园圃等级重置到指定等级（setLevelOnlyForTest；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string，params[1]=level int（默认 1）。只改等级和该级起点经验，不补发建筑、不改地块/陈列位。非 Prod 全开。验收可再调 getFarmSummary。",
+      "prompts": [
+        "园圃 <userId> 重置等级",
+        "园圃游戏 <userId> 重置下等级",
+        "把 <userId> 园圃等级改成 <level>"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-重置等级.json\n"
+    },
+    {
+      "id": "bustan_farm_summary",
+      "name": "园圃-查询等级",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境查询用户园圃摘要（BustanInternalService.getFarmSummary；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string。返回 level / plotCount / signInDays。100110161 实测 level=20。",
+      "prompts": [
+        "园圃 <userId> 查等级",
+        "查询 <userId> 园圃等级",
+        "执行 园圃-查询等级"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-查询等级.json\n"
+    },
+    {
+      "id": "bustan_reset_to_newbie",
+      "name": "园圃-重置为新手",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境把用户园圃全部个人进度清零并初始化为新手（resetToNewbieForTest；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string。清空等级、地块、仓廪、建筑、陈列位、每日计数、通知等 Redis 数据后立即初始化：等级 1、引导 running/step=1、3 号地教学枯萎株。不动 MySQL 流水、不退已扣钻石。非 Prod 全开。验收看返回 onboardingStatus/onboardingStep，并可再调 getHome。",
+      "prompts": [
+        "园圃 <userId> 全部重置",
+        "园圃游戏 <userId> 地块等级都重置",
+        "<userId> 农场游戏所有都重置",
+        "园圃 <userId> 重置为新手"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-重置为新手.json\n"
+    },
+    {
+      "id": "bustan_set_level",
+      "name": "园圃-设置等级",
+      "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+      "description": "测试环境把用户园圃设到指定等级（setLevelForTest；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string，params[1]=level int。写入等级和该级起点经验，并补发该等级免费建筑（如 Lv3 陶土水井）。不改地块；调低等级不回收已购建筑。非 Prod 全开。验收可再调 getHome 看 player.level 与 buildings.owned。",
+      "prompts": [
+        "园圃 <userId> 设为 <level> 级",
+        "把 <userId> 园圃等级改成 <level>",
+        "园圃 <userId> 建筑解锁 <level> 级"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/园圃-设置等级.json\n"
+    },
+    {
+      "id": "vip_expire_remind_im",
+      "name": "VIP-预警IM",
+      "category": "VIP 经验值（voga-mts-user-vip-stage）",
+      "description": "测试环境触发 VIP 到期预警 IM（vipExpireRemindIM；/service/yaahlan/user-vip）。无参；控制台勿填 list 占位 string。按当前 VIP 剩余有效期给符合条件的用户下发预警 IM。",
+      "prompts": [
+        "触发 VIP 预警 IM",
+        "下发 VIP 到期预警 IM",
+        "vipExpireRemindIM 预警IM"
+      ],
+      "command": "python3 MOA/moa_execute.py \\\n  --payload-file MOA/templates/VIP-预警IM.json\n"
     }
   ]
 }

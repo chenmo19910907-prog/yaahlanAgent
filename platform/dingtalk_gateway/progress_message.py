@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from duration_history import classify_task_kind, get_duration_store
-from task_chain_estimate import analyze_task_chain, blend_chain_and_history
+from task_chain_estimate import analyze_task_chain
 from task_session import TaskSession
 
 # 排队时按任务数粗估等待（秒）；无历史数据时使用
@@ -28,7 +28,10 @@ def resolve_task_estimate_seconds(
     *,
     prompt: str | None = None,
 ) -> float | None:
-    """结合处理逻辑链与历史统计，预估任务总耗时（秒）。"""
+    """结合处理逻辑链与历史统计，预估任务总耗时（秒）。
+
+    Agent 任务以同类历史为主；逻辑链仅在批量、历史缺失、或链预估明显高于历史时抬高。
+    """
     kind = (task_kind or "").strip()
     if not kind and prompt is not None:
         kind = classify_task_kind(prompt)
@@ -36,16 +39,53 @@ def resolve_task_estimate_seconds(
     chain_est = chain.total_seconds if chain else None
     store = get_duration_store()
     hist_est: float | None = None
+    own_hist = False
+    own_n = 0
     if kind:
+        own_n = store.kind_sample_count(kind)
+        own_hist = own_n > 0
         hist_est = store.estimate_seconds(kind)
         if hist_est is None and kind.startswith("agent:"):
             hist_est = store.estimate_agent_seconds()
-    blended = blend_chain_and_history(chain_est, hist_est, chain_weight=0.55)
-    if blended is not None:
-        return blended
-    if not kind or kind.startswith("agent:"):
-        return float(DEFAULT_AGENT_ESTIMATE_S)
-    return None
+    raw: float | None = None
+    batch = bool(chain and chain.batch_count >= 3)
+    if batch and chain_est is not None:
+        if hist_est is not None:
+            raw = max(chain_est, 0.4 * chain_est + 0.6 * hist_est)
+        else:
+            raw = chain_est
+    elif hist_est is not None:
+        if chain_est is None:
+            raw = hist_est
+        elif not own_hist and chain_est > hist_est:
+            # 新分类尚无自身样本时，逻辑链优先于更宽的回退历史
+            raw = chain_est
+        elif own_hist and own_n < 3 and chain_est is not None:
+            # 样本不足时逐步从先验过渡到自身历史
+            weight = own_n / 3.0
+            prior = chain_est if chain_est > hist_est else hist_est
+            raw = weight * hist_est + (1.0 - weight) * prior
+        elif chain_est < hist_est * 0.7:
+            raw = hist_est
+        elif chain_est > hist_est:
+            raw = 0.55 * chain_est + 0.45 * hist_est
+        else:
+            raw = 0.25 * chain_est + 0.75 * hist_est
+    elif chain_est is not None:
+        if (not kind or kind.startswith("agent:")) and chain_est < 60:
+            floor = store.estimate_agent_seconds() or float(DEFAULT_AGENT_ESTIMATE_S)
+            raw = max(chain_est, floor * 0.85)
+        else:
+            raw = chain_est
+    elif not kind or kind.startswith("agent:"):
+        raw = float(DEFAULT_AGENT_ESTIMATE_S)
+    if raw is None:
+        return None
+    # 已有自身样本时，历史统计会吸收误差；残差校准只用于尚无样本的冷启动
+    if own_n < 1:
+        calibrated = store.apply_calibration(kind, raw)
+        return calibrated if calibrated is not None else raw
+    return raw
 
 
 def format_eta_total(seconds: float | None) -> str:
@@ -78,12 +118,24 @@ def _estimate_wait_seconds(ahead: int, *, prompt: str | None = None) -> tuple[in
     count = max(1, ahead)
     store = get_duration_store()
     task_kind = classify_task_kind(prompt or "")
-    per_task = store.estimate_seconds(task_kind)
+    per_task = resolve_task_estimate_seconds(task_kind, prompt=prompt)
+    if per_task is None:
+        per_task = store.estimate_seconds(task_kind)
     if per_task is None and task_kind.startswith("agent:"):
         per_task = store.estimate_agent_seconds()
     if per_task is None:
         per_task = float(DEFAULT_AGENT_ESTIMATE_S)
     return count, max(30, int(round(count * per_task)))
+
+
+def remaining_after_estimate(elapsed_s: float, estimate_s: float | None) -> float | None:
+    """预估剩余秒数；已超时则按已用时滚动，避免长期停在「即将完成」。"""
+    if estimate_s is None or estimate_s <= 0:
+        return None
+    remaining = float(estimate_s) - float(elapsed_s)
+    if remaining > 0:
+        return remaining
+    return min(ETA_DISPLAY_CAP_S, max(30.0, float(elapsed_s) * 0.25))
 
 
 def format_eta_remaining(seconds: float | None, *, min_show_s: float = 0) -> str:
@@ -176,8 +228,8 @@ def build_streaming_progress_status_line(
     """流式卡片「已用时」通道：展示已执行时长，可选附带预计剩余。"""
     elapsed_str = format_duration(elapsed_s)
     body = f"执行中，已用时 {elapsed_str}"
-    if estimate_s is not None and estimate_s > 0:
-        remaining = max(0.0, estimate_s - elapsed_s)
+    remaining = remaining_after_estimate(elapsed_s, estimate_s)
+    if remaining is not None:
         eta_part = format_eta_remaining(remaining, min_show_s=15.0)
         if eta_part:
             body += eta_part
@@ -258,10 +310,14 @@ def _clamp_heartbeat_seconds(value: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, value))
 
 
-def compute_heartbeat_schedule(task_kind: str | None) -> tuple[float, float]:
+def compute_heartbeat_schedule(
+    task_kind: str | None,
+    *,
+    prompt: str | None = None,
+) -> tuple[float, float]:
     """返回 (首次心跳延迟秒, 后续间隔秒)，基于同类任务历史中位数。"""
     kind = (task_kind or "").strip()
-    estimate = resolve_task_estimate_seconds(kind)
+    estimate = resolve_task_estimate_seconds(kind, prompt=prompt)
     if estimate is None:
         return HEARTBEAT_INITIAL_DEFAULT_S, HEARTBEAT_INTERVAL_DEFAULT_S
     initial = _clamp_heartbeat_seconds(
@@ -285,8 +341,8 @@ def build_heartbeat_message(
     elapsed_s = session.elapsed_s()
     elapsed_str = format_duration(elapsed_s)
     parts = [f"⏳ 仍在执行中，已执行{elapsed_str}"]
-    if estimate_s is not None and estimate_s > 0:
-        remaining = max(0.0, estimate_s - elapsed_s)
+    remaining = remaining_after_estimate(elapsed_s, estimate_s)
+    if remaining is not None:
         eta_part = format_eta_remaining(
             remaining,
             min_show_s=HEARTBEAT_REMAINING_MIN_S,

@@ -531,6 +531,10 @@ def _handle_catalog_nav_save(handler: SimpleHTTPRequestHandler, body: Any) -> No
         modules,
         include_playbook=False,
     )
+    try:
+        _merge_pangu_links_into_nav_tree(normalized["tree"])
+    except (OSError, TypeError, ValueError):
+        logger.exception("保存目录时回填盘古配置失败")
     # 折叠态仅存浏览器 localStorage；保存分组树时不要改写全局 collapsed
     if not isinstance(body, dict) or "collapsed" not in body:
         old_collapsed = stored_nav.get("collapsed")
@@ -1523,6 +1527,8 @@ def _apply_snapshot_to_run(run: ActiveRun, snap) -> None:
 def _active_run_from_store_meta(meta: RunMeta) -> ActiveRun:
     existing = RUN_MANAGER.get(meta.run_id)
     if existing is not None:
+        if meta.status == RUN_STATUS_RUNNING and existing.done.is_set():
+            return _revive_released_running_run(existing, meta)
         return existing
     store = get_run_store()
     snap = store.get_snapshot(meta.run_id)
@@ -1577,6 +1583,28 @@ def _try_respawn_recent_run(meta: RunMeta) -> ActiveRun | None:
     return run
 
 
+def _revive_released_running_run(run: ActiveRun, meta: RunMeta) -> ActiveRun:
+    """reconcile 误标 done 后，磁盘仍 RUNNING 且 worker 活着时恢复内存任务。"""
+    store = get_run_store()
+    fresh = store.get_run(meta.run_id) or meta
+    if fresh.status != RUN_STATUS_RUNNING:
+        return run
+    if not store.is_worker_alive(fresh.run_id):
+        return run
+    if run.done.is_set():
+        run.done.clear()
+        run.error = None
+        RUN_MANAGER.register(run)
+        logger.info(
+            "恢复被误释放的进行中任务 run=%s session=%s",
+            run.run_id,
+            run.session_id,
+        )
+    if not run.tailers_attached:
+        _attach_run_tailers(run, fresh)
+    return run
+
+
 def _recover_running_meta(meta: RunMeta, *, allow_fresh_spawn: bool = False) -> ActiveRun:
     """恢复 RUNNING 任务：挂 SSE；近期任务可在 worker 丢失后重新派发。"""
     store = get_run_store()
@@ -1585,6 +1613,8 @@ def _recover_running_meta(meta: RunMeta, *, allow_fresh_spawn: bool = False) -> 
 
     existing = RUN_MANAGER.get(meta.run_id)
     if existing is not None:
+        if existing.done.is_set():
+            return _revive_released_running_run(existing, meta)
         if store.is_worker_alive(meta.run_id) and not existing.tailers_attached:
             _attach_run_tailers(existing, meta)
         return existing
@@ -1613,11 +1643,13 @@ def _recover_running_meta(meta: RunMeta, *, allow_fresh_spawn: bool = False) -> 
 
 
 def _get_or_recover_run(run_id: str) -> ActiveRun | None:
-    run = RUN_MANAGER.get(run_id)
-    if run is not None:
-        return run
     store = get_run_store()
     meta = store.get_run(run_id)
+    run = RUN_MANAGER.get(run_id)
+    if run is not None:
+        if meta is not None and meta.status == RUN_STATUS_RUNNING and run.done.is_set():
+            return _recover_running_meta(meta, allow_fresh_spawn=True)
+        return run
     if meta is None:
         return None
     return _recover_running_meta(meta, allow_fresh_spawn=True)
@@ -2001,6 +2033,13 @@ def _reconcile_run_manager_with_disk(store) -> None:
             _release_memory_run(run.run_id)
             continue
         if not store.is_worker_alive(run.run_id):
+            discovered = store.discover_worker_pid(run.run_id)
+            if discovered > 0:
+                store.set_worker_pid(run.run_id, discovered)
+                continue
+            # 宽限期内不因瞬时探测失败释放，避免刷新后 active-run 变 inactive、进度流接不上。
+            if fresh.status == RUN_STATUS_RUNNING and _within_run_recovery_grace(fresh):
+                continue
             _release_memory_run(run.run_id)
 
 
@@ -2275,6 +2314,7 @@ def _json_response(
     status: int = 200,
     *,
     etag: str | None = None,
+    cache_control: str | None = None,
 ) -> None:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     handler.send_response(status)
@@ -2282,14 +2322,23 @@ def _json_response(
     handler.send_header("Content-Length", str(len(body)))
     if etag:
         handler.send_header("ETag", etag)
+    if cache_control:
+        handler.send_header("Cache-Control", cache_control)
     handler.end_headers()
     handler.wfile.write(body)
 
 
-def _respond_not_modified(handler: SimpleHTTPRequestHandler, *, etag: str | None = None) -> None:
+def _respond_not_modified(
+    handler: SimpleHTTPRequestHandler,
+    *,
+    etag: str | None = None,
+    cache_control: str | None = None,
+) -> None:
     handler.send_response(HTTPStatus.NOT_MODIFIED)
     if etag:
         handler.send_header("ETag", etag)
+    if cache_control:
+        handler.send_header("Cache-Control", cache_control)
     handler.end_headers()
 
 
@@ -3935,32 +3984,47 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 return _json_response(self, {"error": "session not found"}, 404)
 
             client_tag = (self.headers.get("If-None-Match") or "").strip()
+            active_run_cache = "no-store"
             run = RUN_MANAGER.find_active_by_session(session_id)
             if run is not None:
                 payload = run.to_active_run_dict()
                 etag = compute_active_run_etag(session_id, payload)
                 if client_tag and client_tag == etag:
-                    return _respond_not_modified(self, etag=etag)
-                return _json_response(self, payload, etag=etag)
+                    return _respond_not_modified(
+                        self, etag=etag, cache_control=active_run_cache
+                    )
+                return _json_response(
+                    self, payload, etag=etag, cache_control=active_run_cache
+                )
 
             inactive_etag = compute_active_run_etag(session_id, {"active": False})
             if client_tag and client_tag == inactive_etag:
                 run_store = get_run_store()
                 if run_store.find_active_by_session(session_id) is None:
-                    return _respond_not_modified(self, etag=inactive_etag)
+                    return _respond_not_modified(
+                        self, etag=inactive_etag, cache_control=active_run_cache
+                    )
 
             run = _resolve_active_run_for_session(session_id)
             if run is None:
                 payload = {"active": False}
                 etag = compute_active_run_etag(session_id, payload)
                 if _if_none_match_satisfied(self, etag):
-                    return _respond_not_modified(self, etag=etag)
-                return _json_response(self, payload, etag=etag)
+                    return _respond_not_modified(
+                        self, etag=etag, cache_control=active_run_cache
+                    )
+                return _json_response(
+                    self, payload, etag=etag, cache_control=active_run_cache
+                )
             payload = run.to_active_run_dict()
             etag = compute_active_run_etag(session_id, payload)
             if _if_none_match_satisfied(self, etag):
-                return _respond_not_modified(self, etag=etag)
-            return _json_response(self, payload, etag=etag)
+                return _respond_not_modified(
+                    self, etag=etag, cache_control=active_run_cache
+                )
+            return _json_response(
+                self, payload, etag=etag, cache_control=active_run_cache
+            )
 
         m = re.match(rf"^/api/sessions/({SESSION_ID_PATTERN})/message-search$", path)
         if m:

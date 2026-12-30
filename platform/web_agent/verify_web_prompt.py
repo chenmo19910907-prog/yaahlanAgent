@@ -15,6 +15,12 @@ class WebPromptProfileTest(unittest.TestCase):
     def test_full_profile_for_code_modify(self) -> None:
         self.assertEqual(_web_prompt_rule_profile("修改 web_agent server.py"), "full")
 
+    def test_full_profile_for_ui_tweak(self) -> None:
+        self.assertEqual(_web_prompt_rule_profile("把id输入框变成下拉框"), "full")
+
+    def test_standard_profile_for_room(self) -> None:
+        self.assertEqual(_web_prompt_rule_profile("房间100465989麦上添加5个机器人"), "standard")
+
     def test_new_session_query_omits_batch_rules(self) -> None:
         prompt = build_web_prompt(
             "查 userId 100465989",

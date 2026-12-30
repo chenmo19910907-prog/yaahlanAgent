@@ -97,6 +97,9 @@ def test_streaming_progress_status_line() -> None:
     line = build_streaming_progress_status_line(90.0, estimate_s=180.0)
     assert line == "执行中，已用时 1分30秒，预计还需约 1分30秒…"
     assert "中断操作" not in line
+    overdue = build_streaming_progress_status_line(200.0, estimate_s=80.0)
+    assert "即将完成" not in overdue
+    assert "预计还需" in overdue
 
 
 def main() -> int:

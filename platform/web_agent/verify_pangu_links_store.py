@@ -113,6 +113,39 @@ class PanguLinksStoreTest(unittest.TestCase):
             yaha = next(child for child in folder["children"] if child.get("label") == "Yaha")
             self.assertEqual(yaha["children"][0]["label"], "yaha三方充值白名单")
 
+    def test_merge_recreates_missing_pangu_folder(self) -> None:
+        payload = {
+            "version": 2,
+            "folderId": "nav-mxyjzqffk3m7",
+            "items": [
+                {
+                    "id": "pangu-room-box",
+                    "name": "房间宝箱配置",
+                    "configKey": "roomBoxConfig",
+                    "appKey": "room.app",
+                    "nameSpace": "voga-common",
+                    "url": "https://mse.wemomo.com/#/config/app?corp=alpha&env=stage&appKey=room.app&nameSpace=voga-common&configKey=roomBoxConfig",
+                    "group": "房间宝箱",
+                }
+            ],
+            "groups": [
+                {
+                    "id": "nav-pangu-room-box",
+                    "label": "房间宝箱",
+                    "itemIds": ["pangu-room-box"],
+                }
+            ],
+        }
+        tree = [
+            {"kind": "folder", "id": "nav-sing-contest", "label": "歌唱比赛", "children": []},
+            {"kind": "module", "moduleId": "动态"},
+        ]
+        merge_pangu_links_into_nav_tree(tree, payload)
+        self.assertEqual(tree[1]["id"], "nav-mxyjzqffk3m7")
+        self.assertEqual(tree[1]["label"], "盘古配置")
+        room_box = next(child for child in tree[1]["children"] if child.get("label") == "房间宝箱")
+        self.assertEqual(room_box["children"][0]["label"], "房间宝箱配置")
+
     def test_ingest_messages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             store = Path(tmp) / "pangu_links.json"

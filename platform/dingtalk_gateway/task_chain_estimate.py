@@ -207,6 +207,180 @@ def analyze_task_chain(
     if label_chain is not None and batch_label:
         return label_chain
 
+    # 已分类时按 kind 取链，避免文案里的 VIP/分类 等词抢到错误逻辑链
+    if kind == "agent:debug":
+        return TaskChainEstimate(
+            steps=(
+                ("读日志/会话定位", 50.0),
+                ("分析并验证", 180.0),
+            ),
+            overhead_s=40.0,
+            source="agent:debug",
+        )
+    if kind == "agent:mse":
+        return TaskChainEstimate(
+            steps=(
+                ("读取 MSE 配置", 20.0),
+                ("修改并发布", 40.0),
+                ("验收当前赛段/配置", 30.0),
+            ),
+            overhead_s=30.0,
+            source="agent:mse",
+        )
+    if kind == "agent:risk":
+        extra = 40.0 if re.search(r"线上环境", text) else 0.0
+        return TaskChainEstimate(
+            steps=(
+                ("Admin 查设备/账号", 12.0 + extra * 0.3),
+                ("解除风控并落库", 28.0 + extra * 0.7),
+            ),
+            overhead_s=20.0,
+            source="agent:risk",
+        )
+    if kind == "agent:ui":
+        return TaskChainEstimate(
+            steps=(
+                ("读界面/定位", 20.0),
+                ("改交互+验证", 80.0),
+            ),
+            overhead_s=20.0,
+            source="agent:ui",
+        )
+    if kind == "agent:room":
+        return TaskChainEstimate(
+            steps=(
+                ("查房间/账号", 15.0),
+                ("房间操作", 40.0),
+                ("验收麦上/在房", 20.0),
+            ),
+            overhead_s=20.0,
+            source="agent:room",
+        )
+    if kind == "agent:family":
+        return TaskChainEstimate(
+            steps=(
+                ("查家族/账号", 15.0),
+                ("家族变更", 45.0),
+            ),
+            overhead_s=20.0,
+            source="agent:family",
+        )
+    if kind == "agent:relation":
+        return TaskChainEstimate(
+            steps=(
+                ("查账号关系", 12.0),
+                ("关系/抽奖变更", 35.0),
+            ),
+            overhead_s=18.0,
+            source="agent:relation",
+        )
+    if kind == "agent:guild":
+        return TaskChainEstimate(
+            steps=(
+                ("查公会/账号", 12.0),
+                ("公会或主播变更", 30.0),
+            ),
+            overhead_s=18.0,
+            source="agent:guild",
+        )
+    if kind == "agent:verify":
+        return TaskChainEstimate(
+            steps=(
+                ("查认证状态", 12.0),
+                ("清除或更新认证", 25.0),
+            ),
+            overhead_s=18.0,
+            source="agent:verify",
+        )
+    if kind == "agent:message":
+        return TaskChainEstimate(
+            steps=(("发消息并核对", 40.0),),
+            overhead_s=18.0,
+            source="agent:message",
+        )
+    if kind == "agent:mock":
+        return TaskChainEstimate(
+            steps=(("配置或解除 Mock", 25.0),),
+            overhead_s=15.0,
+            source="agent:mock",
+        )
+    if kind == "agent:kb_batch":
+        return TaskChainEstimate(
+            steps=(
+                ("从知识库选号", 20.0),
+                ("批量造数/操作", 140.0),
+            ),
+            overhead_s=25.0,
+            source="agent:kb_batch",
+        )
+    if kind == "agent:admin_cfg":
+        return TaskChainEstimate(
+            steps=(("后台配置变更", 35.0),),
+            overhead_s=18.0,
+            source="agent:admin_cfg",
+        )
+    if kind == "agent:followup":
+        return TaskChainEstimate(
+            steps=(("承接上一轮继续执行", 45.0),),
+            overhead_s=10.0,
+            source="agent:followup",
+        )
+    if kind == "agent:online":
+        return TaskChainEstimate(
+            steps=(("线上 Admin/查询", 25.0),),
+            overhead_s=20.0,
+            source="agent:online",
+        )
+    if kind == "agent:export":
+        return TaskChainEstimate(
+            steps=(("整理并导出", 50.0),),
+            overhead_s=20.0,
+            source="agent:export",
+        )
+    if kind == "agent:code_modify":
+        return TaskChainEstimate(
+            steps=(
+                ("读代码/定位", 25.0),
+                ("改逻辑+验证", 70.0),
+            ),
+            overhead_s=20.0,
+            source="agent:code_modify",
+        )
+    if kind == "agent:query":
+        return TaskChainEstimate(
+            steps=(("Admin/MOA 查询", STEP_ADMIN_QUERY_S),),
+            source="agent:query",
+        )
+    if kind == "agent:moa_mutate":
+        return TaskChainEstimate(
+            steps=(
+                ("查 userId/设备", STEP_MOA_QUERY_S),
+                ("MOA 变更操作", STEP_MOA_MUTATE_S),
+            ),
+            batch_count=batch_count,
+            overhead_s=STEP_AGENT_REASON_S * 0.6,
+            source="agent:moa_mutate",
+        )
+    if kind == "agent:moa_query":
+        return TaskChainEstimate(
+            steps=(("MOA/Admin 查询", STEP_MOA_QUERY_S),),
+            overhead_s=STEP_AGENT_REASON_S * 0.5,
+            source="agent:moa_query",
+        )
+    if kind == "agent:gift":
+        return TaskChainEstimate(
+            steps=(
+                ("查实例/礼物/设备", STEP_MOA_QUERY_S + 2),
+                ("POST /v2/gift/send", STEP_GIFT_SEND_S),
+            ),
+            source="agent:gift",
+        )
+    if kind == "agent:tunnel":
+        return TaskChainEstimate(
+            steps=(("Tunnel 查请求列表", STEP_TUNNEL_QUERY_S),),
+            source="agent:tunnel",
+        )
+
     if re.search(r"测试用例|生成用例|写用例", text):
         return TaskChainEstimate(
             steps=(
@@ -260,7 +434,7 @@ def analyze_task_chain(
             overhead_s=25.0,
             source="agent:workflow",
         )
-    if re.search(r"registry|catalog|分类|generate_index", text, re.I):
+    if re.search(r"registry|catalog|generate_index|能力分类", text, re.I):
         return TaskChainEstimate(
             steps=(
                 ("改 registry/sources", STEP_REGISTRY_EDIT_S),
@@ -302,13 +476,149 @@ def analyze_task_chain(
             overhead_s=STEP_AGENT_REASON_S * 0.5,
             source="agent:moa_query",
         )
-    if kind == "agent:code_modify" or re.search(r"修改|代码|网关", text):
+    if kind == "agent:debug" or re.search(
+        r"为什么|什么原因|是什么原因|怎么回事|能解决|没有显示|排查",
+        text,
+    ):
         return TaskChainEstimate(
             steps=(
-                ("读代码/定位", 20.0),
-                ("改逻辑+验证", 45.0),
+                ("读日志/会话定位", 50.0),
+                ("分析并验证", 180.0),
             ),
+            overhead_s=40.0,
+            source="agent:debug",
+        )
+    if kind == "agent:mse" or re.search(
+        r"MSE|歌唱大赛|赛段|决赛|80\s*进\s*40|SingContest",
+        text,
+        re.I,
+    ):
+        return TaskChainEstimate(
+            steps=(
+                ("读取 MSE 配置", 20.0),
+                ("修改并发布", 40.0),
+                ("验收当前赛段/配置", 30.0),
+            ),
+            overhead_s=30.0,
+            source="agent:mse",
+        )
+    if kind == "agent:risk" or re.search(r"风控|登录限制|解除.{0,12}(登录|设备)", text):
+        return TaskChainEstimate(
+            steps=(
+                ("Admin 查设备/账号", 12.0),
+                ("解除风控并落库", 28.0),
+            ),
+            overhead_s=20.0,
+            source="agent:risk",
+        )
+    if kind == "agent:code_modify" or re.search(r"修改|代码|网关|帮我改|改一下", text):
+        return TaskChainEstimate(
+            steps=(
+                ("读代码/定位", 25.0),
+                ("改逻辑+验证", 70.0),
+            ),
+            overhead_s=20.0,
             source="agent:code_modify",
+        )
+    if kind == "agent:ui" or re.search(r"下拉|输入框|按钮|文案|侧栏|会话|快捷", text):
+        return TaskChainEstimate(
+            steps=(
+                ("读界面/定位", 20.0),
+                ("改交互+验证", 80.0),
+            ),
+            overhead_s=20.0,
+            source="agent:ui",
+        )
+    if kind == "agent:room" or re.search(r"房间|麦上|机器人|roomId", text, re.I):
+        return TaskChainEstimate(
+            steps=(
+                ("查房间/账号", 15.0),
+                ("房间操作", 40.0),
+                ("验收麦上/在房", 20.0),
+            ),
+            overhead_s=20.0,
+            source="agent:room",
+        )
+    if kind == "agent:family" or re.search(r"家族|怪兽", text):
+        return TaskChainEstimate(
+            steps=(
+                ("查家族/账号", 15.0),
+                ("家族变更", 45.0),
+            ),
+            overhead_s=20.0,
+            source="agent:family",
+        )
+    if kind == "agent:relation" or re.search(r"\bCP\b|好友关系|互关", text, re.I):
+        return TaskChainEstimate(
+            steps=(
+                ("查账号关系", 12.0),
+                ("关系/抽奖变更", 35.0),
+            ),
+            overhead_s=18.0,
+            source="agent:relation",
+        )
+    if kind == "agent:guild" or re.search(r"公会|主播身份", text):
+        return TaskChainEstimate(
+            steps=(
+                ("查公会/账号", 12.0),
+                ("公会或主播变更", 30.0),
+            ),
+            overhead_s=18.0,
+            source="agent:guild",
+        )
+    if kind == "agent:verify" or re.search(r"真人认证|实名认证|人脸认证", text):
+        return TaskChainEstimate(
+            steps=(
+                ("查认证状态", 12.0),
+                ("清除或更新认证", 25.0),
+            ),
+            overhead_s=18.0,
+            source="agent:verify",
+        )
+    if kind == "agent:message" or re.search(r"发消息|私信", text):
+        return TaskChainEstimate(
+            steps=(("发消息并核对", 40.0),),
+            overhead_s=18.0,
+            source="agent:message",
+        )
+    if kind == "agent:mock" or re.search(r"mock", text, re.I):
+        return TaskChainEstimate(
+            steps=(("配置或解除 Mock", 25.0),),
+            overhead_s=15.0,
+            source="agent:mock",
+        )
+    if kind == "agent:kb_batch" or re.search(r"知识库.{0,10}(捞|拉)|从知识库", text):
+        return TaskChainEstimate(
+            steps=(
+                ("从知识库选号", 20.0),
+                ("批量造数/操作", 140.0),
+            ),
+            overhead_s=25.0,
+            source="agent:kb_batch",
+        )
+    if kind == "agent:admin_cfg" or re.search(r"审核版本|直达", text):
+        return TaskChainEstimate(
+            steps=(("后台配置变更", 35.0),),
+            overhead_s=18.0,
+            source="agent:admin_cfg",
+        )
+    if kind == "agent:followup":
+        return TaskChainEstimate(
+            steps=(("承接上一轮继续执行", 45.0),),
+            overhead_s=10.0,
+            source="agent:followup",
+        )
+    if kind == "agent:online" or re.search(r"线上环境", text):
+        return TaskChainEstimate(
+            steps=(("线上 Admin/查询", 25.0),),
+            overhead_s=20.0,
+            source="agent:online",
+        )
+    if kind == "agent:export" or re.search(r"导出|xlsx|excel", text, re.I):
+        return TaskChainEstimate(
+            steps=(("整理并导出", 50.0),),
+            overhead_s=20.0,
+            source="agent:export",
         )
     if kind == "agent:query" or re.search(r"查询|查\s*user|用户\s*\d{5,}", text, re.I):
         return TaskChainEstimate(
@@ -319,10 +629,18 @@ def analyze_task_chain(
     if label_chain is not None:
         return label_chain
 
-    return TaskChainEstimate(
+    chain = TaskChainEstimate(
         steps=(("Agent 分析+工具调用", 35.0),),
         source=kind or "agent:general",
     )
+    if re.search(r"线上环境", text):
+        return TaskChainEstimate(
+            steps=chain.steps,
+            batch_count=chain.batch_count,
+            overhead_s=chain.overhead_s + 25.0,
+            source=chain.source,
+        )
+    return chain
 
 
 def estimate_batch_sec_per_item(

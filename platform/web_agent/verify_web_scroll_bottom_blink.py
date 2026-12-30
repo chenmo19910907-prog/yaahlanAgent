@@ -25,7 +25,7 @@ def main() -> int:
     required_html = [
         "@keyframes scroll-to-bottom-blink",
         ".scroll-to-bottom-btn.is-blink",
-        "chat-app.js?v=20261228a",
+        "chat-app.js?v=20261229a",
     ]
     missing = [token for token in required_js if token not in js]
     missing += [token for token in required_html if token not in html]

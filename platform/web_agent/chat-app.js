@@ -344,6 +344,8 @@
         loadSeq,
       });
       restoreSessionInputDraft(sessionId);
+      updateInputState();
+      restoreStreamingUiIfNeeded(sessionId);
       void tryReconnectActiveRun(sessionId);
       return true;
     }
@@ -3054,7 +3056,7 @@
           const headers = {};
           const cachedEtag = activeRunEtags.get(sid);
           if (cachedEtag) headers['If-None-Match'] = cachedEtag;
-          const active = await api(`/api/sessions/${sid}/active-run`, { headers });
+          const active = await api(`/api/sessions/${sid}/active-run`, { headers, cache: 'no-store' });
           if (activeRuns.get(sid)?.streamFinalized) return;
           if (active.__notModified) {
             if (active.__etag) activeRunEtags.set(sid, active.__etag);
@@ -4114,6 +4116,23 @@
       const html = renderRunStatusHtml(status);
       if (statusEl.innerHTML === html) return;
       statusEl.innerHTML = html;
+    }
+
+    function restoreStreamingUiIfNeeded(sessionId) {
+      const sid = String(sessionId || '').trim();
+      if (!sid || currentSessionId !== sid) return;
+      const run = activeRuns.get(sid);
+      if (!run || run.streamFinalized) return;
+      updateInputState();
+      const shell = ensureStreamingShell(sid);
+      run.shellEl = shell;
+      renderRunStatusEl(shell.querySelector('.run-status'), run.status || {});
+      if (run.lastStream?.display) {
+        scheduleStreamingMsgBodyUpdate(shell, run.lastStream.display);
+        return;
+      }
+      const phase = run.status?.phase || run.status?.lifecycle || run.status?.ack || run.status?.elapsed || 'Agent 思考中…';
+      applyLifecyclePhaseToStream(sid, phase);
     }
 
     function ensureStreamingShell(sessionId) {
@@ -9746,7 +9765,7 @@
     async function fetchActiveRun(sessionId, { retries = 5 } = {}) {
       for (let i = 0; i < retries; i += 1) {
         try {
-          return await api(`/api/sessions/${sessionId}/active-run`);
+          return await api(`/api/sessions/${sessionId}/active-run`, { cache: 'no-store' });
         } catch {
           if (i < retries - 1) await sleepMs(400 * (i + 1));
         }
@@ -10149,9 +10168,17 @@
       const existing = activeRuns.get(sid);
       if (existing?.sentDraft) {
         const es = existing.eventSource;
-        if (es && es.readyState !== EventSource.CLOSED) return;
-        if (existing.pending && !existing.runId) return;
+        if (es && es.readyState !== EventSource.CLOSED) {
+          restoreStreamingUiIfNeeded(sid);
+          if (!existing.streamPollTimer) startRunStreamPoll(sid);
+          return;
+        }
+        if (existing.pending && !existing.runId) {
+          restoreStreamingUiIfNeeded(sid);
+          return;
+        }
         if (existing.runId) {
+          restoreStreamingUiIfNeeded(sid);
           try {
             await attachRunStream(sid, existing.runId, { runToken: existing.runToken });
           } catch (err) {
@@ -10165,9 +10192,17 @@
       }
       if (existing) {
         const es = existing.eventSource;
-        if (es && es.readyState !== EventSource.CLOSED) return;
-        if (existing.pending && !existing.runId) return;
+        if (es && es.readyState !== EventSource.CLOSED) {
+          restoreStreamingUiIfNeeded(sid);
+          if (!existing.streamPollTimer) startRunStreamPoll(sid);
+          return;
+        }
+        if (existing.pending && !existing.runId) {
+          restoreStreamingUiIfNeeded(sid);
+          return;
+        }
         if (existing.runId) {
+          restoreStreamingUiIfNeeded(sid);
           try {
             await attachRunStream(sid, existing.runId, { runToken: existing.runToken });
           } catch (err) {
@@ -10185,10 +10220,25 @@
         const headers = {};
         const cachedEtag = activeRunEtags.get(sid);
         if (cachedEtag) headers['If-None-Match'] = cachedEtag;
-        data = await api(`/api/sessions/${sid}/active-run`, { headers });
+        data = await api(`/api/sessions/${sid}/active-run`, { headers, cache: 'no-store' });
         if (data.__notModified) {
           if (data.__etag) activeRunEtags.set(sid, data.__etag);
-          return;
+          const sess = getSessionFromCache(sid);
+          const localRun = activeRuns.get(sid);
+          const streamAlive = !!(
+            localRun?.eventSource
+            && localRun.eventSource.readyState !== EventSource.CLOSED
+          );
+          /* 304 只说明快照未变；本地未挂上流或界面未进入思考中时必须重拉并重连。 */
+          if (streamAlive && localRun?.shellEl?.isConnected) {
+            restoreStreamingUiIfNeeded(sid);
+            return;
+          }
+          if (sess?.running || localRun || sessionCacheAwaitingAssistantReply(sid)) {
+            data = await api(`/api/sessions/${sid}/active-run`, { cache: 'no-store' });
+          } else {
+            return;
+          }
         }
         if (data.__etag) activeRunEtags.set(sid, data.__etag);
       } catch {

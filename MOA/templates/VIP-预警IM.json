@@ -1,0 +1,31 @@
+{
+  "type": "moa",
+  "key": "momo.bpm.biz.gameplatform.overseas-voga-mts-vas",
+  "url": "/service/yaahlan/user-vip",
+  "method": "vipExpireRemindIM",
+  "header": "",
+  "params": [],
+  "settings": {
+    "time": "30000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_registry": {
+    "id": "vip_expire_remind_im",
+    "name": "VIP-预警IM",
+    "category": "VIP 经验值（voga-mts-user-vip-stage）",
+    "description": "测试环境触发 VIP 到期预警 IM（vipExpireRemindIM；/service/yaahlan/user-vip）。无参；控制台勿填 list 占位 string。按当前 VIP 剩余有效期给符合条件的用户下发预警 IM。",
+    "prompts": [
+      "触发 VIP 预警 IM",
+      "下发 VIP 到期预警 IM",
+      "vipExpireRemindIM 预警IM"
+    ]
+  }
+}

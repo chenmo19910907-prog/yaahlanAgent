@@ -186,13 +186,38 @@ _WEB_RULES_BASE = "\n".join(
 def _web_prompt_rule_profile(user_text: str) -> str:
     """按任务类型选择规则粒度：compact / standard / full。"""
     kind = classify_task_kind(user_text)
-    if kind in {"agent:code_modify", "agent:moa_registry", "agent:testcase"}:
+    if kind in {
+        "agent:code_modify",
+        "agent:debug",
+        "agent:mse",
+        "agent:moa_registry",
+        "agent:testcase",
+        "agent:ui",
+        "agent:kb_batch",
+        "agent:export",
+    }:
         return "full"
     if kind in {"agent:query", "agent:moa_query", "agent:tunnel"}:
         return "compact"
     if kind.startswith("fast:"):
         return "compact"
-    if kind in {"agent:gift", "agent:pk_atm", "agent:workflow", "agent:moa_mutate"}:
+    if kind in {
+        "agent:gift",
+        "agent:pk_atm",
+        "agent:workflow",
+        "agent:moa_mutate",
+        "agent:risk",
+        "agent:room",
+        "agent:family",
+        "agent:relation",
+        "agent:guild",
+        "agent:verify",
+        "agent:message",
+        "agent:mock",
+        "agent:admin_cfg",
+        "agent:followup",
+        "agent:online",
+    }:
         return "standard"
     return "standard"
 
@@ -360,7 +385,14 @@ def _build_web_rules(
     enabled_ids = list(enabled_external_agents or [])
     external_rules = _external_agent_rules(enabled_ids)
     profile = _web_prompt_rule_profile(user_text)
-    include_gift = classify_task_kind(user_text) in {"agent:gift", "agent:moa_mutate", "agent:pk_atm"}
+    include_gift = classify_task_kind(user_text) in {
+        "agent:gift",
+        "agent:moa_mutate",
+        "agent:pk_atm",
+        "agent:family",
+        "agent:room",
+        "agent:relation",
+    }
     include_files = image_count > 0 or bool(file_paths)
     if not allow_code_modify and profile == "full":
         profile = "standard"

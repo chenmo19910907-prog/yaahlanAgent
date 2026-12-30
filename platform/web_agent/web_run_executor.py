@@ -18,6 +18,7 @@ from service_agent_run_log import clear_service_agent_run_log
 from cursor_runner import resolve_agent_timeout_s
 from web_admin_permission import is_web_admin
 from duration_history import classify_task_kind, get_duration_store
+from progress_message import resolve_task_estimate_seconds
 from external_agent_progress import USER_KEY_ENV, clear_external_agent_progress
 from task_session import TaskInterrupted, TaskSession
 
@@ -410,6 +411,7 @@ def _execute_web_run_body(
     except Exception:  # noqa: BLE001
         pass
     task_kind = classify_task_kind(meta.message)
+    task_estimate_s = resolve_task_estimate_seconds(task_kind, prompt=meta.message)
     run_timeout_s = resolve_agent_timeout_s(
         is_admin=is_web_admin(staff_id=meta.author_id or None),
     )
@@ -497,6 +499,10 @@ def _execute_web_run_body(
                     meta.message,
                     route_kind=routed.task_kind,
                 )
+                task_estimate_s = resolve_task_estimate_seconds(
+                    task_kind,
+                    prompt=meta.message,
+                )
             elapsed = time.monotonic() - started_at
             defer_restart = bool(getattr(routed, "defer_web_agent_restart", False))
             if defer_restart:
@@ -540,7 +546,12 @@ def _execute_web_run_body(
                 run_id=run_id,
                 reply_text=final_text,
             )
-            get_duration_store().record(task_kind, elapsed, status="ok")
+            get_duration_store().record(
+                task_kind,
+                elapsed,
+                status="ok",
+                estimate_s=task_estimate_s,
+            )
             if defer_restart:
                 _spawn_deferred_web_agent_restart(session_id)
             return 0
@@ -676,6 +687,7 @@ def _execute_web_run_body(
                 task_kind,
                 time.monotonic() - started_at,
                 status=status,
+                estimate_s=task_estimate_s,
             )
 
 

@@ -1,0 +1,44 @@
+{
+  "type": "moa",
+  "key": "momo.pt.toB.cosmos-server.quality-platform.codequality",
+  "url": "/service/yaahlan/internal/bustan/internal-api",
+  "method": "getFarmSummary",
+  "header": "",
+  "params": [
+    {
+      "title": "userId",
+      "name": "1",
+      "txt": "100110161",
+      "json": "",
+      "type": "string",
+      "value": "100110161"
+    }
+  ],
+  "settings": {
+    "time": "20000",
+    "group": "default",
+    "host": "",
+    "headerType": "TXT"
+  },
+  "region": "alpha",
+  "env": "alpha",
+  "cluster": "stage",
+  "server": "config",
+  "momoId": "df4c6f364f9fcae3",
+  "momoName": "e88aa376b29864ad",
+  "_meta": {
+    "serviceAgentRef": "bustan.internal-api.getFarmSummary",
+    "note": "只读查询园圃等级/地块数/签到天数。params[0]=userId。100110161 实测 level=20 plotCount=3。"
+  },
+  "_registry": {
+    "id": "bustan_farm_summary",
+    "name": "园圃-查询等级",
+    "category": "园圃游戏（yaahlan/external/bustan/social-api）",
+    "description": "测试环境查询用户园圃摘要（BustanInternalService.getFarmSummary；/service/yaahlan/internal/bustan/internal-api）。params[0]=userId string。返回 level / plotCount / signInDays。100110161 实测 level=20。",
+    "prompts": [
+      "园圃 <userId> 查等级",
+      "查询 <userId> 园圃等级",
+      "执行 园圃-查询等级"
+    ]
+  }
+}

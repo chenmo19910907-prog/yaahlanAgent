@@ -17,7 +17,7 @@
     'bookmarks_panel.js',
     'message_board_panel.js?v=20260730b',
     'about_panel.js?v=20260814a',
-    'catalog_panel.js?v=20261222e',
+    'catalog_panel.js?v=20261230a',
     'guild_pangu_panel.js?v=20261106a',
     'dealer_pangu_panel.js?v=20261117b',
     'yaha_pangu_panel.js?v=20261125a',
@@ -32,7 +32,7 @@
     'bookmarks_panel.js',
     'message_board_panel.js?v=20260730b',
     'about_panel.js?v=20260814a',
-    'catalog_panel.js?v=20261222e',
+    'catalog_panel.js?v=20261230a',
   ].concat(MOBILE_DEFERRED);
   const DESKTOP_ALL = IMMEDIATE.concat(DESKTOP_PANELS);
 

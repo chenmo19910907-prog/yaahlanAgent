@@ -384,6 +384,8 @@ def test_duration_history() -> None:
 
     assert classify_task_kind("MOA检查") == "agent:general"
     assert classify_task_kind("查询用户 100465989") == "agent:query"
+    assert classify_task_kind("解除设备登录风控") == "agent:risk"
+    assert classify_task_kind("切换到决赛阶段") == "agent:mse"
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "duration_history.json"
         store = DurationHistoryStore(path=path)
