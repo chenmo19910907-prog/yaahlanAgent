@@ -24,6 +24,7 @@ class ServerWatchTests(unittest.TestCase):
         paths = {p.name for p in _iter_watch_files()}
         self.assertIn("server.py", paths)
         self.assertIn("chat.html", paths)
+        self.assertIn("chat.css", paths)
 
     def test_watch_excludes_data_dir(self) -> None:
         for path in _iter_watch_files():

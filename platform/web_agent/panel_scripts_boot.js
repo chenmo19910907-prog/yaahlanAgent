@@ -4,9 +4,9 @@
 (function webAgentPanelScriptsBoot() {
   const root = document.documentElement;
   const mobile = root.classList.contains('web-agent-mobile');
+  const DINGTALK_JSAPI = 'vendor/dingtalk.open.js?v=3.0.25';
 
-  const IMMEDIATE = [
-    'https://g.alicdn.com/dingding/dingtalk-jsapi/3.0.25/dingtalk.open.js',
+  const IMMEDIATE_AFTER_JSAPI = [
     'dingtalk_oauth.js',
     'miniapp_session.js',
     'analytics.js',
@@ -33,47 +33,45 @@
     'message_board_panel.js?v=20260730b',
     'about_panel.js?v=20260814a',
     'catalog_panel.js?v=20261230a',
-  ].concat(MOBILE_DEFERRED);
-  const DESKTOP_ALL = IMMEDIATE.concat(DESKTOP_PANELS);
+  ].concat(MOBILE_DEFERRED.filter((src) => ![
+    'bookmarks_panel.js',
+    'message_board_panel.js?v=20260730b',
+    'about_panel.js?v=20260814a',
+    'catalog_panel.js?v=20261230a',
+  ].includes(src)));
 
   function injectAsync(src) {
     return new Promise((resolve, reject) => {
       const el = document.createElement('script');
       el.src = src;
-      el.async = false;
+      el.async = true;
       el.onload = () => resolve();
       el.onerror = () => reject(new Error('panel script failed: ' + src));
       document.body.appendChild(el);
     });
   }
 
-  function schedulePanelScriptChain(sources) {
-    let chain = Promise.resolve();
-    for (let i = 0; i < sources.length; i += 1) {
-      const src = sources[i];
-      chain = chain.then(() => injectAsync(src));
-    }
-    return chain;
+  function loadImmediate() {
+    return injectAsync(DINGTALK_JSAPI).then(() =>
+      Promise.all(IMMEDIATE_AFTER_JSAPI.map((src) => injectAsync(src)))
+    );
+  }
+
+  function loadPanels(sources) {
+    return Promise.all(sources.map((src) => injectAsync(src)));
   }
 
   if (!mobile) {
-    window.__WEB_AGENT_DEFERRED_PANELS_READY__ = schedulePanelScriptChain(DESKTOP_ALL).catch((err) => {
-      console.warn('desktop panel scripts', err);
-    });
+    window.__WEB_AGENT_DEFERRED_PANELS_READY__ = loadImmediate()
+      .then(() => loadPanels(DESKTOP_PANELS))
+      .catch((err) => {
+        console.warn('desktop panel scripts', err);
+      });
     return;
   }
 
   function scheduleMobilePanelScripts() {
-    let chain = Promise.resolve();
-    for (let i = 0; i < IMMEDIATE.length; i += 1) {
-      const src = IMMEDIATE[i];
-      chain = chain.then(() => injectAsync(src));
-    }
-    for (let i = 0; i < MOBILE_DEFERRED.length; i += 1) {
-      const src = MOBILE_DEFERRED[i];
-      chain = chain.then(() => injectAsync(src));
-    }
-    return chain;
+    return loadImmediate().then(() => loadPanels(MOBILE_DEFERRED));
   }
 
   window.__WEB_AGENT_DEFERRED_PANELS_READY__ = new Promise((resolve) => {

@@ -27,8 +27,8 @@ def main() -> int:
         "浏览历史时思考结束不得拽回最新一页",
     ]
     missing = [token for token in required if token not in js]
-    if "chat-app.js?v=20261229a" not in html:
-        missing.append("chat.html cache buster 20261229a")
+    if "chat-app.js?v=20261230b" not in html:
+        missing.append("chat.html cache buster 20261230b")
 
     # 304 分支不得再 force/repaint 消息区。
     marker = "if (active.__notModified) {"

@@ -35,7 +35,7 @@ CALIBRATION_MAX_RATIO = 1.80
 # 新分类尚无样本时，回退到相近旧分类，避免掉进过宽的 general
 KIND_FALLBACKS: dict[str, tuple[str, ...]] = {
     "agent:debug": ("agent:code_modify", DEFAULT_AGENT_KIND),
-    "agent:mse": (DEFAULT_AGENT_KIND,),
+    "agent:mse": ("agent:code_modify", DEFAULT_AGENT_KIND),
     "agent:risk": ("agent:moa_mutate", "agent:query", DEFAULT_AGENT_KIND),
     "agent:moa_query": ("agent:query", DEFAULT_AGENT_KIND),
     "agent:moa_mutate": (DEFAULT_AGENT_KIND,),
@@ -505,4 +505,10 @@ def get_duration_store() -> DurationHistoryStore:
     with _store_lock:
         if _store is None:
             _store = DurationHistoryStore()
+            try:
+                from backfill_duration_kinds import backfill_empty_kinds_from_web_messages
+
+                backfill_empty_kinds_from_web_messages(_store)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("耗时分类历史回填失败: %s", exc)
         return _store

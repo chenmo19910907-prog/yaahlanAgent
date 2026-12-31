@@ -12,7 +12,7 @@ CHAT_HTML = WEB_AGENT_DIR / "chat.html"
 
 def main() -> int:
     js = CHAT_APP_JS.read_text(encoding="utf-8")
-    html = CHAT_HTML.read_text(encoding="utf-8")
+    html = CHAT_HTML.read_text(encoding="utf-8") + "\n" + (WEB_AGENT_DIR / "chat.css").read_text(encoding="utf-8")
     required_js = [
         "let scrollToBottomUnreadBlink = false;",
         "function markScrollToBottomUnreadBlink()",
@@ -25,7 +25,7 @@ def main() -> int:
     required_html = [
         "@keyframes scroll-to-bottom-blink",
         ".scroll-to-bottom-btn.is-blink",
-        "chat-app.js?v=20261229a",
+        "chat-app.js?v=20261230b",
     ]
     missing = [token for token in required_js if token not in js]
     missing += [token for token in required_html if token not in html]

@@ -11,7 +11,7 @@ WEB_AGENT_DIR = Path(__file__).resolve().parent
 
 def main() -> int:
     js = (WEB_AGENT_DIR / "chat-app.js").read_text(encoding="utf-8")
-    html = (WEB_AGENT_DIR / "chat.html").read_text(encoding="utf-8")
+    html = (WEB_AGENT_DIR / "chat.html").read_text(encoding="utf-8") + "\n" + (WEB_AGENT_DIR / "chat.css").read_text(encoding="utf-8")
     fragment = (WEB_AGENT_DIR / "chat-overlays.fragment.html").read_text(encoding="utf-8")
 
     required_js = [

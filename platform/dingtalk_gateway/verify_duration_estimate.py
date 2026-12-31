@@ -121,6 +121,35 @@ def test_calibration_moves_toward_actual() -> None:
         assert cold_after > before
 
 
+def test_empty_kind_backfill_from_messages() -> None:
+    from backfill_duration_kinds import backfill_empty_kinds_from_web_messages
+
+    with tempfile.TemporaryDirectory() as tmp:
+        messages = Path(tmp) / "messages"
+        messages.mkdir()
+        (messages / "s1.json").write_text(
+            """[
+              {"role":"user","content":"房间100465989麦上添加5个机器人","timestamp":"2026-12-22T06:26:39+00:00"},
+              {"role":"assistant","content":"已加上机器人","timestamp":"2026-12-22T06:32:55+00:00"},
+              {"role":"user","content":"修改MSE配置主题房每月创建次数100次","timestamp":"2026-12-25T03:22:39+00:00"},
+              {"role":"assistant","content":"已发布","timestamp":"2026-12-25T03:23:49+00:00"}
+            ]""",
+            encoding="utf-8",
+        )
+        store = DurationHistoryStore(path=Path(tmp) / "duration_history.json")
+        filled = backfill_empty_kinds_from_web_messages(store, messages_dir=messages)
+        assert filled.get("agent:room") == 1
+        assert filled.get("agent:mse") == 1
+        assert store.kind_sample_count("agent:room") == 1
+        assert store.kind_sample_count("agent:mse") == 1
+        store.record("agent:room", 80.0, status="ok")
+        store.record("agent:room", 90.0, status="ok")
+        store.record("agent:mse", 40.0, status="ok")
+        store.record("agent:mse", 50.0, status="ok")
+        again = backfill_empty_kinds_from_web_messages(store, messages_dir=messages)
+        assert again == {}
+
+
 def test_recent_samples_weigh_more() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         store = DurationHistoryStore(path=Path(tmp) / "duration_history.json")
@@ -140,6 +169,7 @@ def main() -> int:
         test_reload_sees_other_writer,
         test_overdue_remaining_rolls_forward,
         test_calibration_moves_toward_actual,
+        test_empty_kind_backfill_from_messages,
         test_recent_samples_weigh_more,
     ]
     for fn in tests:

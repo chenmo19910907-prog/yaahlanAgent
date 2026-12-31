@@ -19,7 +19,7 @@ REPO_ROOT = PLATFORM_DIR.parent
 GATEWAY_DIR = PLATFORM_DIR / "dingtalk_gateway"
 PID_FILE = WEB_AGENT_DIR / "data" / "server_watch.pid"
 
-WATCH_SUFFIXES = {".py", ".html", ".js", ".json"}
+WATCH_SUFFIXES = {".py", ".html", ".js", ".json", ".css"}
 IGNORE_DIR_NAMES = {
     "data",
     "__pycache__",

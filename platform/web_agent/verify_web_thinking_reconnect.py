@@ -30,8 +30,8 @@ def main() -> int:
     ]
     missing = [token for token in required_js if token not in js]
     missing += [token for token in required_server if token not in server]
-    if "chat-app.js?v=20261229a" not in html:
-        missing.append("chat.html cache buster 20261229a")
+    if "chat-app.js?v=20261230b" not in html:
+        missing.append("chat.html cache buster 20261230b")
 
     reconnect_idx = js.find("async function tryReconnectActiveRun")
     reconnect = js[reconnect_idx:reconnect_idx + 4500] if reconnect_idx >= 0 else ""

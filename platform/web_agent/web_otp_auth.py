@@ -92,7 +92,7 @@ def is_public_auth_path(path: str) -> bool:
         or p.startswith("/catalog-manual/")
     ):
         return True
-    if p.startswith("/assets/"):
+    if p.startswith("/assets/") or p.startswith("/vendor/"):
         return True
     if p in LOGIN_PUBLIC_STATIC_PATHS:
         return True

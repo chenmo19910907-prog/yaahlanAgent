@@ -72,6 +72,7 @@ from external_agent_progress import (  # noqa: E402
     read_external_agent_progress,
 )
 from duration_history import classify_task_kind  # noqa: E402
+from web_static import resolve_under, serve_file, serve_payload  # noqa: E402
 from progress_message import (  # noqa: E402
     build_streaming_progress_status_line,
     build_task_ack_message,
@@ -423,13 +424,14 @@ def _serve_chat_html(handler: SimpleHTTPRequestHandler, query: str) -> None:
     html = _inject_analytics_script(html)
     html = _inject_direct_caps_favorites_sync_script(html)
     data = html.encode("utf-8")
-    handler.send_response(HTTPStatus.OK)
-    handler.send_header("Content-Type", "text/html; charset=utf-8")
-    handler.send_header("Content-Length", str(len(data)))
-    handler.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-    handler.send_header("Pragma", "no-cache")
-    handler.end_headers()
-    handler.wfile.write(data)
+    serve_payload(
+        handler,
+        data,
+        content_type="text/html; charset=utf-8",
+        path="/chat.html",
+        query=query,
+        cache_control="no-store, no-cache, must-revalidate, max-age=0",
+    )
 
 
 def _record_analytics(
@@ -2871,24 +2873,23 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
         if not target.is_file():
             self.send_error(HTTPStatus.NOT_FOUND, not_found_msg)
             return
-        content_type, _ = mimetypes.guess_type(str(target))
-        if not content_type:
-            content_type = "application/octet-stream"
-        content_type = _content_type_with_charset(content_type)
-        data = target.read_bytes()
-        if inject_analytics and target.suffix.lower() in {".html", ".htm"}:
+        query = urlparse(self.path).query
+
+        def _inject(data: bytes) -> bytes:
+            if not inject_analytics:
+                return data
             try:
-                data = _inject_analytics_script(data.decode("utf-8")).encode("utf-8")
+                return _inject_analytics_script(data.decode("utf-8")).encode("utf-8")
             except UnicodeDecodeError:
-                pass
-        self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
-        if target.suffix.lower() in {".html", ".htm"}:
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-            self.send_header("Pragma", "no-cache")
-        self.end_headers()
-        self.wfile.write(data)
+                return data
+
+        serve_file(
+            self,
+            target,
+            not_found_msg=not_found_msg,
+            inject_html=_inject if inject_analytics else None,
+            query=query,
+        )
 
     def _serve_family_pk_export(self, rel_path: str) -> None:
         root = FAMILY_PK_EXPORTS_DIR.resolve()
@@ -2965,14 +2966,6 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             super().log_message(fmt, *args)
 
     def end_headers(self) -> None:
-        path = urlparse(self.path).path
-        if not path.startswith("/api/") and path.rsplit(".", 1)[-1].lower() in {
-            "js",
-            "html",
-            "htm",
-        }:
-            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
-            self.send_header("Pragma", "no-cache")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header(
@@ -3022,18 +3015,17 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
             return _handle_dingtalk_scan_callback(self, parsed.query)
 
         if path in ("/login.html", "/login"):
-            self.path = "/login.html"
-            return super().do_GET()
+            return self._serve_web_static("/login.html", parsed.query)
 
         if path in ("/theme.js", "/dingtalk_oauth.js", "/miniapp_session.js", "/analytics.js"):
-            return super().do_GET()
+            return self._serve_web_static(path, parsed.query)
 
         # 页面依赖的静态脚本须免鉴权，否则浏览器可能收到 login.html 导致 JS 全局变量未定义
-        if path.endswith(".js") and not path.startswith("/api/"):
-            return super().do_GET()
+        if path.endswith((".js", ".css")) and not path.startswith("/api/"):
+            return self._serve_web_static(path, parsed.query)
 
-        if path.startswith("/assets/"):
-            return super().do_GET()
+        if path.startswith("/assets/") or path.startswith("/vendor/"):
+            return self._serve_web_static(path, parsed.query)
 
         if path == "/api/auth/status":
             user = current_web_user(self)
@@ -3365,11 +3357,7 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
         if not authorize_request(self, method="GET"):
             return
 
-        if path == "/":
-            self.path = "/chat.html"
-            return super().do_GET()
-
-        if path == "/chat.html":
+        if path in ("/", "/chat.html"):
             return _serve_chat_html(self, parsed.query)
 
         if path == KEYNOTE_URL_PREFIX or path == f"{KEYNOTE_URL_PREFIX}/":
@@ -4209,7 +4197,24 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
                 },
             )
 
+        suffix = Path(path).suffix.lower()
+        if suffix in {".js", ".css", ".html", ".htm", ".json", ".svg", ".map", ".woff", ".woff2"}:
+            return self._serve_web_static(path, parsed.query)
         return super().do_GET()
+
+    def _serve_web_static(self, path: str, query: str = "") -> None:
+        target = resolve_under(WEB_AGENT_DIR, path)
+        if target is None:
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        inject = None
+        if target.suffix.lower() in {".html", ".htm"}:
+            def inject(data: bytes) -> bytes:  # noqa: F811
+                try:
+                    return _inject_analytics_script(data.decode("utf-8")).encode("utf-8")
+                except UnicodeDecodeError:
+                    return data
+        serve_file(self, target, inject_html=inject, query=query)
 
     def _write_sse_event(self, event: dict[str, Any]) -> None:
         payload = json.dumps(event, ensure_ascii=False)
@@ -5374,8 +5379,26 @@ class WebAgentHandler(SimpleHTTPRequestHandler):
         return _json_response(self, {"ok": True})
 
 
+def _ensure_catalog_http() -> None:
+    script = SCRIPTS_DIR / "catalog_server.py"
+    if not script.is_file():
+        return
+    try:
+        subprocess.run(
+            [sys.executable, str(script), "--ensure"],
+            cwd=str(REPO_ROOT),
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("工具台 catalog HTTP 启动失败: %s", exc)
+
+
 def serve(host: str, port: int) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    _ensure_catalog_http()
     from web_run_executor import init_agent_runtime
 
     init_agent_runtime()
@@ -5400,6 +5423,16 @@ def serve(host: str, port: int) -> None:
             logger.warning("直达能力列表缓存预热失败: %s", exc)
 
     threading.Thread(target=_warm_direct_caps_cache, name="direct-caps-cache-warm", daemon=True).start()
+
+    def _backfill_duration_kinds() -> None:
+        try:
+            from duration_history import get_duration_store
+
+            get_duration_store()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("耗时分类历史回填: %s", exc)
+
+    threading.Thread(target=_backfill_duration_kinds, name="duration-kind-backfill", daemon=True).start()
     server = ThreadingHTTPServer((host, port), WebAgentHandler)
     print(f"Web Agent: http://{host}:{port}/")
 
@@ -5429,6 +5462,7 @@ def ensure_server(
         start_watch_background,
     )
 
+    _ensure_catalog_http()
     cfg = _load_config()
     use_host = host or str(cfg.get("host") or DEFAULT_HOST)
     use_port = port if port is not None else int(cfg.get("port") or DEFAULT_PORT)

@@ -50,7 +50,9 @@ def main() -> int:
     clear_external_agent_progress(user_key)
     assert read_external_agent_progress(user_key) is None
 
-    html = (WEB_AGENT_DIR / "chat.html").read_text(encoding="utf-8")
+    html = (WEB_AGENT_DIR / "chat.html").read_text(encoding="utf-8") + "\n" + (WEB_AGENT_DIR / "chat.css").read_text(encoding="utf-8")
+    js = (WEB_AGENT_DIR / "chat-app.js").read_text(encoding="utf-8")
+    html = html + "\n" + js
     assert "run-status-external" in html, "chat.html 缺少 external 状态样式"
     assert "phase_line" in html, "chat.html 未处理 phase_line"
     assert "renderThinkingSectionHtml" in html, "chat.html 缺少思考区渲染"
